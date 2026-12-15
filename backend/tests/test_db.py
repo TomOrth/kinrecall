@@ -14,7 +14,7 @@ def test_initialize_creates_database(tmp_path):
             "SELECT value FROM app_meta WHERE key = 'schema_version'"
         ).fetchone()
     assert row is not None
-    assert row[0] == "4"
+    assert row[0] == "5"
 
 
 def test_initialize_creates_domain_tables(tmp_path):
@@ -66,8 +66,61 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
         ).fetchone()
         families = connection.execute("SELECT COUNT(*) FROM families").fetchone()
 
-    assert version == ("4",)
+    assert version == ("5",)
     assert families == (1,), "the upgrade must not drop existing rows"
+
+
+def test_initialize_keeps_an_earlier_review_task_as_its_first_decision(tmp_path):
+    """A task from schema 4 becomes the first decision of its history."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        connection.executescript(
+            "DROP TABLE review_tasks;"
+            "CREATE TABLE review_tasks ("
+            "  task_id TEXT PRIMARY KEY,"
+            "  amendment_id TEXT NOT NULL,"
+            "  family_id TEXT NOT NULL,"
+            "  person_id TEXT NOT NULL,"
+            "  review_type TEXT NOT NULL,"
+            "  owner TEXT NOT NULL,"
+            "  source_refs TEXT NOT NULL,"
+            "  created_at TEXT NOT NULL,"
+            "  UNIQUE (amendment_id, person_id, review_type));"
+            "INSERT INTO families (family_id) VALUES ('F17');"
+            "INSERT INTO people (person_id, family_id, display_name) "
+            "VALUES ('F17-P2', 'F17', 'Maya');"
+            "INSERT INTO amendments (amendment_id, family_id, status, "
+            "document_date, original_text, source_location) "
+            "VALUES ('A1', 'F17', 'staged', '2026-12-14', 'Text.', 'seed#A1');"
+            "INSERT INTO review_tasks VALUES ('A1-F17-P2-review_discharge', 'A1', "
+            "'F17', 'F17-P2', 'review_discharge', 'counselor.demo', "
+            "'[\"R1\", \"R2\"]', '2026-12-15T10:00:00Z');"
+        )
+        connection.commit()
+
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        row = connection.execute(
+            "SELECT reviewer, owner, decision, source_refs, action, evidence "
+            "FROM review_tasks"
+        ).fetchone()
+        columns = {
+            column["name"]
+            for column in connection.execute("PRAGMA table_info(review_tasks)")
+        }
+
+    assert "record_id" in columns
+    assert dict(row) == {
+        "reviewer": "counselor.demo",
+        "owner": "counselor.demo",
+        "decision": "assign",
+        "source_refs": '["R1", "R2"]',
+        "action": "assigned",
+        "evidence": "[]",
+    }, "the earlier row keeps its owner and sources as its first decision"
 
 
 def test_a_report_without_a_laboratory_is_stored_as_null(tmp_path):

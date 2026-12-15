@@ -19,8 +19,9 @@ from app.access import (
 )
 from app.config import Settings
 from app.model import build_extractor
-from app.review import ReviewPreview, preview_amendment
-from app.schemas import FamilyExport, HealthResponse, PreviewRequest
+from app.review import ReviewPreview, assign_review, preview_amendment
+from app.schemas import AssignmentRequest, FamilyExport, HealthResponse, PreviewRequest
+from app.tasks import ReviewTask, list_tasks, read_task
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
@@ -126,6 +127,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     def list_amendments(scope: FamilyScope = Depends(family_scope)):
         return scope.amendment_meta()
+
+    @app.post("/api/families/{family_id}/reviews", response_model=ReviewTask)
+    def record_review(
+        body: AssignmentRequest,
+        family_id: str,
+        request: Request,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ):
+        """Record one explicit decision, then read back what was stored."""
+        resolve_scope(
+            connection,
+            family_id=family_id,
+            person_id=body.person_id,
+            amendment_id=body.amendment_id,
+        )
+        task_id = assign_review(
+            connection,
+            amendment_id=body.amendment_id,
+            person_id=body.person_id,
+            review_type=body.review_type,
+            reviewer=body.reviewer,
+            owner=body.owner,
+            decision=body.decision,
+            extractor=build_extractor(request.app.state.settings),
+        )
+        return read_task(connection, family_id=family_id, task_id=task_id)
+
+    @app.get("/api/families/{family_id}/reviews", response_model=list[ReviewTask])
+    def list_reviews(scope: FamilyScope = Depends(family_scope)):
+        return list_tasks(scope.connection, family_id=scope.family_id)
+
+    @app.get(
+        "/api/families/{family_id}/reviews/{task_id}", response_model=ReviewTask
+    )
+    def read_review(task_id: str, scope: FamilyScope = Depends(family_scope)):
+        return read_task(scope.connection, family_id=scope.family_id, task_id=task_id)
 
     @app.get("/api/families/{family_id}/export", response_model=FamilyExport)
     def export_family(scope: FamilyScope = Depends(family_scope)):

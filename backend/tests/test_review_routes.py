@@ -199,6 +199,7 @@ def test_an_assigned_review_survives_input_that_no_longer_routes_it(
         person_id=MAYA,
         review_type="review_discharge",
         owner="counselor.demo",
+        reviewer="counselor.demo",
     )
     replace_report("R3", ORTHOPEDIC_R3)
 

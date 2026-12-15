@@ -23,6 +23,42 @@ def open_memory() -> sqlite3.Connection:
     return connection
 
 
+def review_tasks_ddl(table: str) -> str:
+    """The decision history table, under one name.
+
+    A schema upgrade builds the same table under a temporary name before it
+    replaces the old one, so the name is a parameter and the shape is not
+    repeated. One row is one recorded human decision. A row is the current
+    decision while `superseded_at` is NULL, and the partial unique index
+    below allows exactly one such row per family, amendment, person and
+    review type. A later decision inserts a new row and stamps the earlier
+    one, so the table is its own history and no decision is overwritten.
+    """
+    return f"""
+    CREATE TABLE IF NOT EXISTS {table} (
+        record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- Derived from the key, so every decision for one review shares it.
+        task_id TEXT NOT NULL,
+        amendment_id TEXT NOT NULL REFERENCES amendments (amendment_id),
+        family_id TEXT NOT NULL REFERENCES families (family_id),
+        person_id TEXT NOT NULL REFERENCES people (person_id),
+        review_type TEXT NOT NULL,
+        -- Who made the decision, and who now owns the work it created.
+        reviewer TEXT NOT NULL,
+        owner TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('assign', 'dismiss', 'defer')),
+        -- The document IDs the counselor was shown, in date order.
+        source_refs TEXT NOT NULL,
+        -- The same citations frozen with their verbatim text and span, so the
+        -- task still shows what the reviewer read after the source changes.
+        evidence TEXT NOT NULL,
+        action TEXT NOT NULL CHECK (action IN ('assigned', 'replaced')),
+        recorded_at TEXT NOT NULL,
+        superseded_at TEXT
+    )
+"""
+
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS families (
@@ -76,25 +112,25 @@ SCHEMA_STATEMENTS = (
         laboratory_id TEXT
     )
     """,
+    review_tasks_ddl("review_tasks"),
+)
+
+INDEX_STATEMENTS = (
     """
-    CREATE TABLE IF NOT EXISTS review_tasks (
-        task_id TEXT PRIMARY KEY,
-        amendment_id TEXT NOT NULL REFERENCES amendments (amendment_id),
-        family_id TEXT NOT NULL REFERENCES families (family_id),
-        person_id TEXT NOT NULL REFERENCES people (person_id),
-        review_type TEXT NOT NULL,
-        owner TEXT NOT NULL,
-        -- The document IDs the counselor was shown when the task was assigned.
-        source_refs TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        -- One amendment, person and review type is one task, so a replay
-        -- returns the stored task instead of creating a second one.
-        UNIQUE (amendment_id, person_id, review_type)
-    )
+    CREATE UNIQUE INDEX IF NOT EXISTS review_tasks_one_current
+        ON review_tasks (family_id, amendment_id, person_id, review_type)
+        WHERE superseded_at IS NULL
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS review_tasks_by_task
+        ON review_tasks (task_id, record_id)
     """,
 )
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
+
+#: The table a schema upgrade builds before it replaces `review_tasks`.
+REVIEW_TASKS_NEXT = "review_tasks_next"
 
 #: Columns added after the first release. `initialize` adds any a database
 #: created by an earlier version is missing, so an existing file upgrades in
@@ -119,12 +155,61 @@ def apply_schema(connection: sqlite3.Connection) -> None:
     )
     for statement in SCHEMA_STATEMENTS:
         connection.execute(statement)
+    _upgrade_review_tasks(connection)
+    for statement in INDEX_STATEMENTS:
+        connection.execute(statement)
     _add_missing_columns(connection)
     connection.execute(
         "INSERT INTO app_meta (key, value) VALUES ('schema_version', ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (SCHEMA_VERSION,),
     )
+
+
+def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
+    return (
+        connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+        ).fetchone()
+        is not None
+    )
+
+
+def _has_column(connection: sqlite3.Connection, table: str, column: str) -> bool:
+    return column in {
+        row["name"]
+        for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+    }
+
+
+def _upgrade_review_tasks(connection: sqlite3.Connection) -> None:
+    """Bring a `review_tasks` table from schema 4 to the decision history.
+
+    The earlier table held one row per task and overwrote nothing, so its
+    rows become the first decision of their history. Every step is safe to
+    repeat: a run that stopped after building the new table finds it and
+    finishes the swap instead of copying the rows twice.
+    """
+    if _table_exists(connection, REVIEW_TASKS_NEXT):
+        connection.execute("DROP TABLE IF EXISTS review_tasks")
+        connection.execute(f"ALTER TABLE {REVIEW_TASKS_NEXT} RENAME TO review_tasks")
+        return
+    if not _table_exists(connection, "review_tasks"):
+        return
+    if _has_column(connection, "review_tasks", "record_id"):
+        return
+
+    connection.execute(review_tasks_ddl(REVIEW_TASKS_NEXT))
+    connection.execute(
+        f"INSERT INTO {REVIEW_TASKS_NEXT} (task_id, amendment_id, family_id, "
+        "person_id, review_type, reviewer, owner, decision, source_refs, evidence, "
+        "action, recorded_at) "
+        "SELECT task_id, amendment_id, family_id, person_id, review_type, owner, "
+        "owner, 'assign', source_refs, '[]', 'assigned', created_at "
+        "FROM review_tasks"
+    )
+    connection.execute("DROP TABLE review_tasks")
+    connection.execute(f"ALTER TABLE {REVIEW_TASKS_NEXT} RENAME TO review_tasks")
 
 
 def _add_missing_columns(connection: sqlite3.Connection) -> None:
