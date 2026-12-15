@@ -1,5 +1,7 @@
 # Issue #11 improvement plan
 
+Status: implemented in `docs/issue-11-iteration-2.md`.
+
 Goal: raise held-out recall for `review_discharge` without adding false
 `review_discharge` flags, and improve the evidence cited on `missing_evidence`
 fallbacks.

@@ -299,10 +299,12 @@ compared, which is routing accuracy rather than latency.
   developer after the freeze, so it is also not independently blinded.
 - Dev wording was iterated against dev. Its 33/33 is a regression number, not
   an unbiased estimate.
-- The three remaining engine gaps are the gerund "stopping" on K221/P178, the
-  plan word "closed" on U401/P911, and a deictic reason pointing across two
-  documents on U402/P921. They were left unchanged so the frozen challenge and
-  unseen numbers stay the numbers the frozen rules produced.
+- The three engine gaps from this frozen run are the gerund "stopping" on
+  K221/P178, the plan word "closed" on U401/P911, and a deictic reason
+  pointing across two documents on U402/P921. They were left unchanged here so
+  these numbers stay the numbers the frozen rules produced.
+  `docs/issue-11-iteration-2.md` records the second iteration, which fixed
+  those gaps and scored a second fresh set once.
 - These tests do not validate clinical safety, real note extraction, identity
   linkage or benefit to patients.
 

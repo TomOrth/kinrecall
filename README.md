@@ -110,7 +110,7 @@ Assigning a review records the reviewer, the owner and the decision. The decisio
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
-`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits.
+`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set.
 
 The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
 
@@ -198,6 +198,8 @@ uv run python -m app.eval_compare
 
 The baseline searches the same family-scoped records for the index variant key plus the literal word "negative". The fresh unseen split lives in `eval-unseen/` and is scored separately. The comparison report is `docs/issue-11-comparison.md`. It covers five-route accuracy, binary prior discharge counts, the five paired changes, manual evidence inspection, invalid IDs, duplicate tasks, cross-family disclosures and upload-to-first-review latency. All of it is local synthetic testing with clinically unreviewed labels, and the runs use deterministic offline extraction, not live model calls.
 
+`docs/issue-11-iteration-2.md` records the follow-up fixes: discharge and negative-result verb forms, deictic discharge reasons that point at a result in an earlier document of the same relative's chain, and fallback `missing_evidence` citations that include the relative's own records. After those changes the same command scores 18/18 on challenge and 12/12 on the first unseen set. A second fresh set in `eval-unseen-2/`, authored after the rules were frozen, scores 11/12 with binary prior discharge TP 3, FP 0 and FN 0. Its one miss is a `reconcile_active` note written with "continues", which the plan vocabulary does not read.
+
 ## Extract typed facts
 
 `backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
@@ -266,7 +268,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, and the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, and the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py`, plus the chain reliance cases in `tests/test_chain_reliance.py` |
 | `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 | `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
@@ -301,6 +303,7 @@ backend/tests/              pytest suite, including tests/conftest.py offline fi
 backend/.env.example        Fireworks adapter settings
 eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py
 eval-unseen/                Fresh unseen paraphrase split, its labels and a copy of score.py
+eval-unseen-2/              Second fresh split, authored after the iteration 2 rule freeze
 frontend/src/m3-tokens.css  Generated Material 3 tokens: colour, type, shape, state, motion
 frontend/scripts/m3-tokens.mjs  The generator, and the five seeds
 frontend/src/api.ts         Typed fetch, response parsing and the API error
