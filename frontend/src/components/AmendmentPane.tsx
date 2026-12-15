@@ -9,6 +9,7 @@ import type {
   AmendmentGate,
 } from "../api";
 import { currentVersionId } from "../workbench";
+import { IssueList } from "./IssueList";
 
 const REASON_LABELS: Record<GateReason, string> = {
   finding_mismatch: "Different finding",
@@ -132,9 +133,22 @@ export function AmendmentPane({
                 {gate.reportClassification ?? "not stated"}
               </span>
             </button>
-            <span className="wording__arrow" aria-hidden="true">
-              →
-            </span>
+            <svg
+              className="wording__arrow"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 12h13M11.5 6.5 17 12l-5.5 5.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             <button
               type="button"
               className="wording__side wording__side--new"
@@ -155,42 +169,13 @@ export function AmendmentPane({
         )}
 
       {issues.length > 0 && (
-        <div className="issues" data-testid="amendment-issues">
-          <p className="issues__title">Input not read as a typed event</p>
-          <ul>
-            {issues.map((issue) => (
-              <li key={`${issue.recordId}-${issue.code}-${issue.field ?? ""}`}>
-                <code>{issue.code}</code> {issue.detail}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <IssueList
+          issues={issues}
+          title="Input not read as a typed event"
+          testId="amendment-issues"
+        />
       )}
 
-      <div className="versions">
-        <p className="section-label">Recorded wordings</p>
-        {versions.length === 0 && (
-          <p className="empty">
-            No recorded wording for this amendment, so the text below is the
-            only input.
-          </p>
-        )}
-        <div className="versions__list">
-          {versions.map((version) => (
-            <button
-              key={version.versionId}
-              type="button"
-              className="version"
-              aria-pressed={activeVersion === version.versionId}
-              title={version.detail}
-              disabled={busy}
-              onClick={() => onReplaceText(version.text)}
-            >
-              {version.label}
-            </button>
-          ))}
-        </div>
-      </div>
 
       <form
         className="paste"
@@ -232,6 +217,35 @@ export function AmendmentPane({
           </p>
         )}
       </form>
+
+      <div className="demo-input">
+        <p className="demo-input__label">Demo input</p>
+        <p className="demo-input__note">
+          Replay the amendment with another recorded wording.
+        </p>
+        {versions.length === 0 ? (
+          <p className="empty">
+            No recorded wording for this amendment, so the text below is the
+            only input.
+          </p>
+        ) : (
+          <div className="versions__list">
+            {versions.map((version) => (
+              <button
+                key={version.versionId}
+                type="button"
+                className="version"
+                aria-pressed={activeVersion === version.versionId}
+                title={version.detail}
+                disabled={busy}
+                onClick={() => onReplaceText(version.text)}
+              >
+                {version.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

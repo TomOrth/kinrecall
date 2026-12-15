@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { EvidenceQuote, Person, RecordVersion } from "../api";
 import { DOCUMENT_TYPE_LABELS } from "../workbench";
 import type { EvidenceState } from "../useWorkbench";
+import { IssueList } from "./IssueList";
 
 type Segment = {
   text: string;
@@ -53,12 +54,19 @@ export function EvidencePane({
   onReplaceRecord,
 }: Props) {
   const firstQuote = useRef<HTMLElement | null>(null);
+  const settled = useRef(false);
 
   useEffect(() => {
+    if (state.kind !== "ready") return;
     const element = firstQuote.current;
-    if (element === null) return;
-    if (typeof element.scrollIntoView === "function") {
-      element.scrollIntoView({ block: "center" });
+    // The first record is what the app opens on, so it must not move the page.
+    // A later one is a citation the counselor opened, so bring it into view.
+    if (!settled.current) {
+      settled.current = true;
+      return;
+    }
+    if (element !== null && typeof element.scrollIntoView === "function") {
+      element.scrollIntoView({ block: "nearest" });
     }
   }, [recordId, state.kind]);
 
@@ -143,21 +151,26 @@ export function EvidencePane({
           )}
 
           {state.evidence.issues.length > 0 && (
-            <div className="issues" data-testid="evidence-issues">
-              <p className="issues__title">What extraction could not prove</p>
-              <ul>
-                {state.evidence.issues.map((issue) => (
-                  <li key={`${issue.code}-${issue.field ?? ""}`}>
-                    <code>{issue.code}</code> {issue.detail}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <IssueList
+              issues={state.evidence.issues}
+              title="What extraction could not prove"
+              testId="evidence-issues"
+            />
           )}
 
+
+          <p className="note">
+            Every highlight is a verbatim quote checked against the stored text.
+            A quote still needs a counselor's reading of what it means.
+          </p>
+
           {versions.length > 0 && (
-            <div className="versions" data-testid="record-versions">
-              <p className="section-label">Change this input</p>
+            <div className="demo-input" data-testid="record-versions">
+              <p className="demo-input__label">Demo input</p>
+              <p className="demo-input__note">
+                Replay this record with another recorded wording. The route
+                follows from what the wording says.
+              </p>
               <div className="versions__list">
                 {versions.map((version) => (
                   <button
@@ -167,7 +180,9 @@ export function EvidencePane({
                     aria-pressed={version.text === state.evidence.text}
                     title={version.detail}
                     disabled={busy}
-                    onClick={() => onReplaceRecord(state.evidence.recordId, version.text)}
+                    onClick={() =>
+                      onReplaceRecord(state.evidence.recordId, version.text)
+                    }
                   >
                     {version.label}
                   </button>
@@ -175,11 +190,6 @@ export function EvidencePane({
               </div>
             </div>
           )}
-
-          <p className="note">
-            Every highlight is a verbatim quote checked against the stored text.
-            A quote still needs a counselor's reading of what it means.
-          </p>
         </>
       )}
     </section>

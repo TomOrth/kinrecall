@@ -65,8 +65,10 @@ export function Timeline({
                     </span>
                   )}
               </span>
-              <span className="timeline__id mono">{entry.recordId}</span>
-              {entry.cited && <span className="timeline__flag">cited</span>}
+              <span className="timeline__tail">
+                {entry.cited && <span className="timeline__flag">cited</span>}
+                <span className="timeline__id mono">{entry.recordId}</span>
+              </span>
             </button>
           </li>
         ))}

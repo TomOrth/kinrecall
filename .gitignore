@@ -15,6 +15,9 @@ dist/
 test-results/
 playwright-report/
 
+# Impeccable live-session state
+.impeccable/
+
 # Local environment and secrets
 .env
 .env.*

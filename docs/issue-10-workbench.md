@@ -139,6 +139,27 @@ tests. It does not implement a route, so a UI test cannot pass by re-deriving
 a clinical decision in JavaScript. The real engine is exercised by the backend
 suite and by the Playwright run.
 
+## The design pass
+
+The workbench was reviewed against the Impeccable craft floor and its browser
+detector. The first pass reported 26 anti-patterns; the final pass reports
+none, and every text node clears 4.5:1 contrast in the default, form, task,
+mismatch and unreadable states.
+
+| Decision | Why |
+| --- | --- |
+| Public Sans for chrome, Source Serif 4 for a record's own words, monospace for identifiers and dates | Three voices, each with one job. A letter in a serif never reads as interface copy |
+| Uppercase is the pane title's voice; group labels are sentence case | Two levels of label, so they never read as the same thing |
+| A route tints a card's full border and its chip, never a bar down one side | A one-sided bar reads as an ornament, and it broke the card's shape |
+| Every functional text is at least 12px | The detector measured 24 pieces of 9.8 to 10.9px text |
+| Each column scrolls on its own, and the first record does not scroll the page | Opening a record used to scroll the amendment out of sight |
+| The demo controls sit in a dashed `Demo input` group below the record | A replay control next to a clinical record can read as an edit to the record |
+| One authored moment: the first verified quote settles as its record opens | It points at the paragraph the counselor came for, and it honors reduced motion |
+
+Two things the screenshot pass found that no unit test would: the page
+scrolled to the evidence pane on first paint, and the tree shrank to about 8px
+labels on a phone. The tree now keeps a legible minimum and scrolls sideways.
+
 ## The bug the browser found
 
 The first end-to-end run returned `500` from every route that used a database

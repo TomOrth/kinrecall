@@ -16,6 +16,13 @@ const DECISION_LABELS: Record<ReviewDecision, string> = {
   defer: "Defer to specialist",
 };
 
+/** What a recorded decision reads as on the card. */
+function taskSummary(decision: ReviewDecision, owner: string): string {
+  if (decision === "assign") return `Assigned to ${owner}`;
+  if (decision === "defer") return "Deferred to a specialist";
+  return "Dismissed";
+}
+
 type Props = {
   preview: Preview | null;
   people: Map<string, Person>;
@@ -142,16 +149,29 @@ export function Worklist({
                       {open ? "Cancel" : "Assign review"}
                     </button>
                   ) : (
-                    <p className="review__task" data-testid="review-task">
-                      {task.decision === "assign" ? "Assigned" : task.decision} to{" "}
-                      <strong>{task.owner}</strong>
-                    </p>
+                    <>
+                      <p className="review__task" data-testid="review-task">
+                        {taskSummary(task.decision, task.owner)}
+                      </p>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          setAssigning(open ? null : review.personId)
+                        }
+                        disabled={amendmentId === null}
+                      >
+                        {open ? "Cancel" : "Change decision"}
+                      </button>
+                    </>
                   )}
                 </footer>
                 {open && amendmentId !== null && (
                   <AssignmentForm
                     formId={`assign-${review.personId}`}
-                    defaultOwner="Inherited heart service"
+                    defaultReviewer={task?.reviewer ?? "Demo counselor"}
+                    defaultOwner={task?.owner ?? "Inherited heart service"}
+                    defaultDecision={task?.decision ?? "assign"}
                     busy={busy}
                     onSubmit={(values) => {
                       onAssign({
@@ -175,7 +195,9 @@ export function Worklist({
 
 type FormProps = {
   formId: string;
+  defaultReviewer: string;
   defaultOwner: string;
+  defaultDecision: ReviewDecision;
   busy: boolean;
   onSubmit: (values: {
     reviewer: string;
@@ -184,7 +206,14 @@ type FormProps = {
   }) => void;
 };
 
-function AssignmentForm({ formId, defaultOwner, busy, onSubmit }: FormProps) {
+function AssignmentForm({
+  formId,
+  defaultReviewer,
+  defaultOwner,
+  defaultDecision,
+  busy,
+  onSubmit,
+}: FormProps) {
   const ownerId = `${formId}-owner`;
   const reviewerId = `${formId}-reviewer`;
   const decisionId = `${formId}-decision`;
@@ -207,7 +236,7 @@ function AssignmentForm({ formId, defaultOwner, busy, onSubmit }: FormProps) {
         <input
           id={reviewerId}
           name="reviewer"
-          defaultValue="Demo counselor"
+          defaultValue={defaultReviewer}
           required
         />
       </label>
@@ -217,7 +246,7 @@ function AssignmentForm({ formId, defaultOwner, busy, onSubmit }: FormProps) {
       </label>
       <label className="field" htmlFor={decisionId}>
         <span>Decision</span>
-        <select id={decisionId} name="decision" defaultValue="assign">
+        <select id={decisionId} name="decision" defaultValue={defaultDecision}>
           {DECISIONS.map((decision) => (
             <option key={decision} value={decision}>
               {DECISION_LABELS[decision]}
