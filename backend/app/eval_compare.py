@@ -45,8 +45,9 @@ PAIRED_CASES = (
     ("K221", "K361"),
 )
 
-#: Where each split lives, and the split name its scorer accepts.
-SPLITS = ("dev", "challenge", "unseen")
+#: Where each split lives, and the split name its scorer accepts. `fresh` is
+#: the second unseen set, authored after the iteration rules were frozen.
+SPLITS = ("dev", "challenge", "unseen", "fresh")
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,10 @@ class SplitData:
     name: str
     eval_dir: Path
     scorer_split: str
+    #: The prediction file name inside `eval_dir`. Both authored sets use the
+    #: `dev` name because the supplied scorer accepts only `dev` and
+    #: `challenge`.
+    file_prefix: str
     cases: tuple[EvalCase, ...]
 
 
@@ -61,13 +66,19 @@ def default_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def load_splits(eval_dir: Path, unseen_dir: Path) -> dict[str, SplitData]:
+def load_splits(
+    eval_dir: Path, unseen_dir: Path, fresh_dir: Path
+) -> dict[str, SplitData]:
     archive = load_archive(eval_dir)
     unseen_cases = load_split(unseen_dir, "dev")
+    fresh_cases = load_split(fresh_dir, "dev")
     return {
-        "dev": SplitData("dev", eval_dir, "dev", archive.dev),
-        "challenge": SplitData("challenge", eval_dir, "challenge", archive.challenge),
-        "unseen": SplitData("unseen", unseen_dir, "dev", unseen_cases),
+        "dev": SplitData("dev", eval_dir, "dev", "dev", archive.dev),
+        "challenge": SplitData(
+            "challenge", eval_dir, "challenge", "challenge", archive.challenge
+        ),
+        "unseen": SplitData("unseen", unseen_dir, "dev", "dev", unseen_cases),
+        "fresh": SplitData("fresh", fresh_dir, "dev", "dev", fresh_cases),
     }
 
 
@@ -319,12 +330,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--eval-dir", type=Path, default=None)
     parser.add_argument("--unseen-dir", type=Path, default=None)
+    parser.add_argument("--fresh-dir", type=Path, default=None)
     args = parser.parse_args(argv)
 
     root = default_root()
     eval_dir = args.eval_dir or root / "eval"
     unseen_dir = args.unseen_dir or root / "eval-unseen"
-    splits = load_splits(eval_dir, unseen_dir)
+    fresh_dir = args.fresh_dir or root / "eval-unseen-2"
+    splits = load_splits(eval_dir, unseen_dir, fresh_dir)
 
     predictions: dict[str, dict[str, list[Prediction]]] = {}
     for name in SPLITS:
@@ -334,9 +347,8 @@ def main(argv: list[str] | None = None) -> int:
             row for case in data.cases for row in keyword_predictions(case)
         ]
         predictions[name] = {"kinrecall": kinrecall, "keyword": keyword}
-        prefix = "dev" if name == "unseen" else name
-        kin_name = f"{prefix}_predictions.jsonl"
-        keyword_name = f"keyword_{prefix}_predictions.jsonl"
+        kin_name = f"{data.file_prefix}_predictions.jsonl"
+        keyword_name = f"keyword_{data.file_prefix}_predictions.jsonl"
         write_predictions(data.eval_dir / kin_name, kinrecall)
         write_predictions(data.eval_dir / keyword_name, keyword)
 
@@ -349,12 +361,14 @@ def main(argv: list[str] | None = None) -> int:
         score_file(data.eval_dir, data.scorer_split, keyword_name)
 
     all_cases = [case for name in SPLITS for case in splits[name].cases]
-    print("\n=== duplicate task probe (dev + challenge + unseen) ===")
+    print("\n=== duplicate task probe (all splits) ===")
     print(duplicate_task_probe(tuple(all_cases)))
     print("\n=== latency (dev + challenge) ===")
     print(latency_probe(splits["dev"].cases + splits["challenge"].cases))
     print("\n=== latency (unseen) ===")
     print(latency_probe(splits["unseen"].cases))
+    print("\n=== latency (fresh) ===")
+    print(latency_probe(splits["fresh"].cases))
     print("\n=== cross-family disclosures ===")
     for name in SPLITS:
         for system in ("kinrecall", "keyword"):

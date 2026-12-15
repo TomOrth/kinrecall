@@ -14,6 +14,7 @@ from app.eval_compare import (
 
 ROOT = Path(__file__).resolve().parents[2]
 UNSEEN_DIR = ROOT / "eval-unseen"
+FRESH_DIR = ROOT / "eval-unseen-2"
 
 
 def make_case(case_id: str = "T1", family: str = "FT1", base: int = 1) -> EvalCase:
@@ -130,11 +131,23 @@ def test_unseen_archive_loads_its_fresh_paraphrase_split():
     assert len({case.case_id for case in cases}) == 4
 
 
+def test_fresh_split_loads_four_new_runs():
+    cases = load_split(FRESH_DIR, "dev")
+
+    assert len(cases) == 4
+    assert sum(len(case.relatives) for case in cases) == 12
+    assert {case.family_id for case in cases} == {"F91001", "F91002", "F91003"}
+    assert len({case.case_id for case in cases}) == 4
+
+
 def test_unseen_families_do_not_overlap_the_supplied_archive():
-    splits = load_splits(ROOT / "eval", UNSEEN_DIR)
+    splits = load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR)
     supplied = {
         case.family_id for case in splits["dev"].cases + splits["challenge"].cases
     }
     unseen = {case.family_id for case in splits["unseen"].cases}
+    fresh = {case.family_id for case in splits["fresh"].cases}
 
     assert not supplied & unseen
+    assert not supplied & fresh
+    assert not unseen & fresh

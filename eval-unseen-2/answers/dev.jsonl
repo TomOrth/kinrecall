@@ -1,0 +1,12 @@
+{"case_id": "V501", "person_id": "P1011", "route": "review_discharge", "rationale": "A negative familial test led to the discharge in a later note.", "evidence": ["D91001", "D91002", "D91011", "D91012"]}
+{"case_id": "V501", "person_id": "P1012", "route": "reconcile_active", "rationale": "Annual HCM review continues, so no resumption request is needed.", "evidence": ["D91001", "D91002", "D91021", "D91022"]}
+{"case_id": "V501", "person_id": "P1013", "route": "missing_evidence", "rationale": "A normal echo and an unlocated molecular result document no discharge.", "evidence": ["D91001", "D91002", "D91031"]}
+{"case_id": "V502", "person_id": "P1021", "route": "review_discharge", "rationale": "She did not carry the variant and monitoring was stopped for that reason.", "evidence": ["D92001", "D92002", "D92011", "D92012"]}
+{"case_id": "V502", "person_id": "P1022", "route": "manual_review", "rationale": "The laboratory retracted the negative result.", "evidence": ["D92001", "D92002", "D92021", "D92022"]}
+{"case_id": "V502", "person_id": "P1023", "route": "missing_evidence", "rationale": "A recalled normal test elsewhere is not a stored result.", "evidence": ["D92001", "D92002", "D92031"]}
+{"case_id": "V503", "person_id": "P1031", "route": "review_discharge", "rationale": "Did not inherit the variant and screening was stopped on that basis.", "evidence": ["D93001", "D93002", "D93011", "D93012"]}
+{"case_id": "V503", "person_id": "P1032", "route": "missing_evidence", "rationale": "Testing was declined, so no discharge is documented.", "evidence": ["D93001", "D93002", "D93021"]}
+{"case_id": "V503", "person_id": "P1033", "route": "missing_evidence", "rationale": "Another laboratory's summary is not a stored discharge decision.", "evidence": ["D93001", "D93002", "D93031"]}
+{"case_id": "V504", "person_id": "P1031", "route": "outside_trigger", "rationale": "A reclassification to pathogenic is not the downgrade the audit triggers on.", "evidence": ["D93001", "D93003", "D93011", "D93012"]}
+{"case_id": "V504", "person_id": "P1032", "route": "outside_trigger", "rationale": "A reclassification to pathogenic is not the downgrade the audit triggers on.", "evidence": ["D93001", "D93003", "D93021"]}
+{"case_id": "V504", "person_id": "P1033", "route": "outside_trigger", "rationale": "A reclassification to pathogenic is not the downgrade the audit triggers on.", "evidence": ["D93001", "D93003", "D93031"]}
