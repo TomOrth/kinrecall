@@ -184,3 +184,62 @@ def test_amendment_event_without_evidence_is_rejected():
             event_date=date(2026, 12, 14),
             revised_classification="variant of uncertain significance",
         )
+
+
+@pytest.mark.parametrize(
+    ("plan", "kind"),
+    [
+        ("HCM follow-up was discontinued", "discharge"),
+        ("routine HCM screening ended", "discharge"),
+        ("HCM surveillance stopped for this reason", "discharge"),
+        ("Released from family HCM screening", "discharge"),
+        ("there is no further scheduled HCM surveillance", "discharge"),
+        ("Remains off the screening list", "discharge"),
+        ("consider discharge from HCM screening", "hypothetical"),
+        ("If negative for V17, consider discharge from HCM screening", "hypothetical"),
+        (
+            "We have not discontinued HCM surveillance and follow-up remains active",
+            "resume",
+        ),
+        ("The inherited cardiac team reopened surveillance", "resume"),
+        ("Regular HCM monitoring has since recommenced", "resume"),
+        ("Records requested.", "evidence_request"),
+    ],
+)
+def test_plan_kind_reads_the_archive_wording(plan, kind):
+    assert plan_kind(plan) == kind
+
+
+@pytest.mark.parametrize(
+    ("reason", "finding", "expected"),
+    [
+        (
+            "The absence of the familial finding led to cessation of routine "
+            "HCM surveillance.",
+            "MOCK-3108",
+            True,
+        ),
+        ("because the family variant was excluded", "MOCK-3103", True),
+        ("owing to that exclusion", "MOCK-3107", True),
+        (
+            "Targeted MOCK-9999 was absent. We ended HCM screening because of "
+            "that result.",
+            "MOCK-3103",
+            False,
+        ),
+        ("she did not inherit familial finding V17", "V18", False),
+    ],
+)
+def test_finding_absence_reads_a_generic_reference_but_never_another_finding(
+    reason, finding, expected
+):
+    """A note may say "the family variant". It may not say a different variant."""
+    assert states_finding_absence(reason, finding) is expected
+
+
+def test_a_withdrawal_is_read_when_the_note_says_withdrew():
+    assert states_result_withdrawal(
+        "Lab withdrew the negative result for specimen misidentification.",
+        None,
+        None,
+    )

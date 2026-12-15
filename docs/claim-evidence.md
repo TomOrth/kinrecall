@@ -12,19 +12,25 @@ value. The match depends on the field.
 - `variant_key` and `names_report_id` match as whole tokens. V1 inside V17
   supports nothing.
 - `classification`, `previous_classification` and `revised_classification`
-  match against the classification terms in `CLASSIFICATION_TERMS`. A claim
-  of "pathogenic" is not supported by a quote that says "likely pathogenic".
-- `test_result` matches the terms in `TEST_RESULT_TERMS`. An occurrence
+  match against the classification forms in `CLASSIFICATION_TERMS` and
+  `CLASSIFICATION_SYNONYMS`, compared in canonical form. A claim of
+  "pathogenic" is not supported by a quote that says "likely pathogenic".
+  "uncertain significance" and "variant of uncertain significance" name the
+  same value, so either form supports that claim.
+- `test_result` matches the terms in `TEST_RESULT_TERMS`. A negator in front of
+  the verb states a negative result even when it sits words away, so "No
+  MOCK-3105 detected" supports `negative` and not `positive`. An occurrence
   preceded by "not ", "no " or "n't " supports nothing.
 - Every other claim field matches as a substring of the quote.
 
 One more claim needs a rule of its own. A report that documents no further
 causal finding returns `additional_findings_status = none_documented`, and it
-survives only when a surviving quote contains both a negator (`no`, `none`,
-`not`, `without`, `n't`) and a subject (`finding`, `variant`, `pathogenic`,
-`causal`). An adapter that claims absence from a quote that only states the
-primary finding is flagged `unsupported_claim`, and the event records
-`not_stated` instead.
+survives only when a surviving quote states the absence. Two forms state it: a
+negator (`no`, `none`, `not`, `without`, `n't`) with a subject (`finding`,
+`variant`, `pathogenic`, `causal`), or a phrase in
+`_SINGLE_FINDING_PHRASES` such as "single familial finding". An adapter that
+claims absence from a quote that only states the primary finding is flagged
+`unsupported_claim`, and the event records `not_stated` instead.
 
 A claim with no matching quote is dropped from the event and reported as an
 `unsupported_claim` issue. The claims that do match stay on the event. If
@@ -47,8 +53,9 @@ The check is deterministic. It reads strings, not clinical meaning.
 - A paraphrase that changes no clinical meaning still fails the substring
   rule for free-text fields such as `plan`. The claim is flagged for review
   instead of kept.
-- Negation handling covers a short fixed list of negators. Wording such as
-  "no evidence of a negative result" can defeat it.
+- Negation handling covers a short fixed list of negators and one pattern for
+  a negator before a result verb. Wording such as "no evidence of a negative
+  result" can defeat it.
 - The classification term list is fixed. A term the list does not know is
   checked as a plain substring.
 - A document that states two different results for the same finding can

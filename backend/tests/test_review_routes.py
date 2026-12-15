@@ -21,6 +21,7 @@ from app.extraction_fixtures import (
     WITHDRAWN_RESULT_NOTE,
 )
 from app.review import assign_review, preview_amendment
+from app.routes import RelativeChain, RelativeEvent, RouteContext, route_person
 
 AMENDMENT_A1 = "A1"
 FAMILY_F17 = "F17"
@@ -207,3 +208,86 @@ def test_an_assigned_review_survives_input_that_no_longer_routes_it(
     assert routes["missing_evidence"].task_id is None
     assert routes["review_discharge"].task_id == task_id
     assert routes["review_discharge"].citations == ["R1", "R2", "R3", "A1"]
+
+
+CONTEXT = RouteContext(
+    amendment_id="A1",
+    amendment_date=date(2026, 12, 14),
+    finding="MOCK-1",
+    source_report_id="R1",
+)
+
+
+def event(document_id: str, **overrides) -> RelativeEvent:
+    base = {
+        "document_id": document_id,
+        "event_date": date(2020, 9, 18),
+        "plan_kind": None,
+        "mentions_hcm": False,
+        "relies_on_finding": False,
+        "states_withdrawal": False,
+        "targets_finding": False,
+        "test_result": None,
+    }
+    base.update(overrides)
+    return RelativeEvent(**base)
+
+
+def test_ongoing_surveillance_without_a_prior_discharge_reconciles():
+    """Eval rule 3: documented ongoing HCM surveillance is reconcile_active."""
+    chain = RelativeChain(
+        person_id="P2",
+        events=[
+            event(
+                "D1",
+                plan_kind="resume",
+                mentions_hcm=True,
+                targets_finding=True,
+                test_result="negative",
+            )
+        ],
+    )
+
+    review = route_person(chain, CONTEXT)
+
+    assert review is not None
+    assert review.route == "reconcile_active"
+    assert review.citations == ["D1"]
+
+
+def test_two_conflicting_results_for_the_finding_need_manual_review():
+    """Eval rule 2: incompatible results need a human, even with no discharge."""
+    chain = RelativeChain(
+        person_id="P2",
+        events=[
+            event("D1", targets_finding=True, test_result="negative"),
+            event("D2", event_date=date(2022, 9, 18), targets_finding=True, test_result="positive"),
+        ],
+    )
+
+    review = route_person(chain, CONTEXT)
+
+    assert review is not None
+    assert review.route == "manual_review"
+    assert review.citations == ["D1", "D2"]
+
+
+def test_a_withdrawal_that_names_no_variant_still_needs_manual_review():
+    """A correction note in a relative's chain concerns that relative's result."""
+    chain = RelativeChain(
+        person_id="P2",
+        events=[
+            event("D1", targets_finding=True, test_result="negative"),
+            event(
+                "D2",
+                event_date=date(2022, 9, 18),
+                states_withdrawal=True,
+            ),
+        ],
+    )
+
+    review = route_person(chain, CONTEXT)
+
+    assert review is not None
+    assert review.route == "manual_review"
+    assert review.citations == ["D1", "D2"]

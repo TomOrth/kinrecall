@@ -5,6 +5,7 @@ typed event layer that document extraction fills in later. Every clinical
 claim must point back at verbatim evidence in a stored document.
 """
 
+import re
 from collections.abc import Sequence
 from datetime import date
 from typing import Literal
@@ -320,13 +321,42 @@ PlanKind = Literal["discharge", "resume", "evidence_request", "hypothetical", "o
 
 #: Ordered terms for each plan kind. The first kind whose terms occur wins, so
 #: a conditional plan ("would have discharged") is `hypothetical` and never a
-#: discharge the clinic carried out.
+#: discharge the clinic carried out. A term matches a whole word or phrase, so
+#: "ended" never matches inside "extended".
 PLAN_TERMS: tuple[tuple[PlanKind, tuple[str, ...]], ...] = (
     (
         "hypothetical",
-        ("would have", "would be", "if the", "hypothetical", "planning note"),
+        (
+            "would have",
+            "would be",
+            "if the",
+            "hypothetical",
+            "planning note",
+            "consider",
+            "possible",
+            "future",
+            "deferred",
+            "asks whether",
+        ),
     ),
-    ("resume", ("resumed", "resume", "restarted", "returned to", "re-entered")),
+    (
+        "resume",
+        (
+            "resumed",
+            "resume",
+            "restarted",
+            "returned to",
+            "re-entered",
+            "reopened",
+            "re-enrolled",
+            "reinstated",
+            "recommenced",
+            "remains active",
+            "remains current",
+            "not discontinued",
+            "ongoing",
+        ),
+    ),
     (
         "evidence_request",
         (
@@ -334,6 +364,7 @@ PLAN_TERMS: tuple[tuple[PlanKind, tuple[str, ...]], ...] = (
             "request the original",
             "awaiting the original",
             "requested the report",
+            "requested",
         ),
     ),
     (
@@ -341,9 +372,22 @@ PLAN_TERMS: tuple[tuple[PlanKind, tuple[str, ...]], ...] = (
         (
             "discharged",
             "discharge",
+            "released",
             "screening ended",
             "surveillance ended",
             "no longer under",
+            "no longer scheduled",
+            "no longer",
+            "stopped",
+            "ended",
+            "ceased",
+            "cessation",
+            "discontinued",
+            "no further",
+            "off the screening list",
+            "removed from the recall list",
+            "without further",
+            "concluded",
         ),
     ),
 )
@@ -364,14 +408,56 @@ FINDING_ABSENCE_TERMS = (
     "did not inherit",
     "not inherit",
     "absent",
+    "absence",
     "negative",
     "no evidence of",
     "was not found",
+    "not found",
+    "not detected",
+    "excluded",
+    "exclusion",
+    "did not carry",
+    "not carry",
 )
+
+#: The phrases a note uses to point at the family finding without repeating its
+#: key. A note may say "the family variant" or "owing to that exclusion".
+FINDING_REFERENCE_TERMS = (
+    "family variant",
+    "familial variant",
+    "family finding",
+    "familial finding",
+    "family assay",
+    "familial assay",
+    "family study",
+    "familial study",
+    "family change",
+    "familial change",
+    "family result",
+    "familial result",
+    "family test",
+    "familial test",
+    "that exclusion",
+    "this exclusion",
+    "the exclusion",
+    "that result",
+    "this result",
+    "the result",
+    "that finding",
+    "this finding",
+    "the finding",
+    "the assay",
+    "the above",
+)
+
+#: Any identifier that names one finding. A reason that names a different one
+#: is about that finding, so it cannot support this one.
+VARIANT_TOKEN = re.compile(r"\b(?:c\.[^\s,;]+|MOCK-\d+|V\d+)\b", re.IGNORECASE)
 
 #: The words a record uses to withdraw a result it issued.
 WITHDRAWAL_TERMS = (
     "withdrawn",
+    "withdrew",
     "issued in error",
     "in error",
     "retracted",
@@ -396,13 +482,14 @@ def plan_kind(plan: str | None) -> PlanKind | None:
     """Which kind of plan one record states, or None when it states none.
 
     A plan the vocabulary does not know is `other`, never the kind a route
-    needs, so an unfamiliar sentence cannot open or close a review.
+    needs, so an unfamiliar sentence cannot open or close a review. Terms
+    match whole words, so "ended" never matches inside "extended".
     """
     lowered = normalize_term(plan)
     if lowered is None:
         return None
     for kind, terms in PLAN_TERMS:
-        if any(term in lowered for term in terms):
+        if any(_contains_word(lowered, term) for term in terms):
             return kind
     return "other"
 
@@ -416,16 +503,21 @@ def mentions_hcm(statement: str | None) -> bool:
 def states_finding_absence(reason: str | None, variant_key: str | None) -> bool:
     """Whether one stated reason says the finding was not inherited or absent.
 
-    Both the finding's own token and an absence term must occur, so a reason
-    about another finding, or one that states no result, supports nothing.
+    The reason must carry an absence term and identify the finding. It may name
+    the finding's own key, or point at it as "the family variant". A reason
+    that names a different finding is about that finding, so it supports
+    nothing here.
     """
     lowered = normalize_term(reason)
     finding = normalize_term(variant_key)
     if lowered is None or finding is None:
         return False
-    return _contains_word(lowered, finding) and any(
-        term in lowered for term in FINDING_ABSENCE_TERMS
-    )
+    if not any(term in lowered for term in FINDING_ABSENCE_TERMS):
+        return False
+    named = {token.casefold() for token in VARIANT_TOKEN.findall(lowered)}
+    if named:
+        return finding in named
+    return any(term in lowered for term in FINDING_REFERENCE_TERMS)
 
 
 def states_result_withdrawal(*statements: str | None) -> bool:

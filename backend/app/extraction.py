@@ -34,6 +34,7 @@ assign a review or create a task. The adapters live in `app.fireworks` and
 `app.extraction_fixtures`; `app.model.build_extractor` picks one.
 """
 
+import re
 from datetime import date
 from typing import Literal, Protocol
 
@@ -51,6 +52,7 @@ from app.domain import (
     EvidenceRef,
     Finding,
     Span,
+    normalize_term,
 )
 
 #: A record kind the adapter may be given.
@@ -273,10 +275,71 @@ def verify_quotes(
 #: The words a test result is stated with. A negated occurrence, such as
 #: "not negative", supports nothing.
 TEST_RESULT_TERMS: dict[str, tuple[str, ...]] = {
-    "positive": ("positive",),
-    "negative": ("negative",),
-    "not_tested": ("not tested", "not performed", "declined"),
+    "positive": ("positive", "detected", "inheritance of", "carries"),
+    "negative": (
+        "negative",
+        "absent",
+        "excluded",
+        "exclusion",
+        "not detected",
+        "not found",
+        "was not found",
+        "did not inherit",
+        "not inherited",
+        "did not carry",
+        "not carry",
+        "no evidence of",
+    ),
+    "not_tested": (
+        "not tested",
+        "not performed",
+        "declined",
+        "no specimen",
+        "no test on file",
+    ),
 }
+
+#: A result stated with the negator in front of the verb, such as "no MOCK-3105
+#: detected". The negator can sit many words before the verb, so the four
+#: character window in `_states_test_result` cannot see it.
+_NEGATED_RESULT = re.compile(
+    r"\b(?:no|not|without)\b[^.;]{0,60}?"
+    r"\b(?:detected|found|identified|inherit\w*|carry|carried|present)\b",
+    re.IGNORECASE,
+)
+
+#: The order a quote's result is read in. A test that was declined or never
+#: received is not a negative result, so `not_tested` answers first.
+_RESULT_ORDER: tuple[Literal["positive", "negative", "not_tested"], ...] = (
+    "not_tested",
+    "negative",
+    "positive",
+)
+
+
+def _states_test_result(quote: str, value: str) -> bool:
+    lowered = quote.casefold()
+    if _NEGATED_RESULT.search(lowered):
+        return value == "negative"
+    for term in TEST_RESULT_TERMS[value]:
+        start = 0
+        while (index := lowered.find(term, start)) >= 0:
+            window = lowered[max(0, index - 4) : index]
+            if not window.endswith(_NEGATORS):
+                return True
+            start = index + 1
+    return False
+
+
+def stated_test_result(
+    quote: str,
+) -> Literal["positive", "negative", "not_tested"] | None:
+    """The one test result a quote states, or None when it states none."""
+    for value in _RESULT_ORDER:
+        if _states_test_result(quote, value):
+            return value
+    return None
+
 
 #: The classification terms a document may state. A claimed term is checked
 #: against the longest one at its match, so "pathogenic" inside a quote that
@@ -289,6 +352,13 @@ CLASSIFICATION_TERMS = (
     "benign",
 )
 
+#: Terms that name one of `CLASSIFICATION_TERMS`. The eval archive writes
+#: "uncertain significance" where the demo writes the full phrase, so one
+#: table maps every form to the value the domain compares.
+CLASSIFICATION_SYNONYMS: dict[str, str] = {
+    "uncertain significance": "variant of uncertain significance",
+}
+
 _NEGATORS = ("not ", "no ", "n't ")
 
 #: Fields whose value is an identifier and must match a whole token, so V1
@@ -300,10 +370,23 @@ TOKEN_FIELDS = ("variant_key", "names_report_id")
 _ABSENCE_NEGATORS = ("no ", "none", "not ", "without", "n't ")
 _ABSENCE_SUBJECTS = ("finding", "variant", "pathogenic", "causal")
 
+#: Phrases that state the report carries one finding and no other. A report
+#: that says "single familial finding" documents the absence without a
+#: negator, and the claim survives only because this phrase states it.
+_SINGLE_FINDING_PHRASES = (
+    "single familial finding",
+    "single finding",
+    "only familial finding",
+    "no second",
+    "no other",
+)
 
-def _states_documented_absence(quote: str) -> bool:
+
+def states_documented_absence(quote: str) -> bool:
     """Whether one quote states that no further causal finding was reported."""
     lowered = quote.casefold()
+    if any(phrase in lowered for phrase in _SINGLE_FINDING_PHRASES):
+        return True
     return any(negator in lowered for negator in _ABSENCE_NEGATORS) and any(
         subject in lowered for subject in _ABSENCE_SUBJECTS
     )
@@ -320,31 +403,53 @@ def _contains_token(quote: str, value: str) -> bool:
     return False
 
 
-def _states_classification(quote: str, value: str) -> bool:
-    start = 0
-    while (index := quote.find(value, start)) >= 0:
-        covered = any(
-            len(term) > len(value)
-            and term != value
-            and term.endswith(value)
-            and quote[:index].endswith(term[: -len(value)])
-            for term in CLASSIFICATION_TERMS
-        )
-        if not covered:
-            return True
-        start = index + 1
-    return False
+#: Every form a classification may be written as, longest first, with the
+#: value it names.
+_CLASSIFICATION_FORMS: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        [(term, term) for term in CLASSIFICATION_TERMS]
+        + list(CLASSIFICATION_SYNONYMS.items()),
+        key=lambda form: -len(form[0]),
+    )
+)
 
 
-def _states_test_result(quote: str, value: str) -> bool:
-    for term in TEST_RESULT_TERMS[value]:
+def canonical_classification(value: str | None) -> str | None:
+    """One classification as the value the domain compares, or None."""
+    lowered = normalize_term(value)
+    if lowered is None:
+        return None
+    return CLASSIFICATION_SYNONYMS.get(lowered, lowered)
+
+
+def classification_mentions(text: str) -> list[tuple[int, str]]:
+    """Every classification one text states, by position, in canonical form.
+
+    A form covered by a longer form at the same place is dropped, so
+    "pathogenic" inside "likely pathogenic" is not a separate mention.
+    """
+    lowered = text.casefold()
+    mentions: list[tuple[int, str]] = []
+    for form, canonical in _CLASSIFICATION_FORMS:
         start = 0
-        while (index := quote.find(term, start)) >= 0:
-            window = quote[max(0, index - 4) : index].lower()
-            if not window.endswith(_NEGATORS):
-                return True
+        while (index := lowered.find(form, start)) >= 0:
+            if not _covered_by_longer_form(lowered, index, form):
+                mentions.append((index, canonical))
             start = index + 1
-    return False
+    return sorted(mentions)
+
+
+def _covered_by_longer_form(lowered: str, index: int, form: str) -> bool:
+    return any(
+        len(other) > len(form)
+        and other.endswith(form)
+        and lowered[:index].endswith(other[: -len(form)])
+        for other, _ in _CLASSIFICATION_FORMS
+    )
+
+
+def _states_classification(quote: str, value: str) -> bool:
+    return any(canonical == value for _, canonical in classification_mentions(quote))
 
 
 def _claim_support(quote: str, field: str, value: str) -> bool:
@@ -479,7 +584,7 @@ def _findings_status(
     if draft.additional_findings_status == "ambiguous":
         return "ambiguous", []
     if draft.additional_findings_status == "none_documented":
-        if any(_states_documented_absence(ref.quote) for ref in references):
+        if any(states_documented_absence(ref.quote) for ref in references):
             return "none_documented", []
         return "not_stated", [
             ExtractionIssue(

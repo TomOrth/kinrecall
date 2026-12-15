@@ -1,0 +1,18 @@
+{"case_id": "K220", "person_id": "P970", "route": "missing_evidence", "rationale": "One cancelled appointment is not a discharge.", "evidence": ["D86665", "D61681", "D70150", "D40606"]}
+{"case_id": "K219", "person_id": "P216", "route": "missing_evidence", "rationale": "The only discharge refers to inpatient care.", "evidence": ["D74929", "D24769", "D22622", "D94471"]}
+{"case_id": "K221", "person_id": "P977", "route": "manual_review", "rationale": "Test provenance has been called into question.", "evidence": ["D55241", "D99207", "D46008", "D64978"]}
+{"case_id": "K218", "person_id": "P507", "route": "reconcile_active", "rationale": "The clinic reinstated ongoing care.", "evidence": ["D14301", "D91198", "D69503", "D85201"]}
+{"case_id": "K359", "person_id": "P216", "route": "outside_trigger", "rationale": "This change is outside the downgrade rule.", "evidence": ["D74929", "D24769"]}
+{"case_id": "K218", "person_id": "P819", "route": "review_discharge", "rationale": "Later note confirms the discharge and its basis.", "evidence": ["D14301", "D91198", "D15996", "D76785", "D97571"]}
+{"case_id": "K220", "person_id": "P593", "route": "reconcile_active", "rationale": "Ongoing care after reassessment.", "evidence": ["D86665", "D61681", "D84293", "D28561"]}
+{"case_id": "K359", "person_id": "P125", "route": "outside_trigger", "rationale": "This change is outside the downgrade rule.", "evidence": ["D74929", "D24769"]}
+{"case_id": "K218", "person_id": "P659", "route": "missing_evidence", "rationale": "Referral does not establish a result or disposition.", "evidence": ["D14301", "D91198", "D40625"]}
+{"case_id": "K221", "person_id": "P880", "route": "missing_evidence", "rationale": "The consult does not document completed testing.", "evidence": ["D55241", "D99207", "D72088"]}
+{"case_id": "K361", "person_id": "P178", "route": "outside_trigger", "rationale": "Hypothetical downgrade only.", "evidence": ["D55241", "D99207"]}
+{"case_id": "K361", "person_id": "P977", "route": "outside_trigger", "rationale": "Hypothetical downgrade only.", "evidence": ["D55241", "D99207"]}
+{"case_id": "K219", "person_id": "P125", "route": "review_discharge", "rationale": "Final discharge came after a pending plan.", "evidence": ["D74929", "D24769", "D21599", "D63621", "D35867"]}
+{"case_id": "K361", "person_id": "P880", "route": "outside_trigger", "rationale": "Hypothetical downgrade only.", "evidence": ["D55241", "D99207"]}
+{"case_id": "K219", "person_id": "P997", "route": "manual_review", "rationale": "Records disagree on the actual genetic finding.", "evidence": ["D74929", "D24769", "D94041", "D20356"]}
+{"case_id": "K221", "person_id": "P178", "route": "review_discharge", "rationale": "A historic letter documents the exact reason.", "evidence": ["D55241", "D99207", "D87261"]}
+{"case_id": "K359", "person_id": "P997", "route": "outside_trigger", "rationale": "This change is outside the downgrade rule.", "evidence": ["D74929", "D24769"]}
+{"case_id": "K220", "person_id": "P608", "route": "review_discharge", "rationale": "An unrelated subsequent visit does not negate discharge.", "evidence": ["D86665", "D61681", "D30279", "D93215"]}
