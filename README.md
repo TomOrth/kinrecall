@@ -110,6 +110,8 @@ Assigning a review records the reviewer, the owner and the decision. The decisio
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
+`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits.
+
 The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
 
 ## Data model
@@ -186,7 +188,15 @@ The command writes `predictions-<split>.jsonl` with one line per listed child: `
 | Dev, after iteration | 33/33 | 1.0 | 1.0 | 0 |
 | Challenge, rules frozen | 17/18 | 1.0 | 0.75 | 0 |
 
-The dev wording was iterated against dev, so that number is not an unbiased estimate and the suite pins it as a regression. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping"; its number is the documented baseline in `docs/eval-baseline.md`, not a test assertion, so a legitimate improvement there does not fail the suite. Fresh unseen examples belong to `#11`. `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
+The dev wording was iterated against dev, so that number is not an unbiased estimate and the suite pins it as a regression. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping"; its number is the documented baseline in `docs/eval-baseline.md`, not a test assertion, so a legitimate improvement there does not fail the suite. `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
+
+`#11` adds a keyword baseline and a fresh unseen paraphrase set. Run both systems on every split from `backend/`:
+
+```sh
+uv run python -m app.eval_compare
+```
+
+The baseline searches the same family-scoped records for the index variant key plus the literal word "negative". The fresh unseen split lives in `eval-unseen/` and is scored separately. The comparison report is `docs/issue-11-comparison.md`. It covers five-route accuracy, binary prior discharge counts, the five paired changes, manual evidence inspection, invalid IDs, duplicate tasks, cross-family disclosures and upload-to-first-review latency. All of it is local synthetic testing with clinically unreviewed labels, and the runs use deterministic offline extraction, not live model calls.
 
 ## Extract typed facts
 
@@ -256,7 +266,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, and the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, and the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py` |
 | `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 | `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
@@ -274,7 +284,9 @@ backend/app/db.py           SQLite connection, schema setup, health probe
 backend/app/domain.py       Pydantic typed events, findings, evidence references and spans
 backend/app/eval_archive.py Eval archive boundary: typed cases and roster validation
 backend/app/eval_benchmark.py  One case per fresh database, predictions and the run command
+backend/app/eval_compare.py  KinRecall vs keyword baseline, scoring and extra measurements
 backend/app/eval_extraction.py  Deterministic adapter for the eval documents
+backend/app/eval_keyword.py  Keyword baseline: variant key plus the literal word "negative"
 backend/app/extraction.py   One document in, one typed event or its issues out, and one record's quote spans
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
@@ -288,6 +300,7 @@ backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 backend/.env.example        Fireworks adapter settings
 eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py
+eval-unseen/                Fresh unseen paraphrase split, its labels and a copy of score.py
 frontend/src/m3-tokens.css  Generated Material 3 tokens: colour, type, shape, state, motion
 frontend/scripts/m3-tokens.mjs  The generator, and the five seeds
 frontend/src/api.ts         Typed fetch, response parsing and the API error
