@@ -99,5 +99,12 @@ def test_a_preview_authorizes_the_amendment_first(client: TestClient):
 
     accepted = client.post(f"/api/families/{F17}/previews", json={"amendment_id": "A1"})
     assert accepted.status_code == 200
-    assert accepted.json()["family_id"] == F17
-    assert accepted.json()["amendment_id"] == "A1"
+    body = accepted.json()
+    assert body["family_id"] == F17
+    assert body["amendment_id"] == "A1"
+    assert {review["person_id"] for review in body["reviews"]} == {
+        "F17-P2",
+        "F17-P3",
+        "F17-P4",
+    }, "the endpoint must serve the routes, not only the gate verdict"
+    assert all(review["reason"] for review in body["reviews"])
