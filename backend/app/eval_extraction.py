@@ -229,7 +229,7 @@ def report_draft(text: str) -> ExtractionDraft:
     )
 
 
-def test_result(text: str) -> str | None:
+def read_test_result(text: str) -> str | None:
     """The first result the note states for the family finding, or None."""
     for sentence in sentences(text):
         if is_hypothetical(sentence):
@@ -306,7 +306,7 @@ def record_draft(text: str) -> ExtractionDraft:
     )
     return ExtractionDraft(
         variant_key=variant_key(text),
-        test_result=test_result(text),
+        test_result=read_test_result(text),
         plan=note_plan,
         stated_reason=reason,
         uncertainty=note_uncertainty,

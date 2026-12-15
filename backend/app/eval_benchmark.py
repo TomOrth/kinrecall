@@ -23,6 +23,7 @@ Run from `backend/`:
 import argparse
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from collections import Counter
@@ -70,7 +71,7 @@ class Prediction(BaseModel):
     evidence: list[str]
 
 
-def load_case(connection, case: EvalCase) -> None:
+def load_case(connection: sqlite3.Connection, case: EvalCase) -> None:
     """Write one case's roster and documents into an empty database."""
     with connection:
         connection.execute(
