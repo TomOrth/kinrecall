@@ -1,0 +1,12 @@
+{"case_id": "U401", "person_id": "P911", "route": "review_discharge", "rationale": "Negative familial test led to ending HCM follow-up.", "evidence": ["D90001", "D90002", "D90011", "D90012"]}
+{"case_id": "U401", "person_id": "P912", "route": "reconcile_active", "rationale": "Surveillance resumed after the negative test.", "evidence": ["D90001", "D90002", "D90021", "D90022"]}
+{"case_id": "U401", "person_id": "P913", "route": "manual_review", "rationale": "The result was withdrawn as mislabeled.", "evidence": ["D90001", "D90002", "D90031", "D90032"]}
+{"case_id": "U402", "person_id": "P921", "route": "review_discharge", "rationale": "Not inherited and HCM screening stopped on that result.", "evidence": ["D90101", "D90102", "D90111", "D90112"]}
+{"case_id": "U402", "person_id": "P922", "route": "missing_evidence", "rationale": "A normal echo is not a molecular test.", "evidence": ["D90101", "D90102", "D90121"]}
+{"case_id": "U402", "person_id": "P923", "route": "reconcile_active", "rationale": "Surveillance resumed with the inherited heart team.", "evidence": ["D90101", "D90102", "D90131", "D90132"]}
+{"case_id": "U403", "person_id": "P931", "route": "outside_trigger", "rationale": "Formatting-only reissue preserves the classification.", "evidence": ["D90201", "D90202", "D90211"]}
+{"case_id": "U403", "person_id": "P932", "route": "outside_trigger", "rationale": "Formatting-only reissue preserves the classification.", "evidence": ["D90201", "D90202", "D90221"]}
+{"case_id": "U403", "person_id": "P933", "route": "outside_trigger", "rationale": "Formatting-only reissue preserves the classification.", "evidence": ["D90201", "D90202", "D90231"]}
+{"case_id": "U404", "person_id": "P931", "route": "review_discharge", "rationale": "Negative test led to ending HCM screening.", "evidence": ["D90201", "D90203", "D90211"]}
+{"case_id": "U404", "person_id": "P932", "route": "missing_evidence", "rationale": "A negative result alone documents no discharge.", "evidence": ["D90201", "D90203", "D90221"]}
+{"case_id": "U404", "person_id": "P933", "route": "manual_review", "rationale": "Negative and positive results conflict.", "evidence": ["D90201", "D90203", "D90231", "D90232"]}
