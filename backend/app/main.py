@@ -1,12 +1,25 @@
+import sqlite3
 from contextlib import asynccontextmanager
+from typing import Iterator
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import db
+from app.access import (
+    AccessError,
+    Amendment,
+    AmendmentMeta,
+    Document,
+    DocumentMeta,
+    FamilyScope,
+    Person,
+    resolve_scope,
+)
 from app.config import Settings
-from app.schemas import HealthResponse
+from app.review import ReviewPreview, preview_amendment
+from app.schemas import FamilyExport, HealthResponse, PreviewRequest
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
@@ -29,6 +42,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.exception_handler(AccessError)
+    def access_error(_: Request, error: AccessError) -> JSONResponse:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": error.detail},
+        )
+
+    def get_connection(request: Request) -> Iterator[sqlite3.Connection]:
+        connection = db.connect(request.app.state.settings.database_path)
+        try:
+            yield connection
+        finally:
+            connection.close()
+
+    def family_scope(
+        family_id: str, connection: sqlite3.Connection = Depends(get_connection)
+    ) -> FamilyScope:
+        """Authorize the family in the path before any route body runs."""
+        return resolve_scope(connection, family_id=family_id)
+
     @app.get("/api/health", response_model=HealthResponse)
     def health(request: Request):
         current = request.app.state.settings
@@ -37,6 +70,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=503,
             content=HealthResponse(status="degraded", database="error").model_dump(),
+        )
+
+    @app.get("/api/families/{family_id}/people", response_model=list[Person])
+    def list_people(scope: FamilyScope = Depends(family_scope)):
+        return scope.people()
+
+    @app.get(
+        "/api/families/{family_id}/people/{person_id}/documents",
+        response_model=list[Document],
+    )
+    def person_documents(
+        person_id: str, scope: FamilyScope = Depends(family_scope)
+    ):
+        """The source view for one relative: authorized person, then text."""
+        return [
+            scope.read_document(meta.document_id)
+            for meta in scope.document_meta(person_id)
+        ]
+
+    @app.get(
+        "/api/families/{family_id}/documents", response_model=list[DocumentMeta]
+    )
+    def list_documents(scope: FamilyScope = Depends(family_scope)):
+        return scope.document_meta()
+
+    @app.get(
+        "/api/families/{family_id}/documents/{document_id}",
+        response_model=Document,
+    )
+    def read_document(document_id: str, scope: FamilyScope = Depends(family_scope)):
+        return scope.read_document(document_id)
+
+    @app.post(
+        "/api/families/{family_id}/previews", response_model=ReviewPreview
+    )
+    def preview(
+        body: PreviewRequest,
+        family_id: str,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ):
+        """Preview one amendment. The amendment is authorized before the gate runs."""
+        resolve_scope(connection, family_id=family_id, amendment_id=body.amendment_id)
+        return preview_amendment(
+            connection, amendment_id=body.amendment_id, family_id=family_id
+        )
+
+    @app.get(
+        "/api/families/{family_id}/amendments", response_model=list[AmendmentMeta]
+    )
+    def list_amendments(scope: FamilyScope = Depends(family_scope)):
+        return scope.amendment_meta()
+
+    @app.get("/api/families/{family_id}/export", response_model=FamilyExport)
+    def export_family(scope: FamilyScope = Depends(family_scope)):
+        """One family's bundle. Every part is read through the same scope."""
+        return FamilyExport(
+            family_id=scope.family_id,
+            people=scope.people(),
+            documents=[
+                scope.read_document(meta.document_id)
+                for meta in scope.document_meta()
+            ],
+            amendments=[
+                scope.read_amendment(meta.amendment_id)
+                for meta in scope.amendment_meta()
+            ],
         )
 
     return app
