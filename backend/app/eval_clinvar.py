@@ -29,7 +29,7 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.clinvar_archive import DOWNGRADE_FROM, DOWNGRADE_TO, Reclassification, classify_event
 from app.eval_archive import EvalCase, Split, load_archive, validate_case
@@ -81,6 +81,7 @@ class ProvenanceEvent(BaseModel):
     source_archive_before: str
     source_archive_after: str
     inspiration: str
+    window: str = ""
 
     def as_reclassification(self) -> Reclassification:
         return Reclassification(
@@ -136,6 +137,18 @@ class CurrentVariantLookup(BaseModel):
     variants: dict[str, dict]
 
 
+class ArchiveWindow(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    label: str
+    before: str
+    after: str
+    matching_events: int
+    selected_events: int = 0
+    version_only_changes: int
+    other_excluded_changes: int
+
+
 class Provenance(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -149,6 +162,7 @@ class Provenance(BaseModel):
     events: list[ProvenanceEvent]
     exclusions: ExclusionSummary
     pilot_selection: PilotSelection
+    windows: list[ArchiveWindow] = Field(default_factory=list)
 
 
 class DocumentFact(BaseModel):
@@ -752,9 +766,11 @@ def _paired_flips(
     return flips
 
 
-def run_pilot(pilot_dir: Path) -> dict[str, object]:
+def run_pilot(
+    pilot_dir: Path, label: str = "clinvar-historical-reclassification"
+) -> dict[str, object]:
     archive = load_archive(pilot_dir)
-    report: dict[str, object] = {"pilot": "clinvar-historical-reclassification", "splits": {}}
+    report: dict[str, object] = {"pilot": label, "splits": {}}
     for split in ("dev", "challenge"):
         cases = archive.split(split)
         answers = _read_answers(pilot_dir / "answers" / f"{split}.jsonl")

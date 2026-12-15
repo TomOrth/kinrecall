@@ -1,5 +1,9 @@
 # Issue #15: ClinVar-inspired synthetic pilot
 
+An expanded 203-family set built on the same provenance and structured-facts
+pipeline is recorded separately in `docs/issue-15-expansion.md`. This document
+remains the 5-family pilot record.
+
 Goal: pilot a small expanded set of synthetic HCM families from historical
 ClinVar reclassification examples, with recorded provenance, structured facts
 and expected routes authored before varied notes, paired runs grouped by family
