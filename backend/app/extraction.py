@@ -304,7 +304,7 @@ TEST_RESULT_TERMS: dict[str, tuple[str, ...]] = {
 #: character window in `_states_test_result` cannot see it.
 _NEGATED_RESULT = re.compile(
     r"\b(?:no|not|without)\b[^.;]{0,60}?"
-    r"\b(?:detected|found|identified|inherit\w*|carry|carried|present)\b",
+    r"\b(?:detect|detected|find|found|identify|identified|inherit\w*|carry|carried|present)\b",
     re.IGNORECASE,
 )
 

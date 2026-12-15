@@ -576,10 +576,21 @@ def assign_review(
             None,
         )
         if review is None:
-            raise RecordNotFound(
-                f"{person_id} has no {review_type} review for {amendment_id}"
-            )
-        citations = review.citations
+            #: A racing writer can take the key between the read above and
+            #: the preview. That row now exists, so record_decision treats
+            #: this call as the retry or replacement it is.
+            if current_task_id(
+                connection,
+                family_id=family_id,
+                amendment_id=amendment_id,
+                person_id=person_id,
+                review_type=review_type,
+            ) is None:
+                raise RecordNotFound(
+                    f"{person_id} has no {review_type} review for {amendment_id}"
+                )
+        else:
+            citations = review.citations
 
     return record_decision(
         connection,

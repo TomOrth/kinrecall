@@ -19,7 +19,7 @@ once, so a claim this adapter reads cannot be rejected for using the same word.
 
 import re
 
-from app.domain import plan_kind, states_result_withdrawal
+from app.domain import DEICTIC_MARKERS, plan_kind, states_result_withdrawal
 from app.extraction import (
     ExtractionDraft,
     ExtractionInput,
@@ -53,23 +53,6 @@ HYPOTHETICAL_MARKERS = (
     "asks whether",
     "may ",
     "might ",
-)
-
-#: A discharge sentence whose reason points at the sentence before it, such as
-#: "On that basis ...". The stated reason then spans both sentences.
-DEICTIC_MARKERS = (
-    "on that basis",
-    "on this basis",
-    "for that reason",
-    "for this reason",
-    "owing to that",
-    "because of that",
-    "this is why",
-    "given the above",
-    "in view of that",
-    "following that",
-    "as a result",
-    "due to the",
 )
 
 #: A result sentence must name the finding it tested. A result word with none

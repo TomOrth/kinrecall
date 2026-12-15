@@ -305,6 +305,7 @@ def event(document_id: str, **overrides) -> RelativeEvent:
         "plan_kind": None,
         "mentions_hcm": False,
         "relies_on_finding": False,
+        "reason_points_back": False,
         "states_withdrawal": False,
         "targets_finding": False,
         "test_result": None,

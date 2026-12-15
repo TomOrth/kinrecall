@@ -378,16 +378,25 @@ PLAN_TERMS: tuple[tuple[PlanKind, tuple[str, ...]], ...] = (
             "no longer under",
             "no longer scheduled",
             "no longer",
+            "stop",
+            "stops",
             "stopped",
+            "stopping",
+            "closed",
+            "closing",
             "ended",
+            "ending",
             "ceased",
+            "ceasing",
             "cessation",
             "discontinued",
+            "discontinuing",
+            "concluded",
+            "concluding",
             "no further",
             "off the screening list",
             "removed from the recall list",
             "without further",
-            "concluded",
         ),
     ),
 )
@@ -454,6 +463,26 @@ FINDING_REFERENCE_TERMS = (
 #: is about that finding, so it cannot support this one.
 VARIANT_TOKEN = re.compile(r"\b(?:c\.[^\s,;]+|MOCK-\d+|V\d+)\b", re.IGNORECASE)
 
+#: The phrases a stated reason uses to point at an earlier statement without
+#: repeating it, such as "in view of that result" or "on that basis". The
+#: extraction adapter uses them to join two sentences in one document, and the
+#: route layer uses them to join a discharge to an earlier document in the
+#: same relative's chain.
+DEICTIC_MARKERS = (
+    "on that basis",
+    "on this basis",
+    "for that reason",
+    "for this reason",
+    "owing to that",
+    "because of that",
+    "this is why",
+    "given the above",
+    "in view of that",
+    "following that",
+    "as a result",
+    "due to the",
+)
+
 #: The words a record uses to withdraw a result it issued.
 WITHDRAWAL_TERMS = (
     "withdrawn",
@@ -518,6 +547,17 @@ def states_finding_absence(reason: str | None, variant_key: str | None) -> bool:
     if named:
         return finding in named
     return any(term in lowered for term in FINDING_REFERENCE_TERMS)
+
+
+def points_at_prior_statement(reason: str | None) -> bool:
+    """Whether one stated reason points at an earlier statement it does not repeat.
+
+    A discharge whose reason only points back states no absence of its own, so
+    the chain it belongs to, not the sentence, has to supply the result the
+    reason points at.
+    """
+    lowered = normalize_term(reason)
+    return lowered is not None and any(marker in lowered for marker in DEICTIC_MARKERS)
 
 
 def states_result_withdrawal(*statements: str | None) -> bool:

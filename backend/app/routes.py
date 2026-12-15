@@ -20,7 +20,7 @@ A route is a description of the record. It is never clinical advice, a
 screening schedule or a message to a relative.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
@@ -33,6 +33,7 @@ from app.domain import (
     mentions_hcm,
     normalize_term,
     plan_kind,
+    points_at_prior_statement,
     states_finding_absence,
     states_result_withdrawal,
 )
@@ -89,6 +90,10 @@ class RelativeEvent:
     #: A discharge whose stated reason is the amended finding's absence. This
     #: is the document that relied on the classification the amendment revises.
     relies_on_finding: bool
+    #: A discharge whose stated reason points at an earlier statement, such as
+    #: "in view of that result", without stating an absence of its own. The
+    #: chain, not the document, supplies what the reason points at.
+    reason_points_back: bool
     states_withdrawal: bool
     #: The document states the amended finding itself.
     targets_finding: bool
@@ -141,6 +146,11 @@ def _relative_event(event: ClinicalEvent, context: RouteContext) -> RelativeEven
             and not names_other_finding
             and states_finding_absence(event.stated_reason, finding)
         ),
+        reason_points_back=(
+            kind == "discharge"
+            and not names_other_finding
+            and points_at_prior_statement(event.stated_reason)
+        ),
         states_withdrawal=states_result_withdrawal(
             event.plan, event.uncertainty, event.stated_reason
         ),
@@ -169,7 +179,46 @@ def build_chain(
             unreadable.append(meta.document_id)
             continue
         events.append(_relative_event(event, context))
-    return RelativeChain(person_id=person_id, events=events, unreadable=unreadable)
+    return RelativeChain(
+        person_id=person_id,
+        events=_resolve_pointed_reliance(events),
+        unreadable=unreadable,
+    )
+
+
+def _resolve_pointed_reliance(events: list[RelativeEvent]) -> list[RelativeEvent]:
+    """Let a discharge rest on an earlier result its reason points back at.
+
+    A note can say "In view of that result, screening was stopped" in a later
+    document than the result itself. The stated reason names nothing, so the
+    chain supplies it: a discharge whose reason points back relies on the
+    amended finding when an earlier document in the same relative's chain
+    states a negative result for that finding.
+
+    What the resolution refuses is decided elsewhere, on purpose. A result for
+    another finding does not target the amended one, a later result never
+    precedes the discharge it would explain, and a scope builds one person's
+    chain so another relative's result cannot appear. A withdrawn or
+    conflicting result is answered by the contradiction check, which runs
+    before any discharge is read.
+    """
+    resolved: list[RelativeEvent] = []
+    for event in events:
+        if (
+            event.plan_kind == "discharge"
+            and event.reason_points_back
+            and not event.relies_on_finding
+            and any(
+                prior is not event
+                and prior.targets_finding
+                and prior.test_result == "negative"
+                and prior.event_date <= event.event_date
+                for prior in events
+            )
+        ):
+            event = replace(event, relies_on_finding=True)
+        resolved.append(event)
+    return resolved
 
 
 def _results_for_finding(chain: RelativeChain) -> list[RelativeEvent]:
