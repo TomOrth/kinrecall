@@ -160,12 +160,30 @@ def predict_case(case: EvalCase) -> list[Prediction]:
     for relative in case.relatives:
         review = routed.get(relative.person_id)
         if review is None:
+            #: The archive's catch-all answer still has to show the counselor
+            #: this relative's own records, so the fallback cites them in date
+            #: order next to the amendment, never another person's documents.
+            documents = [
+                document.doc_id
+                for document in sorted(
+                    (
+                        doc
+                        for doc in case.documents
+                        if doc.person_id == relative.person_id
+                    ),
+                    key=lambda doc: (doc.date, doc.doc_id),
+                )
+            ]
             predictions.append(
                 Prediction(
                     case_id=case.case_id,
                     person_id=relative.person_id,
                     route=NO_ROUTE_FALLBACK,
-                    evidence=[case.amendment.doc_id],
+                    evidence=in_scope_citations(
+                        case,
+                        relative.person_id,
+                        documents + [case.amendment.doc_id],
+                    ),
                 )
             )
             continue
