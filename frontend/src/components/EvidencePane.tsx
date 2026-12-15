@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { EvidenceQuote, Person } from "../api";
+import type { EvidenceQuote, Person, RecordVersion } from "../api";
 import { DOCUMENT_TYPE_LABELS } from "../workbench";
 import type { EvidenceState } from "../useWorkbench";
 
@@ -38,10 +38,20 @@ export function splitQuotes(text: string, quotes: EvidenceQuote[]): Segment[] {
 type Props = {
   recordId: string | null;
   state: EvidenceState;
+  versions: RecordVersion[];
   people: Map<string, Person>;
+  busy: boolean;
+  onReplaceRecord: (recordId: string, text: string) => void;
 };
 
-export function EvidencePane({ recordId, state, people }: Props) {
+export function EvidencePane({
+  recordId,
+  state,
+  versions,
+  people,
+  busy,
+  onReplaceRecord,
+}: Props) {
   const firstQuote = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -142,6 +152,27 @@ export function EvidencePane({ recordId, state, people }: Props) {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {versions.length > 0 && (
+            <div className="versions" data-testid="record-versions">
+              <p className="section-label">Change this input</p>
+              <div className="versions__list">
+                {versions.map((version) => (
+                  <button
+                    key={version.versionId}
+                    type="button"
+                    className="version"
+                    aria-pressed={version.text === state.evidence.text}
+                    title={version.detail}
+                    disabled={busy}
+                    onClick={() => onReplaceRecord(state.evidence.recordId, version.text)}
+                  >
+                    {version.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

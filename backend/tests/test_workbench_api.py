@@ -275,3 +275,107 @@ def test_another_familys_amendment_text_is_refused(client: TestClient):
 
     assert response.status_code == 409
     assert F71_LEAKAGE_MARKER not in response.text
+
+
+def replace_record(client: TestClient, record_id: str, text: str) -> None:
+    response = client.put(
+        f"/api/families/{F17}/documents/{record_id}/text", json={"text": text}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["original_text"] == text
+
+
+def test_a_declined_result_contradicts_the_discharge_that_relied_on_it(
+    client: TestClient,
+):
+    from app.extraction_fixtures import DECLINED_R2
+
+    replace_record(client, "R2", DECLINED_R2)
+
+    payload = preview(client)
+
+    assert routes_by_person(payload)[MAYA] == "manual_review"
+    reason = next(
+        review["reason"] for review in payload["reviews"] if review["person_id"] == MAYA
+    )
+    assert "the discharge states the amended finding was absent" in reason
+    assert "not_tested" in reason
+
+
+def test_a_discharge_from_another_service_leaves_the_hcm_plan_undocumented(
+    client: TestClient,
+):
+    from app.extraction_fixtures import ORTHOPEDIC_R3
+
+    replace_record(client, "R3", ORTHOPEDIC_R3)
+
+    payload = preview(client)
+
+    assert routes_by_person(payload)[MAYA] == "missing_evidence"
+    reason = next(
+        review["reason"] for review in payload["reviews"] if review["person_id"] == MAYA
+    )
+    assert "names no HCM plan" in reason
+
+
+def test_restoring_the_record_restores_the_route(client: TestClient):
+    from app.extraction_fixtures import DECLINED_R2
+
+    replace_record(client, "R2", DECLINED_R2)
+    assert routes_by_person(preview(client))[MAYA] == "manual_review"
+
+    restored = client.get(f"/api/families/{F17}/documents/R2/versions").json()
+    assert [version["version_id"] for version in restored] == ["as-stored", "declined"]
+    replace_record(client, "R2", restored[0]["text"])
+
+    assert routes_by_person(preview(client))[MAYA] == "review_discharge"
+
+
+def test_a_record_without_a_recorded_version_offers_none(client: TestClient):
+    assert client.get(f"/api/families/{F17}/documents/R1/versions").json() == []
+
+
+def test_another_familys_record_is_not_editable(client: TestClient):
+    versions = client.get(f"/api/families/{F17}/documents/R71-1/versions")
+    assert versions.status_code == 409
+    assert F71_LEAKAGE_MARKER not in versions.text
+
+    refused = client.put(
+        f"/api/families/{F17}/documents/R71-1/text", json={"text": "Familial V17 was absent."}
+    )
+    assert refused.status_code == 409
+    assert F71_LEAKAGE_MARKER not in refused.text
+
+
+def test_replacing_a_record_leaves_the_frozen_evidence_of_a_task_intact(
+    client: TestClient,
+):
+    from app.extraction_fixtures import DECLINED_R2
+
+    task = client.post(
+        f"/api/families/{F17}/reviews",
+        json={
+            "amendment_id": A1,
+            "person_id": MAYA,
+            "review_type": "review_discharge",
+            "reviewer": "Dr Ada Chen",
+            "owner": "Inherited heart service",
+        },
+    ).json()
+
+    replace_record(client, "R2", DECLINED_R2)
+
+    reloaded = client.get(f"/api/families/{F17}/reviews/{task['task_id']}").json()
+    frozen = {
+        snapshot["reference"]["document_id"]: snapshot["reference"]["quote"]
+        for snapshot in reloaded["evidence"]
+    }
+    assert frozen["R2"] == "Targeted familial analysis for V17 was negative."
+
+    after = preview(client)
+    maya_routes = {
+        review["route"] for review in after["reviews"] if review["person_id"] == MAYA
+    }
+    assert maya_routes == {"manual_review", "review_discharge"}, (
+        "the new route and the kept assignment are both listed"
+    )

@@ -63,7 +63,7 @@ export type AmendmentMeta = {
 
 export type Amendment = AmendmentMeta & { originalText: string };
 
-export type AmendmentVersion = {
+export type RecordVersion = {
   versionId: string;
   label: string;
   detail: string;
@@ -357,7 +357,7 @@ export function parseAmendments(value: unknown): AmendmentMeta[] {
   return asArray(value, "amendments", parseAmendmentMeta);
 }
 
-function parseVersion(value: unknown): AmendmentVersion {
+function parseVersion(value: unknown): RecordVersion {
   const source = asRecord(value, "amendment version");
   return {
     versionId: asString(source, "version_id", "amendment version"),
@@ -367,7 +367,7 @@ function parseVersion(value: unknown): AmendmentVersion {
   };
 }
 
-export function parseVersions(value: unknown): AmendmentVersion[] {
+export function parseVersions(value: unknown): RecordVersion[] {
   return asArray(value, "amendment versions", parseVersion);
 }
 
@@ -580,10 +580,19 @@ export async function fetchAmendment(
   return parseAmendment(body);
 }
 
+export async function fetchRecordVersions(
+  familyId: string,
+  recordId: string,
+): Promise<RecordVersion[]> {
+  return parseVersions(
+    await request(`/api/families/${familyId}/documents/${recordId}/versions`),
+  );
+}
+
 export async function fetchVersions(
   familyId: string,
   amendmentId: string,
-): Promise<AmendmentVersion[]> {
+): Promise<RecordVersion[]> {
   return parseVersions(
     await request(`/api/families/${familyId}/amendments/${amendmentId}/versions`),
   );
@@ -627,6 +636,18 @@ export async function replaceAmendmentText(
       body: JSON.stringify({ text }),
     }),
   );
+}
+
+export async function replaceRecordText(
+  familyId: string,
+  recordId: string,
+  text: string,
+): Promise<void> {
+  await request(`/api/families/${familyId}/documents/${recordId}/text`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
 }
 
 export type AssignmentBody = {

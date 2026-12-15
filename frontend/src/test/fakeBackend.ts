@@ -33,6 +33,42 @@ const TEXTS: Record<string, string> = {
   A1: AS_ISSUED,
 };
 
+/** The two record wordings the demo can swap in, and what each one shows. */
+const DECLINED_R2 = "Targeted familial analysis for V17 was declined by the patient.";
+const ORTHOPEDIC_R3 =
+  "As she did not inherit familial finding V17, we have discharged her from orthopedics.";
+
+const RECORD_VERSIONS: Record<string, { version_id: string; label: string; detail: string; text: string }[]> = {
+  R2: [
+    {
+      version_id: "as-stored",
+      label: "As stored · negative",
+      detail: "The targeted analysis for V17 was negative.",
+      text: TEXTS.R2,
+    },
+    {
+      version_id: "declined",
+      label: "Testing declined",
+      detail: "No negative is stored, so the discharge contradicts it.",
+      text: DECLINED_R2,
+    },
+  ],
+  R3: [
+    {
+      version_id: "as-stored",
+      label: "As stored · HCM discharge",
+      detail: "The discharge names routine HCM surveillance.",
+      text: TEXTS.R3,
+    },
+    {
+      version_id: "orthopedics",
+      label: "Orthopedics discharge",
+      detail: "The discharge names another service.",
+      text: ORTHOPEDIC_R3,
+    },
+  ],
+};
+
 const RECORDS: Record<
   string,
   {
@@ -105,6 +141,25 @@ const RECORDS: Record<
       [
         "Family recalls a normal test elsewhere. We have requested the original report.",
         ["plan"],
+      ],
+    ],
+  },
+  "R2-declined": {
+    personId: "F17-P2",
+    documentType: "test_result",
+    recordDate: "2020-07-13",
+    quotes: [
+      ["Targeted familial analysis for V17 was declined by the patient.", ["variant_key", "test_result"]],
+    ],
+  },
+  "R3-orthopedics": {
+    personId: "F17-P2",
+    documentType: "discharge_letter",
+    recordDate: "2020-08-04",
+    quotes: [
+      [
+        "As she did not inherit familial finding V17, we have discharged her from orthopedics.",
+        ["variant_key", "plan", "stated_reason"],
       ],
     ],
   },
@@ -207,8 +262,33 @@ export type FakeBackend = {
 };
 
 export function createFakeBackend(): FakeBackend {
-  const state = { amendmentText: AS_ISSUED, tasks: [] as Task[] };
+  const state = {
+    amendmentText: AS_ISSUED,
+    reports: { R2: TEXTS.R2, R3: TEXTS.R3 } as Record<string, string>,
+    tasks: [] as Task[],
+  };
   const calls: { method: string; path: string; body: string | null }[] = [];
+
+  const mayaRoute = () => {
+    if (state.reports.R2 === DECLINED_R2) {
+      return {
+        route: "manual_review" as Route,
+        reason:
+          "the discharge states the amended finding was absent, but the stored " +
+          "result says not_tested",
+        citations: ["R1", "R2", "R3"],
+      };
+    }
+    if (state.reports.R3 === ORTHOPEDIC_R3) {
+      return {
+        route: "missing_evidence" as Route,
+        reason:
+          "the discharge names no HCM plan, so the causal HCM discharge is not documented",
+        citations: ["R3", "A1"],
+      };
+    }
+    return ROUTED["F17-P2"];
+  };
 
   const qualified = () => ({
     gate: {
@@ -224,14 +304,17 @@ export function createFakeBackend(): FakeBackend {
       amendment_laboratory: "LAB-HCM-01",
       report_laboratory: "LAB-HCM-01",
     },
-    reviews: Object.entries(ROUTED).map(([personId, routed]) => ({
-      person_id: personId,
-      route: routed.route,
-      reason: routed.reason,
-      citations: routed.citations,
-      task_id:
-        state.tasks.find((task) => task.person_id === personId)?.task_id ?? null,
-    })),
+    reviews: Object.entries(ROUTED).map(([personId, routed]) => {
+      const effective = personId === "F17-P2" ? mayaRoute() : routed;
+      return {
+        person_id: personId,
+        route: effective.route,
+        reason: effective.reason,
+        citations: effective.citations,
+        task_id:
+          state.tasks.find((task) => task.person_id === personId)?.task_id ?? null,
+      };
+    }),
     issues: [],
   });
 
@@ -299,9 +382,18 @@ export function createFakeBackend(): FakeBackend {
     return body;
   };
 
+  const recordKey = (recordId: string): string => {
+    if (recordId === "R2" && state.reports.R2 === DECLINED_R2) return "R2-declined";
+    if (recordId === "R3" && state.reports.R3 === ORTHOPEDIC_R3) return "R3-orthopedics";
+    return recordId;
+  };
+
   const evidence = (recordId: string) => {
-    const record = RECORDS[recordId];
-    const text = recordId === "A1" ? state.amendmentText : TEXTS[recordId];
+    const record = RECORDS[recordKey(recordId)];
+    const text =
+      recordId === "A1"
+        ? state.amendmentText
+        : state.reports[recordId] ?? TEXTS[recordId];
     const quotes = record.quotes
       .map(([quote, claims]) => {
         const start = text.indexOf(quote);
@@ -495,6 +587,15 @@ export function createFakeBackend(): FakeBackend {
     const record = /^\/api\/families\/F17\/records\/([^/]+)\/evidence$/.exec(path);
     if (record !== null) {
       return json(evidence(record[1]));
+    }
+    const versions = /^\/api\/families\/F17\/documents\/([^/]+)\/versions$/.exec(path);
+    if (versions !== null) {
+      return json(RECORD_VERSIONS[versions[1]] ?? []);
+    }
+    const replacement = /^\/api\/families\/F17\/documents\/([^/]+)\/text$/.exec(path);
+    if (replacement !== null && method === "PUT") {
+      state.reports[replacement[1]] = String(JSON.parse(body ?? "{}").text ?? "");
+      return json({ ...DOCUMENTS.find((doc) => doc.document_id === replacement[1]), original_text: state.reports[replacement[1]] });
     }
     return json({ code: "not_found", detail: `no fake route for ${method} ${path}` }, 404);
   }) as typeof fetch;

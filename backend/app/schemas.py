@@ -20,8 +20,8 @@ class PreviewRequest(BaseModel):
     amendment_id: str
 
 
-class AmendmentTextRequest(BaseModel):
-    """The amendment text a counselor pasted. Blank text is not an amendment."""
+class TextRequest(BaseModel):
+    """The text a counselor loaded. A blank record states nothing."""
 
     text: str = Field(min_length=1)
 

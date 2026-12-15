@@ -104,6 +104,8 @@ A relative appears on the worklist only because the server routed them. The tree
 
 The demo replays the same amendment three ways. `As issued · V17` qualifies. `Same gene · V18` changes one identifier and no relative matches, which the verdict reports as `Different finding` with V18 next to V17. `Formatting correction` reports `Not a downgrade`. Pasting text the offline extractor has no draft for shows `Input not read as a typed event` and the issue behind it.
 
+Two stored records can be replayed too, from `Change this input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
+
 Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it.
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
@@ -232,6 +234,8 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 | `GET /api/families/{family_id}/documents` | Document metadata, no text |
 | `GET /api/families/{family_id}/documents/{document_id}` | One document with its verbatim text |
 | `GET /api/families/{family_id}/records/{record_id}/evidence` | One cited record's text, each verified quote's span, and extraction's issues |
+| `GET /api/families/{family_id}/documents/{document_id}/versions` | The recorded wordings a stored record can be replaced with |
+| `PUT /api/families/{family_id}/documents/{document_id}/text` | Store the text a counselor loaded and return the record |
 | `GET /api/families/{family_id}/amendments` | Amendment metadata, no text |
 | `GET /api/families/{family_id}/amendments/{amendment_id}` | One amendment with its verbatim text |
 | `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with |

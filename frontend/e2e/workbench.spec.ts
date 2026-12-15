@@ -24,16 +24,16 @@ test("a counselor can verify every link and assign the review", async ({ page })
   await expect(wording).toContainText("likely pathogenic");
   await expect(wording).toContainText("variant of uncertain significance");
 
-  const maya = page.getByTestId("review-F17-P2");
+  const maya = page.getByTestId("review-F17-P2-review_discharge");
   await expect(maya.getByTestId("route-label")).toHaveText("Review prior discharge");
   for (const citation of ["R1", "R2", "R3", "A1"]) {
     await expect(maya.getByRole("button", { name: citation, exact: true })).toBeVisible();
   }
 
-  await expect(page.getByTestId("review-F17-P3").getByTestId("route-label")).toHaveText(
+  await expect(page.getByTestId("review-F17-P3-reconcile_active").getByTestId("route-label")).toHaveText(
     "Reconcile existing care",
   );
-  await expect(page.getByTestId("review-F17-P4").getByTestId("route-label")).toHaveText(
+  await expect(page.getByTestId("review-F17-P4-missing_evidence").getByTestId("route-label")).toHaveText(
     "Request evidence",
   );
 
@@ -69,11 +69,26 @@ test("a counselor can verify every link and assign the review", async ({ page })
   await expect(reloaded).toContainText("Inherited heart service");
   await expect(reloaded).toContainText("Assigned by Dr Ada Chen");
   await expect(
-    page.getByTestId("review-F17-P2").getByTestId("review-task"),
+    page.getByTestId("review-F17-P2-review_discharge").getByTestId("review-task"),
   ).toContainText("Inherited heart service");
+
+  // A record the clinic can change, and the contradiction that follows.
+  await page.getByTestId("review-F17-P2-review_discharge").getByRole("button", { name: "R2", exact: true }).click();
+  const recordVersions = page.getByTestId("record-versions");
+  await recordVersions.getByRole("button", { name: "Testing declined" }).click();
+  await expect(
+    page.getByTestId("review-F17-P2-manual_review").getByTestId("route-label"),
+  ).toHaveText("Manual review");
+  await expect(page.getByTestId("review-F17-P2-manual_review")).toContainText(
+    "not_tested",
+  );
+  await recordVersions.getByRole("button", { name: "As stored · negative" }).click();
+  await expect(
+    page.getByTestId("review-F17-P2-review_discharge").getByTestId("route-label"),
+  ).toHaveText("Review prior discharge");
 
   await page.getByRole("button", { name: "F71 · isolation" }).click();
   await expect(page.getByTestId("no-amendment")).toBeVisible();
   await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");
-  await expect(page.getByTestId("review-F17-P2")).toHaveCount(0);
+  await expect(page.getByTestId("review-F17-P2-review_discharge")).toHaveCount(0);
 });

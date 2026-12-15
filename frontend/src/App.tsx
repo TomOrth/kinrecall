@@ -7,7 +7,7 @@ import { FamilyTree } from "./components/FamilyTree";
 import { ReviewHistory } from "./components/ReviewHistory";
 import { Timeline } from "./components/Timeline";
 import { Worklist } from "./components/Worklist";
-import { useEvidence, useWorkbench } from "./useWorkbench";
+import { useRecord, useWorkbench } from "./useWorkbench";
 import {
   defaultPersonId,
   documentById,
@@ -39,7 +39,7 @@ export default function App() {
     recordId: null,
   });
   const workbench = useWorkbench(familyId);
-  const evidence = useEvidence(familyId, selection.recordId);
+  const record = useRecord(familyId, selection.recordId, workbench.revision);
 
   useEffect(() => {
     let active = true;
@@ -172,7 +172,7 @@ export default function App() {
         <Workbench
           workbench={ready}
           selection={selection}
-          evidence={evidence}
+          record={record}
           busy={workbench.busy}
           onSelectPerson={selectPerson}
           onOpenRecord={openRecord}
@@ -181,6 +181,9 @@ export default function App() {
             if (ready.amendment !== null) {
               void workbench.replaceText(ready.amendment.amendmentId, text);
             }
+          }}
+          onReplaceRecord={(recordId, text) => {
+            void workbench.replaceRecord(recordId, text);
           }}
           onAssign={(body) => {
             void workbench.assign(body);
@@ -194,24 +197,26 @@ export default function App() {
 type WorkbenchProps = {
   workbench: Workbench;
   selection: Selection;
-  evidence: ReturnType<typeof useEvidence>;
+  record: ReturnType<typeof useRecord>;
   busy: boolean;
   onSelectPerson: (person: Person) => void;
   onOpenRecord: (recordId: string) => void;
   onReload: () => Promise<void>;
   onReplaceText: (text: string) => void;
+  onReplaceRecord: (recordId: string, text: string) => void;
   onAssign: Parameters<typeof Worklist>[0]["onAssign"];
 };
 
 function Workbench({
   workbench,
   selection,
-  evidence,
+  record,
   busy,
   onSelectPerson,
   onOpenRecord,
   onReload,
   onReplaceText,
+  onReplaceRecord,
   onAssign,
 }: WorkbenchProps) {
   const people = personById(workbench.roster);
@@ -258,7 +263,10 @@ function Workbench({
               Family
               <span className="pane__subject">{workbench.roster.familyId}</span>
             </h2>
-            <span className="chip chip--quiet">{workbench.roster.people.length} people</span>
+            <span className="chip chip--quiet" data-testid="people-count">
+              {workbench.roster.people.length}{" "}
+              {workbench.roster.people.length === 1 ? "person" : "people"}
+            </span>
           </header>
           <FamilyTree
             layout={layout}
@@ -310,8 +318,11 @@ function Workbench({
         />
         <EvidencePane
           recordId={selection.recordId}
-          state={evidence}
+          state={record.state}
+          versions={record.versions}
           people={people}
+          busy={busy}
+          onReplaceRecord={onReplaceRecord}
         />
       </div>
     </main>

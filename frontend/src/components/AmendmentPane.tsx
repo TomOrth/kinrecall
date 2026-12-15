@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type {
   Amendment,
-  AmendmentVersion,
+  RecordVersion,
   DocumentMeta,
   ExtractionIssue,
   GateReason,
@@ -27,7 +27,7 @@ const REASON_LABELS: Record<GateReason, string> = {
 
 type Props = {
   amendment: Amendment | null;
-  versions: AmendmentVersion[];
+  versions: RecordVersion[];
   gate: AmendmentGate | null;
   issues: ExtractionIssue[];
   sourceDocument: DocumentMeta | null;

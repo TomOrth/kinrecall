@@ -53,6 +53,8 @@ Each one is authorized by the same `FamilyScope` as the rest of the API.
 | `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with |
 | `PUT /api/families/{family_id}/amendments/{amendment_id}/text` | Stores the pasted text and returns the amendment |
 | `GET /api/families/{family_id}/records/{record_id}/evidence` | One record's text, each verified quote's span, and extraction's issues |
+| `GET /api/families/{family_id}/documents/{document_id}/versions` | The recorded wordings a stored record can be replaced with |
+| `PUT /api/families/{family_id}/documents/{document_id}/text` | Stores the text a counselor loaded and returns the record |
 
 `roster` is a read of `roster_links`, not an inference from names. The edge
 query selects a link only when both people are in the selected family, so a
@@ -85,6 +87,21 @@ different reason are both real answers. The screen names each one.
 | An amendment that triggers nothing | `No review triggered`, the reason, and the finding and classification that disagreed |
 | A relative with no claim | A dashed tree node labelled `No claim in record`, and no card |
 
+The contradiction and the missing plan are reachable from the screen, not only
+from a test. `app/records.py` lists the recorded wordings for R2 and R3, and
+the source pane offers them under `Change this input`. Loading `Testing
+declined` turns Maya's card into `Manual review`, because the discharge says
+the finding was absent while the stored result says the test was declined.
+Loading `Orthopedics discharge` turns it into `Request evidence`, because the
+discharge names no HCM plan. Restoring the stored wording restores the route.
+
+Those two are the demo's only editable records, and each replacement is a
+recorded draft the offline extractor already holds. A record with no recorded
+wording offers no control, so the app cannot suggest text extraction would
+refuse. Replacing a record never touches a task: a decision froze its own copy
+of the sources, and the test asserts the frozen R2 excerpt is still the
+negative after R2 becomes a declined test.
+
 The old and new wording are the gate's own two classifications, each next to
 the record and date it came from, and each opens that record. Nothing on
 screen summarizes a document.
@@ -105,16 +122,17 @@ hide work a counselor already did.
 
 | Check | Result |
 | --- | --- |
-| `cd backend && uv run pytest` | 268 passed, including 14 new API tests in `tests/test_workbench_api.py` |
-| `cd frontend && pnpm test` | 38 passed, over the parsers, the derived layout and the rendered flow |
+| `cd backend && uv run pytest` | 274 passed, including 20 new API tests in `tests/test_workbench_api.py` |
+| `cd frontend && pnpm test` | 40 passed, over the parsers, the derived layout and the rendered flow |
 | `cd frontend && pnpm build` | TypeScript and production build pass |
 | `cd frontend && pnpm e2e` | One Playwright run against a seeded API and a real browser |
 
 The Playwright run is the acceptance criterion: it opens the app, reads why
 Maya appeared, opens R3 and finds the highlighted paragraph, checks Eli and
 Jo, switches the amendment to V18 and back, assigns Maya, reloads the page,
-and confirms the decision is still there. It then switches to F71 and finds no
-amendment and no relative from F17.
+and confirms the decision is still there. It then changes R2 to a declined
+test, reads the contradiction, restores the record, and finally switches to
+F71 to find no amendment and no relative from F17.
 
 `frontend/src/test/fakeBackend.ts` returns recorded responses for the UI
 tests. It does not implement a route, so a UI test cannot pass by re-deriving

@@ -26,13 +26,16 @@ from app.amendments import (
 from app.config import Settings
 from app.extraction import RecordEvidence, record_evidence
 from app.model import build_extractor
+from app.records import RecordVersion
+from app.records import recorded_versions as document_versions
+from app.records import replace_text as replace_document_text
 from app.review import ReviewPreview, assign_review, preview_amendment
 from app.schemas import (
-    AmendmentTextRequest,
     AssignmentRequest,
     FamilyExport,
     HealthResponse,
     PreviewRequest,
+    TextRequest,
 )
 from app.tasks import ReviewTask, list_tasks, read_task
 
@@ -185,7 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=Amendment,
     )
     def replace_amendment_text(
-        body: AmendmentTextRequest,
+        body: TextRequest,
         amendment_id: str,
         scope: FamilyScope = Depends(family_scope),
     ):
@@ -194,6 +197,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             scope.connection,
             family_id=scope.family_id,
             amendment_id=amendment_id,
+            text=body.text,
+        )
+
+    @app.get(
+        "/api/families/{family_id}/documents/{document_id}/versions",
+        response_model=list[RecordVersion],
+    )
+    def document_versions_route(
+        document_id: str, scope: FamilyScope = Depends(family_scope)
+    ):
+        """The recorded wordings a stored record can be replayed with."""
+        return document_versions(
+            scope.connection, family_id=scope.family_id, record_id=document_id
+        )
+
+    @app.put(
+        "/api/families/{family_id}/documents/{document_id}/text",
+        response_model=Document,
+    )
+    def replace_document(
+        body: TextRequest,
+        document_id: str,
+        scope: FamilyScope = Depends(family_scope),
+    ):
+        """Store the text a counselor loaded, then read the record back."""
+        return replace_document_text(
+            scope.connection,
+            family_id=scope.family_id,
+            record_id=document_id,
             text=body.text,
         )
 

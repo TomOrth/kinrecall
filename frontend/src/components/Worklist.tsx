@@ -96,7 +96,7 @@ export function Worklist({
               <article
                 className="review"
                 data-route={review.route}
-                data-testid={`review-${review.personId}`}
+                data-testid={`review-${review.personId}-${review.route}`}
                 data-selected={
                   review.personId === selectedPersonId ? "true" : "false"
                 }

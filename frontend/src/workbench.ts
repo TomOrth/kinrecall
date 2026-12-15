@@ -10,7 +10,7 @@
 import type {
   Amendment,
   AmendmentMeta,
-  AmendmentVersion,
+  RecordVersion,
   DocumentMeta,
   FamilyRoster,
   Person,
@@ -25,7 +25,7 @@ export type Workbench = {
   roster: FamilyRoster;
   documents: DocumentMeta[];
   amendment: Amendment | null;
-  versions: AmendmentVersion[];
+  versions: RecordVersion[];
   preview: Preview | null;
   tasks: ReviewTask[];
 };
@@ -242,7 +242,7 @@ export function timelineFor(
 
 /** Which recorded version the stored amendment text currently is. */
 export function currentVersionId(
-  versions: AmendmentVersion[],
+  versions: RecordVersion[],
   text: string | null,
 ): string | null {
   if (text === null) return null;

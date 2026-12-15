@@ -522,9 +522,10 @@ code {
 
 .tree {
   width: 100%;
+  max-width: 46rem;
   height: auto;
   display: block;
-  margin-bottom: 0.4rem;
+  margin: 0 auto 0.4rem;
 }
 
 .tree-edge {

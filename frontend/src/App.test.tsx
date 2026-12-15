@@ -18,7 +18,7 @@ afterEach(() => {
 
 async function openWorkbench() {
   render(<App />);
-  await screen.findByTestId("review-F17-P2");
+  await screen.findByTestId("review-F17-P2-review_discharge");
 }
 
 describe("KinRecall workbench", () => {
@@ -35,7 +35,7 @@ describe("KinRecall workbench", () => {
   it("shows Maya's discharge review with all four source references", async () => {
     await openWorkbench();
 
-    const maya = screen.getByTestId("review-F17-P2");
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
     expect(within(maya).getByTestId("route-label").textContent).toBe(
       "Review prior discharge",
     );
@@ -50,7 +50,7 @@ describe("KinRecall workbench", () => {
   it("distinguishes Eli's resumed care from Jo's missing evidence", async () => {
     await openWorkbench();
 
-    const eli = screen.getByTestId("review-F17-P3");
+    const eli = screen.getByTestId("review-F17-P3-reconcile_active");
     expect(within(eli).getByTestId("route-label").textContent).toBe(
       "Reconcile existing care",
     );
@@ -58,7 +58,7 @@ describe("KinRecall workbench", () => {
       "care already resumed",
     );
 
-    const jo = screen.getByTestId("review-F17-P4");
+    const jo = screen.getByTestId("review-F17-P4-missing_evidence");
     expect(within(jo).getByTestId("route-label").textContent).toBe(
       "Request evidence",
     );
@@ -80,7 +80,7 @@ describe("KinRecall workbench", () => {
   it("opens a citation and highlights the stored paragraph", async () => {
     await openWorkbench();
 
-    const maya = screen.getByTestId("review-F17-P2");
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
     fireEvent.click(within(maya).getByRole("button", { name: "R3" }));
 
     await waitFor(() => {
@@ -127,10 +127,57 @@ describe("KinRecall workbench", () => {
     );
   });
 
+  it("shows a contradiction when the stored result no longer supports the discharge", async () => {
+    await openWorkbench();
+
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
+    fireEvent.click(within(maya).getByRole("button", { name: "R2" }));
+    const versions = await screen.findByTestId("record-versions");
+    fireEvent.click(
+      within(versions).getByRole("button", { name: "Testing declined" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId("review-F17-P2-manual_review")).getByTestId("route-label")
+          .textContent,
+      ).toBe("Manual review");
+    });
+    expect(screen.getByTestId("review-F17-P2-manual_review").textContent).toContain(
+      "the stored result says not_tested",
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("document-text").textContent).toContain(
+        "was declined by the patient",
+      );
+    });
+  });
+
+  it("shows a missing HCM plan when the discharge names another service", async () => {
+    await openWorkbench();
+
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
+    fireEvent.click(within(maya).getByRole("button", { name: "R3" }));
+    const versions = await screen.findByTestId("record-versions");
+    fireEvent.click(
+      within(versions).getByRole("button", { name: "Orthopedics discharge" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId("review-F17-P2-missing_evidence")).getByTestId("route-label")
+          .textContent,
+      ).toBe("Request evidence");
+    });
+    expect(screen.getByTestId("review-F17-P2-missing_evidence").textContent).toContain(
+      "names no HCM plan",
+    );
+  });
+
   it("records an assignment and keeps it after a reload", async () => {
     await openWorkbench();
 
-    const maya = screen.getByTestId("review-F17-P2");
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
     fireEvent.click(within(maya).getByRole("button", { name: "Assign review" }));
     fireEvent.change(within(maya).getByRole("textbox", { name: "Owner" }), {
       target: { value: "Inherited heart service" },
@@ -162,7 +209,7 @@ describe("KinRecall workbench", () => {
       );
     });
     expect(
-      within(screen.getByTestId("review-F17-P2")).getByTestId("review-task")
+      within(screen.getByTestId("review-F17-P2-review_discharge")).getByTestId("review-task")
         .textContent,
     ).toContain("Inherited heart service");
   });
@@ -170,7 +217,7 @@ describe("KinRecall workbench", () => {
   it("keeps an assigned review visible when the input no longer routes it", async () => {
     await openWorkbench();
 
-    const maya = screen.getByTestId("review-F17-P2");
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
     fireEvent.click(within(maya).getByRole("button", { name: "Assign review" }));
     fireEvent.click(within(maya).getByRole("button", { name: "Record decision" }));
     await screen.findByTestId("task-F17-P2");
@@ -184,7 +231,7 @@ describe("KinRecall workbench", () => {
     });
     expect(screen.getByTestId("kept-assignments")).toBeTruthy();
     expect(screen.getByTestId("worklist-count").textContent).toBe("1 relative");
-    const kept = screen.getByTestId("review-F17-P2");
+    const kept = screen.getByTestId("review-F17-P2-review_discharge");
     expect(within(kept).getByTestId("review-reason").textContent).toContain(
       "stays open",
     );
@@ -200,7 +247,7 @@ describe("KinRecall workbench", () => {
 
     await screen.findByTestId("no-amendment");
     expect(screen.getByTestId("worklist-count").textContent).toBe("0 relatives");
-    expect(screen.queryByTestId("review-F17-P2")).toBeNull();
+    expect(screen.queryByTestId("review-F17-P2-review_discharge")).toBeNull();
     const tree = screen.getByTestId("family-tree");
     expect(
       within(tree).getByRole("button", { name: "Isolation relative, No claim in record" }),

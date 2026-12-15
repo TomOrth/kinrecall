@@ -17,12 +17,15 @@ import {
   fetchDocuments,
   fetchEvidence,
   fetchPreview,
+  fetchRecordVersions,
   fetchReviews,
   fetchRoster,
   fetchVersions,
   replaceAmendmentText,
+  replaceRecordText,
   type AssignmentBody,
   type RecordEvidence,
+  type RecordVersion,
 } from "./api";
 import type { Workbench } from "./workbench";
 
@@ -68,6 +71,8 @@ export function useWorkbench(familyId: string) {
   const [state, setState] = useState<WorkbenchState>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  //: Bumped after every write, so a reader of a written record re-reads it.
+  const [revision, setRevision] = useState(0);
   const generation = useRef(0);
 
   const reload = useCallback(async () => {
@@ -95,6 +100,7 @@ export function useWorkbench(familyId: string) {
       try {
         await action();
         await reload();
+        setRevision((count) => count + 1);
       } catch (failure) {
         setError(messageOf(failure));
       } finally {
@@ -115,38 +121,58 @@ export function useWorkbench(familyId: string) {
     [familyId, run],
   );
 
+  const replaceRecord = useCallback(
+    (recordId: string, text: string) =>
+      run(() => replaceRecordText(familyId, recordId, text)),
+    [familyId, run],
+  );
+
   return {
     state,
     error,
     busy,
+    revision,
     reload,
     replaceText,
+    replaceRecord,
     assign,
     dismissError: () => setError(null),
   };
 }
 
-export function useEvidence(familyId: string, recordId: string | null) {
+/** One record's evidence, and the wordings the demo can replace it with. */
+export function useRecord(
+  familyId: string,
+  recordId: string | null,
+  revision: number,
+) {
   const [state, setState] = useState<EvidenceState>({ kind: "idle" });
+  const [versions, setVersions] = useState<RecordVersion[]>([]);
   const generation = useRef(0);
 
   useEffect(() => {
     if (recordId === null) {
       setState({ kind: "idle" });
+      setVersions([]);
       return;
     }
     const current = ++generation.current;
     setState({ kind: "loading" });
-    fetchEvidence(familyId, recordId)
-      .then((evidence) => {
-        if (current === generation.current) setState({ kind: "ready", evidence });
+    Promise.all([
+      fetchEvidence(familyId, recordId),
+      fetchRecordVersions(familyId, recordId),
+    ])
+      .then(([evidence, recordVersions]) => {
+        if (current !== generation.current) return;
+        setState({ kind: "ready", evidence });
+        setVersions(recordVersions);
       })
       .catch((failure: unknown) => {
-        if (current === generation.current) {
-          setState({ kind: "failed", message: messageOf(failure) });
-        }
+        if (current !== generation.current) return;
+        setState({ kind: "failed", message: messageOf(failure) });
+        setVersions([]);
       });
-  }, [familyId, recordId]);
+  }, [familyId, recordId, revision]);
 
-  return state;
+  return { state, versions };
 }
