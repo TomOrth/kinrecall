@@ -15,8 +15,11 @@ from app.access import ConflictingIdentity, resolve_scope
 from app.domain import EvidenceRef
 from app.extraction import (
     ExtractionDraft,
+    canonical_classification,
+    classification_mentions,
     extract_amendment,
     extract_report,
+    stated_test_result,
 )
 from app.extraction_fixtures import (
     DECLINED_R2,
@@ -481,3 +484,62 @@ def test_format_only_amendment_has_its_own_recorded_draft(
     assert result.issues == []
     assert result.event.previous_classification == "likely pathogenic"
     assert result.event.revised_classification == "likely pathogenic"
+
+
+def test_a_short_classification_form_names_the_full_value():
+    """The eval archive writes "uncertain significance" for the same value."""
+    mentions = classification_mentions(
+        "revised from likely pathogenic to uncertain significance"
+    )
+
+    assert [value for _, value in mentions] == [
+        "likely pathogenic",
+        "variant of uncertain significance",
+    ]
+    assert canonical_classification("Uncertain  Significance") == (
+        "variant of uncertain significance"
+    )
+
+
+def test_a_longer_classification_form_covers_the_shorter_one():
+    mentions = classification_mentions("classified as likely pathogenic")
+
+    assert [value for _, value in mentions] == ["likely pathogenic"]
+
+
+def test_a_test_result_reads_a_distant_negator():
+    """The negator sits words away from the verb, so a window cannot see it."""
+    assert stated_test_result("No MYBPC3 MOCK-3106 detected.") == "negative"
+    assert stated_test_result("Familial MYBPC3 MOCK-3101 detected.") == "positive"
+    assert (
+        stated_test_result("Patient declined targeted MYBPC3 MOCK-3102 analysis.")
+        == "not_tested"
+    )
+    assert (
+        stated_test_result("Echo normal. No copy of the molecular test in our file.")
+        is None
+    ), "a missing copy of a report states no result"
+
+
+def test_a_single_finding_phrase_documents_absence(
+    connection: sqlite3.Connection, replace_report
+):
+    """A report that says "single familial finding" states no other one."""
+    text = "HCM. Single familial finding V17 classified as likely pathogenic."
+    replace_report("R1", text)
+    scope = resolve_scope(connection, family_id=F17)
+    draft = ExtractionDraft(
+        variant_key="V17",
+        classification="likely pathogenic",
+        additional_findings_status="none_documented",
+        quotes=[
+            "HCM.",
+            "Single familial finding V17 classified as likely pathogenic.",
+        ],
+    )
+
+    result = extract_report(scope, "R1", extractor=drafts(text=text, R1=draft))
+
+    assert result.event is not None
+    assert result.event.additional_findings_status == "none_documented"
+    assert result.issues == []

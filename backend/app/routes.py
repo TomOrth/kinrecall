@@ -123,6 +123,11 @@ def _relative_event(event: ClinicalEvent, context: RouteContext) -> RelativeEven
     kind = plan_kind(event.plan)
     finding = normalize_term(context.finding)
     stated = normalize_term(event.variant_key)
+    targets = stated is not None and stated == finding
+    #: A document that names a different finding is about that finding, so its
+    #: discharge cannot rest on the amended one. A document that names none may
+    #: still point at the family finding as "the family variant".
+    names_other_finding = stated is not None and not targets
     return RelativeEvent(
         document_id=event.document_id,
         event_date=event.event_date,
@@ -130,12 +135,13 @@ def _relative_event(event: ClinicalEvent, context: RouteContext) -> RelativeEven
         mentions_hcm=mentions_hcm(event.plan),
         relies_on_finding=(
             kind == "discharge"
+            and not names_other_finding
             and states_finding_absence(event.stated_reason, finding)
         ),
         states_withdrawal=states_result_withdrawal(
             event.plan, event.uncertainty, event.stated_reason
         ),
-        targets_finding=stated is not None and stated == finding,
+        targets_finding=targets,
         test_result=event.test_result,
     )
 
@@ -194,18 +200,24 @@ def _contradicted_record(
             list(chain.unreadable),
         )
 
-    withdrawn = [
-        event
-        for event in chain.events
-        if event.states_withdrawal and event.targets_finding
-    ]
+    withdrawn = [event for event in chain.events if event.states_withdrawal]
     results = _results_for_finding(chain)
     if withdrawn:
         return (
             "manual_review",
-            "a stored record withdraws a result for the amended finding, "
-            "so the chain cannot be relied on until a reviewer reads it",
+            "a stored record withdraws a result, so the chain cannot be relied "
+            "on until a reviewer reads it",
             _citations(withdrawn + results),
+        )
+
+    #: Two results that disagree are a contradiction on their own. A reviewer
+    #: has to read them before any discharge can be trusted.
+    if len({event.test_result for event in results}) > 1:
+        return (
+            "manual_review",
+            "the stored results for the amended finding disagree, so the chain "
+            "needs a reviewer",
+            _citations(results),
         )
 
     for discharge in _reliance_discharges(chain):
@@ -260,6 +272,32 @@ def _care_resumed(chain: RelativeChain, context: RouteContext) -> Verdict | None
                 "and no resumption request is needed",
                 _citations([discharge, later[0]]),
             )
+    return None
+
+
+def _care_continues(chain: RelativeChain, context: RouteContext) -> Verdict | None:
+    """Documented ongoing HCM surveillance, with or without an earlier discharge.
+
+    A relative already under surveillance needs no resumption request, so the
+    review stays open. This is the same answer as `_care_resumed`, which reads
+    the discharge first, so it runs after that check and keeps its citations.
+    """
+    for event in chain.events:
+        if event.plan_kind != "resume" or not event.mentions_hcm:
+            continue
+        if event.event_date > context.amendment_date:
+            continue
+        results = [
+            result
+            for result in _results_for_finding(chain)
+            if result.event_date <= event.event_date
+        ]
+        return (
+            "reconcile_active",
+            "the record documents ongoing HCM surveillance, so the review stays "
+            "open and no resumption request is needed",
+            _citations(results + [event]),
+        )
     return None
 
 
@@ -334,6 +372,7 @@ def _unsupported_claim(chain: RelativeChain, context: RouteContext) -> Verdict |
 ROUTE_CHECKS = (
     _contradicted_record,
     _care_resumed,
+    _care_continues,
     _prior_discharge,
     _unsupported_claim,
 )
