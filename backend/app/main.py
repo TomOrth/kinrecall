@@ -161,6 +161,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return scope.amendment_meta()
 
     @app.get(
+        "/api/families/{family_id}/amendments/{amendment_id}",
+        response_model=Amendment,
+    )
+    def read_amendment(amendment_id: str, scope: FamilyScope = Depends(family_scope)):
+        """One amendment with its verbatim text, for the pane that shows it."""
+        return scope.read_amendment(amendment_id)
+
+    @app.get(
         "/api/families/{family_id}/amendments/{amendment_id}/versions",
         response_model=list[AmendmentVersion],
     )

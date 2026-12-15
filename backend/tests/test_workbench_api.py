@@ -260,3 +260,18 @@ def test_an_assignment_survives_a_restore_and_a_reload(client: TestClient):
 
     routed = {review["person_id"]: review for review in preview(client)["reviews"]}
     assert routed[MAYA]["task_id"] == task["task_id"]
+
+
+def test_one_amendment_can_be_read_with_its_text(client: TestClient):
+    payload = client.get(f"/api/families/{F17}/amendments/{A1}").json()
+
+    assert payload["amendment_id"] == A1
+    assert payload["names_report_id"] == "R1"
+    assert "revised from likely pathogenic" in payload["original_text"]
+
+
+def test_another_familys_amendment_text_is_refused(client: TestClient):
+    response = client.get(f"/api/families/{F71}/amendments/{A1}")
+
+    assert response.status_code == 409
+    assert F71_LEAKAGE_MARKER not in response.text
