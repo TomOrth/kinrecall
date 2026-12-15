@@ -24,12 +24,13 @@ the first thing that did not agree.
 | Order | Check | Reason when it answers |
 | --- | --- | --- |
 | 1 | The amendment states a variant, a prior classification and a revised one | `incomplete_extraction` |
-| 2 | The amendment is dated after the report | `chronology_mismatch` |
-| 3 | One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
-| 4 | The amendment revises the finding the report states | `finding_mismatch` |
-| 5 | The prior classification is the one the report states | `classification_mismatch` |
-| 6 | A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
-| 7 | The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
+| 2 | Extraction and the stored row agree on the report, and a surviving quote states that reference | `conflicting_identity`, `unsupported_evidence` |
+| 3 | The amendment is dated after the report | `chronology_mismatch` |
+| 4 | One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
+| 5 | The amendment revises the finding the report states | `finding_mismatch` |
+| 6 | The prior classification is the one the report states | `classification_mismatch` |
+| 7 | A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
+| 8 | The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
 
 Check 1 runs first on purpose. A letter that only muses ("if V17 were
 reclassified") or only reports what a public database lists states no
@@ -40,10 +41,20 @@ recorded drafts for those two letters are in `app/extraction_fixtures.py`
 (`HYPOTHETICAL_AMENDMENT`, `DATABASE_UPDATE_AMENDMENT`), and the tests assert
 the verdict on the typed facts they produce.
 
-Checks 4 and 5 are what bind the amendment to the exact original finding. A
-same-gene amendment to V18 fails check 4, and an amendment that claims to
-replace a classification the report never stated fails check 5. Matching on
-the gene alone is the regression the brief asks to keep, and removing check 4
+Check 2 is why the gate reads extraction's issues and not only its event. The
+event carries the report reference from the stored row, so a letter that names
+another report would otherwise be matched against the row's report. Extraction
+reports that disagreement as `ambiguous` on `names_report_id`, and a reference
+no surviving quote states as `unsupported_claim`. The gate turns the first into
+`conflicting_identity` and the second into `unsupported_evidence`, so an
+unproven report match cannot qualify. `CONFLICTING_REPORT_AMENDMENT` and
+`UNREFERENCED_REPORT_AMENDMENT` in `app/extraction_fixtures.py` record the two
+letters.
+
+Checks 5 and 6 are what bind the amendment to the exact original finding. A
+same-gene amendment to V18 fails check 5, and an amendment that claims to
+replace a classification the report never stated fails check 6. Matching on
+the gene alone is the regression the brief asks to keep, and removing check 5
 is what the mutation table below shows it costs.
 
 ## What the answer shows
@@ -115,12 +126,13 @@ not counted here.
 
 | Patch | New failures |
 | --- | --- |
-| Check 4 always passes (gene-level matching) | contract case `02`, the V18 mismatch |
-| Check 5 removed | `test_a_prior_classification_the_report_does_not_state_is_a_mismatch` |
+| Check 5 always passes (gene-level matching) | contract case `02`, the V18 mismatch |
+| Check 6 removed | `test_a_prior_classification_the_report_does_not_state_is_a_mismatch` |
 | `is_trigger_downgrade` accepts any stated revision | contract case `09` and the 6 non-trigger parameter cases |
-| Check 7 always answers `single_variant` | contract case `10`, the silent report, the ambiguous report |
-| Check 3 always answers `same` | the other-laboratory case, the missing-laboratory case |
-| Check 2 removed | the reversed-date case, the same-day case |
+| Check 8 always answers `single_variant` | contract case `10`, the silent report, the ambiguous report |
+| Check 4 always answers `same` | the other-laboratory case, the missing-laboratory case |
+| Check 3 removed | the reversed-date case, the same-day case |
+| Check 2 removed | the conflicting-identity case, the unreferenced-reference case, and the preview that lists no relatives |
 
 ## Open for later issues
 

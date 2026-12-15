@@ -133,15 +133,20 @@ that this result was the basis for stopping family HCM follow-up." The plan
 vocabulary knows "stopped" and not "stopping", so the note states no discharge.
 The general fix is a verb-form rule rather than one more literal. It was not
 applied, so the frozen challenge number above stays the number the frozen rules
-produced. `tests/test_eval_benchmark.py` records that number and the split
-counts, and fails when a rule change moves them.
+produced. `docs/eval-baseline.md` holds both recorded runs as a documented
+baseline. The suite does not assert the challenge number: dev is pinned as a
+regression, and a fresh unseen split belongs to `#11`.
 
 ## The supplied scorer
 
 `score.py` rejects a missing row, an extra row, a duplicate key and an unknown
 route, and it counts an evidence ID outside the index person and the child
 without failing the run. `tests/test_eval_benchmark.py` drives the supplied
-script itself for all four:
+script itself for all four, and it also runs it over a controlled fixture of
+three children with known answers. That fixture pins the scorer's arithmetic
+(`TP`, `FP`, `FN`, precision, recall and the out-of-scope count) without
+reading either supplied split's answers. These mutations of a good prediction
+file check the script's rejection paths:
 
 | Mutation of a good prediction file | Scorer answer |
 | --- | --- |
@@ -158,7 +163,7 @@ Each patch was applied alone and the suite restored afterwards.
 | --- | --- |
 | Reuse one in-memory database across runs | 10 benchmark tests |
 | Skip `in_scope_citations` | The out-of-scope citation test |
-| Write no laboratory identity | The paired-case test and the recorded split scores |
+| Write no laboratory identity | The paired-case test and the dev regression score |
 
 ## Command
 

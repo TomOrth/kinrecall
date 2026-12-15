@@ -40,8 +40,8 @@ shape as the gate's. The first check that answers decides the route.
 | Order | Check | Route when it answers |
 | --- | --- | --- |
 | 1 | A record could not be read, a withdrawal anywhere in the chain, two results that disagree, a discharge rests on a declined or positive result, the only result is for another finding, or the result is dated after its discharge | `manual_review` |
-| 2 | A discharge that relied on the finding, and a later HCM note showing care resumed | `reconcile_active` |
-| 3 | Documented ongoing HCM surveillance, with or without an earlier discharge | `reconcile_active` |
+| 2 | A discharge that relied on the finding, and a later HCM note showing care resumed, where that resumption is the latest HCM plan before the amendment | `reconcile_active` |
+| 3 | Documented ongoing HCM surveillance as the latest HCM plan before the amendment, with or without an earlier discharge | `reconcile_active` |
 | 4 | A discharge that relied on the finding and names the HCM service, dated before the amendment | `review_discharge` |
 | 5 | A record that asks for the original report, a plan the clinic only considered, a discharge that names no HCM service, or an HCM discharge that states no reason tied to the finding | `missing_evidence` |
 
@@ -54,11 +54,27 @@ A relative no check answers is not on the worklist. A record that makes no
 claim about the amended finding gives a counselor nothing to review, and a
 relative with no documents at all makes no claim.
 
+## The latest care plan wins
+
+Checks 2 and 3 both read `_latest_care_plan`, which is the latest HCM plan on
+record before the amendment. A plan dated after the amendment is a fresh
+decision and stays out of the history the review reads. Comparing plans by date
+is what keeps the temporal answer honest: a resumption dated January 2020 does
+not show that care continues when a discharge followed it in February 2021. The
+later discharge is what the record now says, so check 4 answers
+`review_discharge` instead.
+
+The same rule gives Eli his seeded answer. His discharge (`R4`, 2021) is
+followed by a resumption (`R5`, 2025) and nothing later, so the resumption is
+the latest plan and he reconciles.
+
 ## Decisions recorded with the tests
 
-- The source case is not a relative. The parent holds the report the
-  amendment revises, so its record claims no discharge and no check answers.
-  Nothing special-cases the parent; the exclusion follows from the rules.
+- The source case is not a relative, and the exclusion is explicit. The
+  parent holds the report the amendment revises, so `RouteContext` carries its
+  `source_person_id` and `route_family` skips that person even when their own
+  record states a plan. `assign_review` applies the same rule, so a source
+  patient cannot receive a relative's review through the write path either.
 - A discharge letter that states the finding was absent documents the
   targeted negative itself. Requiring a separate result document would flag
   Eli as missing evidence when his own letter says "Familial V17 was absent",
@@ -131,6 +147,8 @@ Each patch was applied alone and the suite restored afterwards.
 | --- | --- |
 | Drop check 1 (contradiction) | contract `07`, the withdrawn, misidentified, chronology and unreadable cases (5) |
 | Drop check 2 (resumption) | contract `04`, the sibling case (2) |
+| Read any resumption instead of the latest HCM plan | the later-discharge-supersedes case |
+| Route the source patient like any other person | the source-patient route and assignment cases |
 | Check 4 ignores the HCM service | contract `06`, the preserved-assignment case (2) |
 | Check 4 ignores the amendment date | the discharge-after-the-amendment case (1) |
 | Check 5 flags any stored record | contract `01`, the no-claim case, the citations case, the discharge-after-the-amendment case (4) |
