@@ -97,11 +97,31 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the extraction fields and `EvidenceRef` points at a verbatim quote in a stored document. An event that asserts a clinical claim without an evidence reference fails validation.
 
+## Family isolation
+
+A counselor works one family at a time. `backend/app/access.py` holds the only object that can read stored text, a `FamilyScope`. `resolve_scope` builds it from trusted metadata: the selected family plus any person, document or amendment ID the request names. An ID from another family is rejected before any text is read, and the rejection names the record, never the family it belongs to.
+
+Metadata and text are separate reads. A listing returns `DocumentMeta` and never selects `original_text`. `read_document` authorizes the document row first, then loads its text in a second query that still carries the family ID.
+
+| Route | Returns |
+| --- | --- |
+| `GET /api/families/{family_id}/people` | People in the family |
+| `GET /api/families/{family_id}/people/{person_id}/documents` | One relative's documents with text, in date order |
+| `GET /api/families/{family_id}/documents` | Document metadata, no text |
+| `GET /api/families/{family_id}/documents/{document_id}` | One document with its verbatim text |
+| `GET /api/families/{family_id}/amendments` | Amendment metadata, no text |
+| `POST /api/families/{family_id}/previews` | Amendment preview for that family |
+| `GET /api/families/{family_id}/export` | One family's bundle, built from the same scope |
+
+A rejected request returns `403` with `"code":"not_authorized"` for an unselected or unknown family, `409` with `"code":"conflicting_ids"` for an ID from another family, and `404` with `"code":"not_found"` for an ID that is not in the roster at all. Requesting `R71-1` under F17 returns `409` and no F71 text.
+
+`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. Structured extraction replaces the stub's canned response in #5. The preview route authorizes the amendment, then calls the gate, which stays `null` until #6.
+
 ## Test and build
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, the ten amendment review cases in `tests/test_review_contract.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, the ten amendment review cases in `tests/test_review_contract.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -110,13 +130,15 @@ After installation, tests and startup work offline without API keys.
 ## Project layout
 
 ```
+backend/app/access.py       FamilyScope: the only reader of stored text
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
 backend/app/domain.py       Pydantic typed events and evidence references
+backend/app/model.py        Scoped model requests and the recording stub
 backend/app/review.py       Amendment preview contract: gate verdict and routes
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures
-backend/app/main.py         App factory, CORS, GET /api/health
+backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 frontend/src/api.ts         Typed fetch and response parsing
 frontend/src/App.tsx        Health status view
