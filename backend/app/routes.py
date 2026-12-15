@@ -199,15 +199,15 @@ def _contradicted_record(
         for event in chain.events
         if event.states_withdrawal and event.targets_finding
     ]
+    results = _results_for_finding(chain)
     if withdrawn:
         return (
             "manual_review",
             "a stored record withdraws a result for the amended finding, "
             "so the chain cannot be relied on until a reviewer reads it",
-            _citations(withdrawn + _results_for_finding(chain)),
+            _citations(withdrawn + results),
         )
 
-    results = _results_for_finding(chain)
     for discharge in _reliance_discharges(chain):
         conflicting = [
             event for event in results if event.test_result in ("not_tested", "positive")
