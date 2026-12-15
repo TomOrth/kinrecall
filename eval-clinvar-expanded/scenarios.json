@@ -1,0 +1,128 @@
+{
+  "pilot": "clinvar-historical-reclassification-expanded",
+  "note": "Authored scenario templates. Child archetypes define structured document facts and expected routes before any note text is rendered. Family templates choose three child archetypes. Labels are proposed engineering labels for software testing only and are not clinician reviewed.",
+  "child_archetypes": [
+    {
+      "key": "discharge_same_sentence",
+      "expected_route": "review_discharge",
+      "expected_rationale": "A negative familial test explicitly led to discharge from HCM surveillance, with no later plan.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "discharge", "day_offset": 21, "fact": "discharge_reliance", "phrasings": ["did_not_inherit_discharged", "absent_ended", "absent_released", "absent_stopped", "excluded_released", "absent_discontinued"]}
+      ],
+      "evidence_roles": ["result", "discharge"]
+    },
+    {
+      "key": "discharge_deictic",
+      "expected_route": "review_discharge",
+      "expected_rationale": "A negative result and a later discharge that points back to it establish reliance.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "discharge", "day_offset": 14, "fact": "discharge_reliance", "phrasings": ["deictic_on_that_basis"]}
+      ],
+      "evidence_roles": ["result", "discharge"]
+    },
+    {
+      "key": "resumed_after_discharge",
+      "expected_route": "reconcile_active",
+      "expected_rationale": "Care resumed after the discharge, so no new resumption request is needed.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "discharge", "day_offset": 21, "fact": "discharge_reliance", "phrasings": ["did_not_inherit_discharged", "absent_ended", "absent_released", "absent_stopped", "excluded_released", "absent_discontinued"]},
+        {"role": "resume", "day_offset": 420, "fact": "resume_care", "phrasings": ["resumed", "returned_to", "ongoing_remains_active"]}
+      ],
+      "evidence_roles": ["result", "discharge", "resume"]
+    },
+    {
+      "key": "ongoing_surveillance",
+      "expected_route": "reconcile_active",
+      "expected_rationale": "Ongoing HCM surveillance is documented, so no resumption request is raised.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "resume", "day_offset": 500, "fact": "resume_care", "phrasings": ["resumed", "returned_to", "ongoing_remains_active"]}
+      ],
+      "evidence_roles": ["result", "resume"]
+    },
+    {
+      "key": "evidence_request",
+      "expected_route": "missing_evidence",
+      "expected_rationale": "The original report was requested, so the test and any discharge decision are not documented.",
+      "documents": [
+        {"role": "request", "day_offset": 0, "fact": "evidence_request", "phrasings": ["requested_original"]}
+      ],
+      "evidence_roles": ["request"]
+    },
+    {
+      "key": "hypothetical_discharge",
+      "expected_route": "missing_evidence",
+      "expected_rationale": "The record states a plan considered, not a discharge carried out.",
+      "documents": [
+        {"role": "hypothetical", "day_offset": 0, "fact": "hypothetical_discharge", "phrasings": ["consider_if_negative"]},
+        {"role": "result", "day_offset": 14, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]}
+      ],
+      "evidence_roles": ["hypothetical", "result"]
+    },
+    {
+      "key": "unrelated_discharge",
+      "expected_route": "missing_evidence",
+      "expected_rationale": "The discharge is from orthopedics, not HCM surveillance.",
+      "documents": [
+        {"role": "unrelated", "day_offset": 0, "fact": "unrelated_discharge", "phrasings": ["orthopedics"]},
+        {"role": "result", "day_offset": 20, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]}
+      ],
+      "evidence_roles": ["unrelated", "result"]
+    },
+    {
+      "key": "conflicting_results",
+      "expected_route": "manual_review",
+      "expected_rationale": "A later positive result contradicts the earlier negative result.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "positive", "day_offset": 730, "fact": "conflicting_positive", "phrasings": ["repeat_detected"]}
+      ],
+      "evidence_roles": ["result", "positive"]
+    },
+    {
+      "key": "withdrawn_result",
+      "expected_route": "manual_review",
+      "expected_rationale": "A stored record withdraws the earlier result, so the chain needs review.",
+      "documents": [
+        {"role": "result", "day_offset": 0, "fact": "negative_result", "phrasings": ["negative", "absent", "not_detected", "did_not_inherit", "did_not_carry"]},
+        {"role": "withdrawal", "day_offset": 28, "fact": "withdrawal", "phrasings": ["issued_in_error"]}
+      ],
+      "evidence_roles": ["result", "withdrawal"]
+    },
+    {
+      "key": "declined_test",
+      "expected_route": "missing_evidence",
+      "expected_rationale": "Testing was declined and no discharge or result is documented.",
+      "documents": [
+        {"role": "declined", "day_offset": 0, "fact": "declined_test", "phrasings": ["declined"]}
+      ],
+      "evidence_roles": ["declined"]
+    },
+    {
+      "key": "normal_echo",
+      "expected_route": "missing_evidence",
+      "expected_rationale": "A normal echocardiogram does not document a genetic result or a discharge.",
+      "documents": [
+        {"role": "echo", "day_offset": 0, "fact": "normal_echo", "phrasings": ["normal_echo"]}
+      ],
+      "evidence_roles": ["echo"]
+    }
+  ],
+  "family_templates": [
+    {"key": "T01", "children": ["discharge_same_sentence", "resumed_after_discharge", "evidence_request"]},
+    {"key": "T02", "children": ["discharge_deictic", "ongoing_surveillance", "conflicting_results"]},
+    {"key": "T03", "children": ["discharge_same_sentence", "ongoing_surveillance", "withdrawn_result"]},
+    {"key": "T04", "children": ["discharge_deictic", "resumed_after_discharge", "hypothetical_discharge"]},
+    {"key": "T05", "children": ["discharge_same_sentence", "resumed_after_discharge", "unrelated_discharge"]},
+    {"key": "T06", "children": ["discharge_deictic", "ongoing_surveillance", "declined_test"]},
+    {"key": "T07", "children": ["discharge_same_sentence", "resumed_after_discharge", "normal_echo"]},
+    {"key": "T08", "children": ["discharge_deictic", "ongoing_surveillance", "evidence_request"]},
+    {"key": "T09", "children": ["discharge_same_sentence", "ongoing_surveillance", "conflicting_results"]},
+    {"key": "T10", "children": ["discharge_deictic", "resumed_after_discharge", "withdrawn_result"]},
+    {"key": "T11", "children": ["discharge_same_sentence", "resumed_after_discharge", "hypothetical_discharge"]},
+    {"key": "T12", "children": ["discharge_deictic", "ongoing_surveillance", "unrelated_discharge"]}
+  ]
+}

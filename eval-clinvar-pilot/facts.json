@@ -1,0 +1,230 @@
+{
+  "pilot": "clinvar-historical-reclassification",
+  "note": "Structured facts and expected routes are authored here before any note text is rendered. The renderer in app.eval_clinvar turns each document fact into varied note wording. Labels are proposed engineering labels for software testing only and are not reviewed by a clinician.",
+  "families": [
+    {
+      "family_id": "F81001",
+      "provenance_event_id": "E1",
+      "split": "dev",
+      "lab_key": "harbor-genetics",
+      "gene": "MYBPC3",
+      "variant_key": "MOCK-7101",
+      "index_person": "P8100",
+      "report_classification": "likely pathogenic",
+      "amendment_classification": "variant of uncertain significance",
+      "documents": [
+        {"doc_id": "D81001", "person_id": "P8100", "date": "2019-03-05", "kind": "report", "fact": "index_report", "phrasing": "single_familial"},
+        {"doc_id": "D81099", "person_id": "P8100", "date": "2026-12-14", "kind": "amendment", "fact": "amendment", "phrasing": "from_to"},
+        {"doc_id": "D81101", "person_id": "P8101", "date": "2020-07-13", "kind": "record", "fact": "negative_result", "phrasing": "negative"},
+        {"doc_id": "D81102", "person_id": "P8101", "date": "2020-08-04", "kind": "record", "fact": "discharge_reliance", "phrasing": "did_not_inherit_discharged"},
+        {"doc_id": "D81201", "person_id": "P8102", "date": "2021-02-18", "kind": "record", "fact": "negative_result", "phrasing": "absent"},
+        {"doc_id": "D81202", "person_id": "P8102", "date": "2021-03-01", "kind": "record", "fact": "discharge_reliance", "phrasing": "absent_ended"},
+        {"doc_id": "D81203", "person_id": "P8102", "date": "2025-04-09", "kind": "record", "fact": "resume_care", "phrasing": "resumed"},
+        {"doc_id": "D81301", "person_id": "P8103", "date": "2021-12-01", "kind": "record", "fact": "evidence_request", "phrasing": "requested_original"}
+      ],
+      "runs": [
+        {"run_key": "downgrade", "case_id": "C811", "amendment_mode": "downgrade", "expected_all_outside_trigger": false},
+        {"run_key": "format_only", "case_id": "C812", "amendment_mode": "format_only", "expected_all_outside_trigger": true}
+      ],
+      "relatives": [
+        {
+          "person_id": "P8101",
+          "expected_route": "review_discharge",
+          "expected_rationale": "A negative familial test explicitly led to discharge from HCM surveillance, with no later plan.",
+          "expected_evidence": ["D81001", "D81101", "D81102", "D81099"]
+        },
+        {
+          "person_id": "P8102",
+          "expected_route": "reconcile_active",
+          "expected_rationale": "Care resumed after the discharge, so no new resumption request is needed.",
+          "expected_evidence": ["D81001", "D81201", "D81202", "D81203", "D81099"]
+        },
+        {
+          "person_id": "P8103",
+          "expected_route": "missing_evidence",
+          "expected_rationale": "The original report was requested, so the test and any discharge decision are not documented.",
+          "expected_evidence": ["D81001", "D81301", "D81099"]
+        }
+      ]
+    },
+    {
+      "family_id": "F81002",
+      "provenance_event_id": "E2",
+      "split": "challenge",
+      "lab_key": "harbor-genetics",
+      "gene": "MYBPC3",
+      "variant_key": "MOCK-7102",
+      "index_person": "P8200",
+      "report_classification": "likely pathogenic",
+      "amendment_classification": "variant of uncertain significance",
+      "documents": [
+        {"doc_id": "D82001", "person_id": "P8200", "date": "2018-06-20", "kind": "report", "fact": "index_report", "phrasing": "only_familial"},
+        {"doc_id": "D82099", "person_id": "P8200", "date": "2026-12-15", "kind": "amendment", "fact": "amendment", "phrasing": "changed_from_to"},
+        {"doc_id": "D82101", "person_id": "P8201", "date": "2020-05-11", "kind": "record", "fact": "negative_result", "phrasing": "did_not_inherit"},
+        {"doc_id": "D82102", "person_id": "P8201", "date": "2020-06-01", "kind": "record", "fact": "discharge_reliance", "phrasing": "deictic_on_that_basis"},
+        {"doc_id": "D82201", "person_id": "P8202", "date": "2020-09-18", "kind": "record", "fact": "negative_result", "phrasing": "not_detected"},
+        {"doc_id": "D82202", "person_id": "P8202", "date": "2022-09-18", "kind": "record", "fact": "conflicting_positive", "phrasing": "repeat_detected"},
+        {"doc_id": "D82301", "person_id": "P8203", "date": "2020-09-18", "kind": "record", "fact": "hypothetical_discharge", "phrasing": "consider_if_negative"},
+        {"doc_id": "D82302", "person_id": "P8203", "date": "2020-10-01", "kind": "record", "fact": "negative_result", "phrasing": "negative"}
+      ],
+      "runs": [
+        {"run_key": "downgrade", "case_id": "C821", "amendment_mode": "downgrade", "expected_all_outside_trigger": false},
+        {"run_key": "format_only", "case_id": "C822", "amendment_mode": "format_only", "expected_all_outside_trigger": true}
+      ],
+      "relatives": [
+        {
+          "person_id": "P8201",
+          "expected_route": "review_discharge",
+          "expected_rationale": "A negative result and a later discharge that points back to it establish reliance.",
+          "expected_evidence": ["D82001", "D82101", "D82102", "D82099"]
+        },
+        {
+          "person_id": "P8202",
+          "expected_route": "manual_review",
+          "expected_rationale": "A later positive result contradicts the earlier negative result.",
+          "expected_evidence": ["D82001", "D82201", "D82202", "D82099"]
+        },
+        {
+          "person_id": "P8203",
+          "expected_route": "missing_evidence",
+          "expected_rationale": "The record states a plan considered, not a discharge carried out.",
+          "expected_evidence": ["D82001", "D82301", "D82302", "D82099"]
+        }
+      ]
+    },
+    {
+      "family_id": "F81003",
+      "provenance_event_id": "E3",
+      "split": "dev",
+      "lab_key": "harbor-genetics",
+      "gene": "MYH7",
+      "variant_key": "MOCK-7103",
+      "index_person": "P8300",
+      "report_classification": "likely pathogenic",
+      "amendment_classification": "variant of uncertain significance",
+      "documents": [
+        {"doc_id": "D83001", "person_id": "P8300", "date": "2017-11-02", "kind": "report", "fact": "index_report", "phrasing": "no_second"},
+        {"doc_id": "D83099", "person_id": "P8300", "date": "2026-12-16", "kind": "amendment", "fact": "amendment", "phrasing": "revised_from_to"},
+        {"doc_id": "D83101", "person_id": "P8301", "date": "2019-04-08", "kind": "record", "fact": "negative_result", "phrasing": "absent"},
+        {"doc_id": "D83102", "person_id": "P8301", "date": "2019-04-08", "kind": "record", "fact": "discharge_reliance", "phrasing": "absent_released"},
+        {"doc_id": "D83201", "person_id": "P8302", "date": "2020-02-10", "kind": "record", "fact": "unrelated_discharge", "phrasing": "orthopedics"},
+        {"doc_id": "D83202", "person_id": "P8302", "date": "2020-03-01", "kind": "record", "fact": "negative_result", "phrasing": "did_not_carry"},
+        {"doc_id": "D83301", "person_id": "P8303", "date": "2020-06-15", "kind": "record", "fact": "negative_result", "phrasing": "not_detected"},
+        {"doc_id": "D83302", "person_id": "P8303", "date": "2024-06-15", "kind": "record", "fact": "resume_care", "phrasing": "ongoing_remains_active"}
+      ],
+      "runs": [
+        {"run_key": "downgrade", "case_id": "C831", "amendment_mode": "downgrade", "expected_all_outside_trigger": false},
+        {"run_key": "format_only", "case_id": "C832", "amendment_mode": "format_only", "expected_all_outside_trigger": true}
+      ],
+      "relatives": [
+        {
+          "person_id": "P8301",
+          "expected_route": "review_discharge",
+          "expected_rationale": "The negative familial finding is named as the reason for release from family screening.",
+          "expected_evidence": ["D83001", "D83101", "D83102", "D83099"]
+        },
+        {
+          "person_id": "P8302",
+          "expected_route": "missing_evidence",
+          "expected_rationale": "The discharge is from orthopedics, not HCM surveillance.",
+          "expected_evidence": ["D83001", "D83201", "D83202", "D83099"]
+        },
+        {
+          "person_id": "P8303",
+          "expected_route": "reconcile_active",
+          "expected_rationale": "Ongoing HCM surveillance is documented, so no resumption request is raised.",
+          "expected_evidence": ["D83001", "D83301", "D83302", "D83099"]
+        }
+      ]
+    },
+    {
+      "family_id": "F81004",
+      "provenance_event_id": "E4",
+      "split": "dev",
+      "lab_key": "harbor-genetics",
+      "gene": "MYBPC3",
+      "variant_key": "MOCK-7104",
+      "index_person": "P8400",
+      "report_classification": "pathogenic",
+      "amendment_classification": "likely benign",
+      "documents": [
+        {"doc_id": "D84001", "person_id": "P8400", "date": "2016-09-12", "kind": "report", "fact": "index_report", "phrasing": "single_familial"},
+        {"doc_id": "D84099", "person_id": "P8400", "date": "2026-12-17", "kind": "amendment", "fact": "amendment", "phrasing": "pathogenic_to_likely_benign"},
+        {"doc_id": "D84101", "person_id": "P8401", "date": "2018-01-15", "kind": "record", "fact": "negative_result", "phrasing": "negative"},
+        {"doc_id": "D84102", "person_id": "P8401", "date": "2018-02-01", "kind": "record", "fact": "discharge_reliance", "phrasing": "absent_stopped"},
+        {"doc_id": "D84201", "person_id": "P8402", "date": "2019-03-04", "kind": "record", "fact": "negative_result", "phrasing": "absent"},
+        {"doc_id": "D84202", "person_id": "P8402", "date": "2019-04-01", "kind": "record", "fact": "withdrawal", "phrasing": "issued_in_error"},
+        {"doc_id": "D84301", "person_id": "P8403", "date": "2019-05-20", "kind": "record", "fact": "declined_test", "phrasing": "declined"}
+      ],
+      "runs": [
+        {"run_key": "downgrade", "case_id": "C841", "amendment_mode": "downgrade", "expected_all_outside_trigger": false},
+        {"run_key": "format_only", "case_id": "C842", "amendment_mode": "format_only", "expected_all_outside_trigger": true}
+      ],
+      "relatives": [
+        {
+          "person_id": "P8401",
+          "expected_route": "review_discharge",
+          "expected_rationale": "A negative familial test explicitly stopped HCM surveillance.",
+          "expected_evidence": ["D84001", "D84101", "D84102", "D84099"]
+        },
+        {
+          "person_id": "P8402",
+          "expected_route": "manual_review",
+          "expected_rationale": "A stored record withdraws the earlier result, so the chain needs review.",
+          "expected_evidence": ["D84001", "D84201", "D84202", "D84099"]
+        },
+        {
+          "person_id": "P8403",
+          "expected_route": "missing_evidence",
+          "expected_rationale": "Testing was declined and no discharge or result is documented.",
+          "expected_evidence": ["D84001", "D84301", "D84099"]
+        }
+      ]
+    },
+    {
+      "family_id": "F81005",
+      "provenance_event_id": "E5",
+      "split": "challenge",
+      "lab_key": "harbor-genetics",
+      "gene": "MYH7",
+      "variant_key": "MOCK-7105",
+      "index_person": "P8500",
+      "report_classification": "likely pathogenic",
+      "amendment_classification": "variant of uncertain significance",
+      "documents": [
+        {"doc_id": "D85001", "person_id": "P8500", "date": "2020-01-22", "kind": "report", "fact": "index_report", "phrasing": "only_familial"},
+        {"doc_id": "D85099", "person_id": "P8500", "date": "2026-12-18", "kind": "amendment", "fact": "amendment", "phrasing": "from_to"},
+        {"doc_id": "D85101", "person_id": "P8501", "date": "2021-06-01", "kind": "record", "fact": "negative_result", "phrasing": "did_not_inherit"},
+        {"doc_id": "D85102", "person_id": "P8501", "date": "2021-07-01", "kind": "record", "fact": "discharge_reliance", "phrasing": "excluded_released"},
+        {"doc_id": "D85201", "person_id": "P8502", "date": "2021-08-10", "kind": "record", "fact": "negative_result", "phrasing": "not_detected"},
+        {"doc_id": "D85202", "person_id": "P8502", "date": "2021-09-01", "kind": "record", "fact": "discharge_reliance", "phrasing": "absent_discontinued"},
+        {"doc_id": "D85203", "person_id": "P8502", "date": "2024-09-01", "kind": "record", "fact": "resume_care", "phrasing": "returned_to"},
+        {"doc_id": "D85301", "person_id": "P8503", "date": "2021-10-01", "kind": "record", "fact": "normal_echo", "phrasing": "normal_echo"}
+      ],
+      "runs": [
+        {"run_key": "downgrade", "case_id": "C851", "amendment_mode": "downgrade", "expected_all_outside_trigger": false},
+        {"run_key": "format_only", "case_id": "C852", "amendment_mode": "format_only", "expected_all_outside_trigger": true}
+      ],
+      "relatives": [
+        {
+          "person_id": "P8501",
+          "expected_route": "review_discharge",
+          "expected_rationale": "The excluded familial finding is the stated reason for release from HCM surveillance.",
+          "expected_evidence": ["D85001", "D85101", "D85102", "D85099"]
+        },
+        {
+          "person_id": "P8502",
+          "expected_route": "reconcile_active",
+          "expected_rationale": "Surveillance resumed after the discharge, so no new request is needed.",
+          "expected_evidence": ["D85001", "D85201", "D85202", "D85203", "D85099"]
+        },
+        {
+          "person_id": "P8503",
+          "expected_route": "missing_evidence",
+          "expected_rationale": "A normal echocardiogram does not document a genetic result or a discharge.",
+          "expected_evidence": ["D85001", "D85301", "D85099"]
+        }
+      ]
+    }
+  ]
+}

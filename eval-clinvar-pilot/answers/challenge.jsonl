@@ -1,0 +1,12 @@
+{"case_id": "C821", "person_id": "P8201", "route": "review_discharge", "rationale": "A negative result and a later discharge that points back to it establish reliance.", "evidence": ["D82001", "D82101", "D82102", "D82099"]}
+{"case_id": "C821", "person_id": "P8202", "route": "manual_review", "rationale": "A later positive result contradicts the earlier negative result.", "evidence": ["D82001", "D82201", "D82202", "D82099"]}
+{"case_id": "C821", "person_id": "P8203", "route": "missing_evidence", "rationale": "The record states a plan considered, not a discharge carried out.", "evidence": ["D82001", "D82301", "D82302", "D82099"]}
+{"case_id": "C822", "person_id": "P8201", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D82099"]}
+{"case_id": "C822", "person_id": "P8202", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D82099"]}
+{"case_id": "C822", "person_id": "P8203", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D82099"]}
+{"case_id": "C851", "person_id": "P8501", "route": "review_discharge", "rationale": "The excluded familial finding is the stated reason for release from HCM surveillance.", "evidence": ["D85001", "D85101", "D85102", "D85099"]}
+{"case_id": "C851", "person_id": "P8502", "route": "reconcile_active", "rationale": "Surveillance resumed after the discharge, so no new request is needed.", "evidence": ["D85001", "D85201", "D85202", "D85203", "D85099"]}
+{"case_id": "C851", "person_id": "P8503", "route": "missing_evidence", "rationale": "A normal echocardiogram does not document a genetic result or a discharge.", "evidence": ["D85001", "D85301", "D85099"]}
+{"case_id": "C852", "person_id": "P8501", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D85099"]}
+{"case_id": "C852", "person_id": "P8502", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D85099"]}
+{"case_id": "C852", "person_id": "P8503", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D85099"]}

@@ -1,0 +1,355 @@
+{
+  "pilot": "clinvar-historical-reclassification",
+  "splits": {
+    "dev": {
+      "runs": 6,
+      "families": 3,
+      "decisions": 18,
+      "kinrecall": {
+        "decisions": 18,
+        "correct": 18,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "evidence_supplied": 18,
+        "invalid_rows": 0,
+        "invalid_ids": 0,
+        "route_counts": {
+          "manual_review": 1,
+          "missing_evidence": 3,
+          "outside_trigger": 9,
+          "reconcile_active": 2,
+          "review_discharge": 3
+        },
+        "errors": {}
+      },
+      "keyword": {
+        "decisions": 18,
+        "correct": 5,
+        "tp": 2,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.5,
+        "recall": 0.667,
+        "evidence_supplied": 4,
+        "invalid_rows": 0,
+        "invalid_ids": 0,
+        "route_counts": {
+          "missing_evidence": 14,
+          "review_discharge": 4
+        },
+        "errors": {
+          "manual_review->missing_evidence": 1,
+          "outside_trigger->missing_evidence": 7,
+          "outside_trigger->review_discharge": 2,
+          "reconcile_active->missing_evidence": 2,
+          "review_discharge->missing_evidence": 1
+        }
+      },
+      "paired": [
+        {
+          "family_id": "F81001",
+          "runs": [
+            {
+              "case_id": "C811",
+              "relatives": [
+                {
+                  "person_id": "P8101",
+                  "gold": "review_discharge",
+                  "predicted": "review_discharge"
+                },
+                {
+                  "person_id": "P8102",
+                  "gold": "reconcile_active",
+                  "predicted": "reconcile_active"
+                },
+                {
+                  "person_id": "P8103",
+                  "gold": "missing_evidence",
+                  "predicted": "missing_evidence"
+                }
+              ]
+            },
+            {
+              "case_id": "C812",
+              "relatives": [
+                {
+                  "person_id": "P8101",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8102",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8103",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "family_id": "F81003",
+          "runs": [
+            {
+              "case_id": "C831",
+              "relatives": [
+                {
+                  "person_id": "P8301",
+                  "gold": "review_discharge",
+                  "predicted": "review_discharge"
+                },
+                {
+                  "person_id": "P8302",
+                  "gold": "missing_evidence",
+                  "predicted": "missing_evidence"
+                },
+                {
+                  "person_id": "P8303",
+                  "gold": "reconcile_active",
+                  "predicted": "reconcile_active"
+                }
+              ]
+            },
+            {
+              "case_id": "C832",
+              "relatives": [
+                {
+                  "person_id": "P8301",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8302",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8303",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "family_id": "F81004",
+          "runs": [
+            {
+              "case_id": "C841",
+              "relatives": [
+                {
+                  "person_id": "P8401",
+                  "gold": "review_discharge",
+                  "predicted": "review_discharge"
+                },
+                {
+                  "person_id": "P8402",
+                  "gold": "manual_review",
+                  "predicted": "manual_review"
+                },
+                {
+                  "person_id": "P8403",
+                  "gold": "missing_evidence",
+                  "predicted": "missing_evidence"
+                }
+              ]
+            },
+            {
+              "case_id": "C842",
+              "relatives": [
+                {
+                  "person_id": "P8401",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8402",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8403",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scorer": {
+        "kinrecall": {
+          "returncode": 0,
+          "stdout": "dev: 18/18 routes correct\nPrior discharge: TP=3 FP=0 FN=0\nPrecision 1.0\nRecall 1.0\nResults with evidence supplied: 18 Invalid source IDs or scope: 0\nErrors (expected, predicted): {}",
+          "stderr": ""
+        },
+        "keyword": {
+          "returncode": 0,
+          "stdout": "dev: 5/18 routes correct\nPrior discharge: TP=2 FP=2 FN=1\nPrecision 0.5\nRecall 0.667\nResults with evidence supplied: 4 Invalid source IDs or scope: 0\nErrors (expected, predicted): {('reconcile_active', 'missing_evidence'): 2, ('outside_trigger', 'review_discharge'): 2, ('outside_trigger', 'missing_evidence'): 7, ('review_discharge', 'missing_evidence'): 1, ('manual_review', 'missing_evidence'): 1}",
+          "stderr": ""
+        }
+      }
+    },
+    "challenge": {
+      "runs": 4,
+      "families": 2,
+      "decisions": 12,
+      "kinrecall": {
+        "decisions": 12,
+        "correct": 12,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "evidence_supplied": 12,
+        "invalid_rows": 0,
+        "invalid_ids": 0,
+        "route_counts": {
+          "manual_review": 1,
+          "missing_evidence": 2,
+          "outside_trigger": 6,
+          "reconcile_active": 1,
+          "review_discharge": 2
+        },
+        "errors": {}
+      },
+      "keyword": {
+        "decisions": 12,
+        "correct": 1,
+        "tp": 0,
+        "fp": 2,
+        "fn": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "evidence_supplied": 2,
+        "invalid_rows": 0,
+        "invalid_ids": 0,
+        "route_counts": {
+          "missing_evidence": 10,
+          "review_discharge": 2
+        },
+        "errors": {
+          "manual_review->missing_evidence": 1,
+          "missing_evidence->review_discharge": 1,
+          "outside_trigger->missing_evidence": 5,
+          "outside_trigger->review_discharge": 1,
+          "reconcile_active->missing_evidence": 1,
+          "review_discharge->missing_evidence": 2
+        }
+      },
+      "paired": [
+        {
+          "family_id": "F81002",
+          "runs": [
+            {
+              "case_id": "C821",
+              "relatives": [
+                {
+                  "person_id": "P8201",
+                  "gold": "review_discharge",
+                  "predicted": "review_discharge"
+                },
+                {
+                  "person_id": "P8202",
+                  "gold": "manual_review",
+                  "predicted": "manual_review"
+                },
+                {
+                  "person_id": "P8203",
+                  "gold": "missing_evidence",
+                  "predicted": "missing_evidence"
+                }
+              ]
+            },
+            {
+              "case_id": "C822",
+              "relatives": [
+                {
+                  "person_id": "P8201",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8202",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8203",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "family_id": "F81005",
+          "runs": [
+            {
+              "case_id": "C851",
+              "relatives": [
+                {
+                  "person_id": "P8501",
+                  "gold": "review_discharge",
+                  "predicted": "review_discharge"
+                },
+                {
+                  "person_id": "P8502",
+                  "gold": "reconcile_active",
+                  "predicted": "reconcile_active"
+                },
+                {
+                  "person_id": "P8503",
+                  "gold": "missing_evidence",
+                  "predicted": "missing_evidence"
+                }
+              ]
+            },
+            {
+              "case_id": "C852",
+              "relatives": [
+                {
+                  "person_id": "P8501",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8502",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                },
+                {
+                  "person_id": "P8503",
+                  "gold": "outside_trigger",
+                  "predicted": "outside_trigger"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "scorer": {
+        "kinrecall": {
+          "returncode": 0,
+          "stdout": "challenge: 12/12 routes correct\nPrior discharge: TP=2 FP=0 FN=0\nPrecision 1.0\nRecall 1.0\nResults with evidence supplied: 12 Invalid source IDs or scope: 0\nErrors (expected, predicted): {}",
+          "stderr": ""
+        },
+        "keyword": {
+          "returncode": 0,
+          "stdout": "challenge: 1/12 routes correct\nPrior discharge: TP=0 FP=2 FN=2\nPrecision 0.0\nRecall 0.0\nResults with evidence supplied: 2 Invalid source IDs or scope: 0\nErrors (expected, predicted): {('review_discharge', 'missing_evidence'): 2, ('manual_review', 'missing_evidence'): 1, ('missing_evidence', 'review_discharge'): 1, ('outside_trigger', 'missing_evidence'): 5, ('outside_trigger', 'review_discharge'): 1, ('reconcile_active', 'missing_evidence'): 1}",
+          "stderr": ""
+        }
+      }
+    }
+  }
+}
