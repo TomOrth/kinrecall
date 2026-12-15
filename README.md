@@ -65,11 +65,41 @@ If the SQLite probe fails, the API returns HTTP 503 with the same keys, `"status
 
 The API creates its SQLite file at `backend/data/kinrecall.db` on first start. Set `KINRECALL_DATABASE_PATH` to use another path. The file is gitignored.
 
+## Seed the demo data
+
+Run the seed command from `backend/`. It creates the database when it is missing, then writes the F17 case family and the separate F71 isolation roster.
+
+```sh
+cd backend
+uv run python -m app.seed
+```
+
+Seeding upserts by primary key, so running it twice leaves identical rows. Use `--reset` to delete the seeded rows first and restore the original records after local edits. Use `--database` to seed another file.
+
+```sh
+uv run python -m app.seed --reset
+uv run python -m app.seed --database /tmp/kinrecall-demo.db
+```
+
+The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amendments` table with status `staged`. A1 stays out of the `reports` table until an upload step accepts it. F71 holds one lookalike letter that carries the unique string `F71-LEAK-CHECK-4KQ9`, which tests use to prove F71 content stays out of an F17 view.
+
+## Data model
+
+| Table | Holds |
+| --- | --- |
+| `families` | One row per synthetic family, such as F17 and F71 |
+| `people` | Person ID, family ID and a display name |
+| `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name |
+| `reports` | Original documents R1 to R6 with type, date, verbatim text and source location |
+| `amendments` | Amendment A1 with `staged` or `uploaded` status and the report it replaces |
+
+`backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the extraction fields and `EvidenceRef` points at a verbatim quote in a stored document. An event that asserts a clinical claim without an evidence reference fails validation.
+
 ## Test and build
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path |
+| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -80,6 +110,9 @@ After installation, tests and startup work offline without API keys.
 ```
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
+backend/app/domain.py       Pydantic typed events and evidence references
+backend/app/seed.py         Seed command for the resettable demo history
+backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, GET /api/health
 backend/tests/              pytest suite
 frontend/src/api.ts         Typed fetch and response parsing
