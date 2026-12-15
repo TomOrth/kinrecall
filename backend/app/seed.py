@@ -24,7 +24,16 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
     """Write the demo fixtures. Returns the row count per table."""
     with connection:
         if reset:
-            for table in ("amendments", "reports", "roster_links", "people", "families"):
+            # A recorded decision references the family, the amendment and the
+            # person, so it has to go before any of them.
+            for table in (
+                "review_tasks",
+                "amendments",
+                "reports",
+                "roster_links",
+                "people",
+                "families",
+            ):
                 connection.execute(f"DELETE FROM {table}")
 
         connection.executemany(

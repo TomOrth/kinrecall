@@ -70,7 +70,7 @@ describe("KinRecall workbench", () => {
   it("shows the old and new wording next to each other", async () => {
     await openWorkbench();
 
-    const wording = screen.getByTestId("wording");
+    const wording = screen.getByTestId("change-terms");
     expect(wording.textContent).toContain("likely pathogenic");
     expect(wording.textContent).toContain("variant of uncertain significance");
     expect(wording.textContent).toContain("R1");
@@ -108,7 +108,7 @@ describe("KinRecall workbench", () => {
     expect(screen.getByTestId("gate-verdict").dataset.status).toBe(
       "outside_trigger",
     );
-    expect(screen.getByTestId("wording").textContent).toContain("V18");
+    expect(screen.getByTestId("change-terms").textContent).toContain("V18");
   });
 
   it("shows why an unrecorded amendment text was not read", async () => {

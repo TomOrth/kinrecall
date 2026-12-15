@@ -134,8 +134,10 @@ h3 {
 }
 
 h1 {
-  font-size: var(--text-xl);
-  letter-spacing: -0.03em;
+  font-family: var(--font-record);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 h2 {
@@ -394,104 +396,173 @@ code {
   color: var(--manual);
 }
 
-/* ---------- amendment pane ---------- */
+/* ---------- the change band ---------- */
 
-.verdict {
+/* The page's peak: what the finding used to mean, and what it means now. */
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+  align-items: start;
+  gap: 1.25rem 2rem;
+  padding: 1.1rem 1.05rem 1.2rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.change[data-terms="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.change[data-terms="false"] .change__verdict {
+  max-width: 34rem;
+}
+
+.change__label {
+  font-size: var(--text-xs);
+  font-weight: 620;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  margin-bottom: 0.55rem;
+}
+
+.change__row {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+}
+
+.change__term {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  display: block;
+  min-width: 0;
+}
+
+.change__term:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.change__finding {
+  display: block;
+  font-family: var(--font-data);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+/* Inline, so the highlight hugs the words on every line it wraps to. */
+.change__word {
+  display: inline;
+  font-family: var(--font-record);
+  font-size: clamp(1.5rem, 2.1vw, 2.125rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.change__source {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-top: 0.2rem;
+  white-space: nowrap;
+}
+
+.change__term--old .change__word {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--ink) 45%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+
+.change__term--old:hover .change__word {
+  color: var(--ink-soft);
+}
+
+/* The new wording wears the same mark the app puts on verified evidence. */
+.change__term--new .change__word {
+  background: linear-gradient(
+    to top,
+    var(--highlight-active) 0.58em,
+    transparent 0.58em
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.change__term--new:hover .change__word {
+  background: linear-gradient(
+    to top,
+    var(--highlight-active) 0.42em,
+    transparent 0.42em
+  );
+}
+
+.change__arrow {
+  color: var(--ink-soft);
+  opacity: 0.45;
+  flex: none;
+}
+
+.change__verdict {
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 0.7rem 0.85rem;
-  margin-bottom: 0.9rem;
-  border: 1px solid var(--line);
   background: var(--surface-sunk);
 }
 
-.verdict--qualifies {
+.change__verdict--go {
   background: var(--accent-soft);
   border-color: color-mix(in oklab, var(--accent) 26%, var(--line));
 }
 
-.verdict--stopped {
+.change__verdict--stop {
   background: var(--review-soft);
   border-color: color-mix(in oklab, var(--review) 24%, var(--line));
 }
 
-.verdict__title {
+.change__status {
   margin: 0;
+  font-size: 1.0625rem;
   font-weight: 640;
-  font-size: var(--text-base);
+  letter-spacing: -0.01em;
 }
 
-.verdict__reason {
+.change__reason {
   margin: 0.3rem 0 0;
   font-size: var(--text-sm);
   color: var(--ink-soft);
   text-wrap: pretty;
 }
 
-.verdict__note {
-  margin: 0.4rem 0 0;
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  text-wrap: pretty;
-}
-
-.wording {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: stretch;
-  gap: 0.4rem;
-  margin-bottom: 0.9rem;
-}
-
-.wording__side {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.6rem 0.7rem;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface-sunk);
-  transition: border-color 140ms ease-out;
-}
-
-.wording__side:hover:not(:disabled) {
-  border-color: var(--line-strong);
-}
-
-.wording__side--new {
-  border-color: color-mix(in oklab, var(--accent) 28%, var(--line));
-  background: var(--accent-soft);
-}
-
-.wording__label {
-  font-size: var(--text-xs);
-  font-weight: 560;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-}
-
-.wording__source {
+.change__detail {
   display: block;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--text-xs);
-  font-weight: 450;
-  color: var(--muted);
-  margin-top: 0.1rem;
+  margin-top: 0.15rem;
 }
 
-.wording__value {
-  font-size: 0.9375rem;
-  font-weight: 620;
-  color: var(--ink);
-  line-height: 1.35;
-}
+/* ---------- amendment pane ---------- */
 
-.wording__arrow {
-  align-self: center;
-  color: var(--line-strong);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 .issues {
   border: 1px solid color-mix(in oklab, var(--review) 22%, var(--line));
@@ -730,7 +801,6 @@ code {
 .tree {
   width: 100%;
   min-width: 30rem;
-  max-width: 46rem;
   height: auto;
   display: block;
   margin: 0 auto;
@@ -740,6 +810,13 @@ code {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 2;
+  transition: stroke 180ms ease-out;
+}
+
+/* Selecting a relative draws the claim back to the report it rests on. */
+.tree-edge[data-active="true"] {
+  stroke: var(--accent);
+  stroke-width: 3.5;
 }
 
 .tree-node {
@@ -757,12 +834,6 @@ code {
 
 .tree-node:hover .tree-node__body {
   fill: #fff;
-}
-
-.tree-node[data-selected="true"] .tree-node__body {
-  stroke: var(--accent);
-  stroke-width: 3;
-  fill: var(--accent-soft);
 }
 
 .tree-node[data-route="review_discharge"] .tree-node__body {
@@ -785,23 +856,52 @@ code {
   stroke-dasharray: 5 4;
 }
 
+.tree-node[data-selected="true"] .tree-node__body {
+  stroke: var(--accent);
+  stroke-width: 3;
+  fill: var(--accent-soft);
+}
+
 .tree-node__name {
   font-family: var(--font-ui);
-  font-size: 22px;
+  font-size: 27px;
   font-weight: 640;
+  letter-spacing: -0.015em;
   fill: var(--ink);
 }
 
 .tree-node__meta {
   font-family: var(--font-ui);
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 500;
   fill: var(--ink-soft);
 }
 
 .tree-node__id {
   font-family: var(--font-data);
-  font-size: 13px;
+  font-size: 14px;
   fill: var(--muted);
+}
+
+.tree-node[data-route="review_discharge"] .tree-node__meta {
+  fill: var(--review);
+}
+
+.tree-node[data-route="reconcile_active"] .tree-node__meta {
+  fill: var(--reconcile);
+}
+
+.tree-node[data-route="missing_evidence"] .tree-node__meta {
+  fill: var(--missing);
+}
+
+.tree-node[data-route="manual_review"] .tree-node__meta {
+  fill: var(--manual);
+}
+
+.tree-node[data-source="true"] .tree-node__meta {
+  fill: var(--accent);
+  font-weight: 600;
 }
 
 .tree-node__source {
@@ -1125,7 +1225,33 @@ code {
   }
 }
 
+@media (max-width: 1180px) {
+  .change {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .change[data-terms="false"] .change__verdict {
+    max-width: none;
+  }
+}
+
 @media (max-width: 720px) {
+  .change__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .change__arrow {
+    transform: rotate(90deg);
+    margin-left: 0.35rem;
+  }
+
+  .change__word {
+    font-size: 1.5rem;
+  }
+
   .topbar {
     gap: 0.5rem 0.75rem;
   }

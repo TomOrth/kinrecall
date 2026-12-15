@@ -179,7 +179,8 @@ export function treeLayout(
       nodes.push({
         person,
         generation: row,
-        slot: (index + 1) / (ordered.length + 1),
+        // Half a column of margin at each end, so a node never overhangs.
+        slot: (index + 0.5) / ordered.length,
         route: routes.get(person.personId)?.route ?? null,
         isSource: person.personId === sourceId,
       });

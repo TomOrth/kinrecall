@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { fetchHealth, type Person, type PersonReview } from "./api";
 import { AmendmentPane } from "./components/AmendmentPane";
+import { ChangeBand } from "./components/ChangeBand";
 import { EvidencePane } from "./components/EvidencePane";
 import { FamilyTree } from "./components/FamilyTree";
 import { ReviewHistory } from "./components/ReviewHistory";
@@ -242,17 +243,21 @@ function Workbench({
       : documents.get(workbench.amendment.namesReportId) ?? null;
 
   return (
-    <main className="workbench">
+    <>
+      <ChangeBand
+        gate={workbench.preview?.gate ?? null}
+        amendment={workbench.amendment}
+        sourceDocument={sourceDocument}
+        onOpenRecord={onOpenRecord}
+      />
+      <main className="workbench">
       <div className="column column--amendment">
         <AmendmentPane
           amendment={workbench.amendment}
           versions={workbench.versions}
-          gate={workbench.preview?.gate ?? null}
           issues={workbench.preview?.issues ?? []}
-          sourceDocument={sourceDocument}
           busy={busy}
           onReplaceText={onReplaceText}
-          onOpenRecord={onOpenRecord}
         />
       </div>
 
@@ -325,6 +330,7 @@ function Workbench({
           onReplaceRecord={onReplaceRecord}
         />
       </div>
-    </main>
+      </main>
+    </>
   );
 }

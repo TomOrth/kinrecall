@@ -20,7 +20,7 @@ test("a counselor can verify every link and assign the review", async ({ page })
     "data-status",
     "qualifies",
   );
-  const wording = page.getByTestId("wording");
+  const wording = page.getByTestId("change-terms");
   await expect(wording).toContainText("likely pathogenic");
   await expect(wording).toContainText("variant of uncertain significance");
 
@@ -48,7 +48,7 @@ test("a counselor can verify every link and assign the review", async ({ page })
   await expect(page.getByTestId("gate-reason")).toHaveText("Different finding");
   await expect(page.getByTestId("no-match")).toBeVisible();
   await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");
-  await expect(page.getByTestId("wording")).toContainText("V18");
+  await expect(page.getByTestId("change-terms")).toContainText("V18");
 
   await page.getByRole("button", { name: "As issued · V17" }).click();
   await expect(page.getByTestId("worklist-count")).toHaveText("3 relatives");

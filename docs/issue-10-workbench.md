@@ -160,6 +160,30 @@ Two things the screenshot pass found that no unit test would: the page
 scrolled to the evidence pane on first paint, and the tree shrank to about 8px
 labels on a phone. The tree now keeps a legible minimum and scrolls sideways.
 
+### The bolder pass
+
+The first version was correct and quiet, and it read plain. The premise of the
+whole tool is one sentence, so that sentence now gets the top of the page.
+
+| Move | Why |
+| --- | --- |
+| A full-width classification band above the panes, old wording struck through in a 34px serif, new wording marked with the app's own highlight | The page's peak is the fact that the finding changed meaning. Nothing else got louder, so the move is legible |
+| The finding key above each term in monospace | When the amendment names V18, the two keys disagree on screen and the mismatch needs no explanation |
+| The verdict moved out of the amendment pane into the band | It answers the band's question, and the pane drops from four blocks to two |
+| Tree nodes 33% larger, sub-labels in the route hue, the source case in the accent | The tree is the product's only unique artifact and it was the size of a legend |
+| Selecting a relative draws the edge from the source case in the accent, and only when that relative is routed | The claim's path back to the report is the thesis, drawn once |
+| The wordmark takes the record face | The brand and the records agree, using a face the page already loads |
+
+The band keeps its verdict when an input cannot be read, so an unreadable
+amendment still says `No review triggered` with the issue underneath. Below
+1180px it stacks, and below 720px the two terms stack with the arrow turned,
+so the hero never becomes a squeeze.
+
+The pass also found a bug in the seed command. `--reset` deleted families
+before the tasks that reference them, so a reset after any recorded decision
+failed on a foreign key. `review_tasks` now clears first, and a test records a
+decision, resets, and asserts the row is gone.
+
 ## The bug the browser found
 
 The first end-to-end run returned `500` from every route that used a database
