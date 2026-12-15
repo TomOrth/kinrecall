@@ -205,6 +205,8 @@ def extract_report(
     document = scope.read_document(document_id)
     source = report_input(document)
     draft, issues = _draft(extractor, source)
+    if draft is None:
+        return ReportExtraction(document_id=document_id, event=None, issues=issues)
     references, quote_issues = verify_quotes(source, draft.quotes)
     issues += quote_issues
     issues += _missing_fields(source, REQUIRED_FIELDS[document.document_type], draft)
@@ -251,6 +253,10 @@ def extract_amendment(
     amendment = scope.read_amendment(amendment_id)
     source = amendment_input(amendment)
     draft, issues = _draft(extractor, source)
+    if draft is None:
+        return AmendmentExtraction(
+            amendment_id=amendment_id, event=None, issues=issues
+        )
     references, quote_issues = verify_quotes(source, draft.quotes)
     issues += quote_issues
     issues += _missing_fields(source, AMENDMENT_REQUIRED_FIELDS, draft)
@@ -326,12 +332,12 @@ def amendment_input(amendment: Amendment) -> ExtractionInput:
 
 def _draft(
     extractor: Extractor, source: ExtractionInput
-) -> tuple[ExtractionDraft, list[ExtractionIssue]]:
-    """Ask one adapter, and turn its failure into a reviewable issue."""
+) -> tuple[ExtractionDraft | None, list[ExtractionIssue]]:
+    """Ask one adapter. A failed reply is not a draft that states nothing."""
     try:
         return extractor.extract(source), []
     except ExtractionAdapterError as error:
-        return ExtractionDraft(), [
+        return None, [
             ExtractionIssue(
                 code="invalid_response",
                 record_id=source.record_id,

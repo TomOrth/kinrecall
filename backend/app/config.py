@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,6 +11,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="KINRECALL_")
 
     database_path: Path = Path("data/kinrecall.db")
+    #: `auto` uses Fireworks only when an API key is set.
+    extraction_adapter: Literal["auto", "fixture", "fireworks"] = "auto"
+    fireworks_api_key: str | None = None
+    fireworks_model: str = "accounts/fireworks/models/gpt-oss-120b"
 
     @field_validator("database_path")
     @classmethod
