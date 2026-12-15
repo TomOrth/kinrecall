@@ -90,16 +90,20 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 | `families` | One row per synthetic family, such as F17 and F71 |
 | `people` | Person ID, family ID and a display name |
 | `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name |
-| `reports` | Original documents R1 to R6 with type, date, verbatim text and source location |
-| `amendments` | Amendment A1 with `staged` or `uploaded` status and the report ID its text names. The named report may not exist in this family, which the preview shows as a report mismatch |
+| `reports` | Original documents R1 to R6 with type, date, verbatim text, source location and the issuing laboratory |
+| `amendments` | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch |
 
 `backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate and the per-relative routes are stubs until the matching engine lands, so the ten contract tests are expected to fail. `docs/issue-03-baseline.md` records the initial failures.
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
 
+`laboratory_id` is the laboratory that issued the record, taken from ingestion metadata and stored on `reports` and `amendments`. `NULL` means the record carries no laboratory identity. `domain.match_laboratory` compares an amendment with the report it names and answers `same`, `different` or `unknown`, so a missing key never counts as a match.
+
+A report may state findings beyond the primary one. Each one is a `Finding` with its own classification and its own evidence, and `additional_findings_status` says what the report claims about the rest: `reported`, `none_documented`, `not_stated` or `ambiguous`. Silence is not absence. `domain.single_variant_verdict` turns those facts into `single_variant`, `multiple_causal_findings` or `specialist_review`, so a case the facts cannot settle leaves the single-variant rule for a specialist. `docs/laboratory-and-findings.md` records the decisions.
+
 ## Extract typed facts
 
-`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record or another family. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. Extraction reads the database and never writes to it, so it cannot create a task.
+`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
 
 | Adapter | When it runs |
 | --- | --- |
@@ -124,6 +128,8 @@ Every extraction returns an event or a list of issues, and the caller shows both
 | `invalid_response` | The adapter could not return a usable draft. No event is built |
 | `unsupported_fixture` | The offline adapter has no recorded draft for the record ID and exact document content. No event is built |
 | `ambiguous` | A reading the document leaves open, such as a report reference that differs from the stored row |
+
+A report's statement that no further causal finding was reported is a claim too. It becomes `none_documented` only when a surviving quote says so; otherwise the event records `not_stated` and the gate defers.
 
 A surviving quote must also state the claim it supports. `ClinicalEvent` and `AmendmentEvent` carry `claim_evidence`, which maps each claim to the references whose quote states its value, and the domain validator rejects a stated claim with no entry of its own. `docs/claim-evidence.md` records the matching rules and the limits of the check. The check reads strings, not clinical meaning, so a flagged claim needs a counselor's reading of the source document.
 
@@ -153,7 +159,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the ten amendment review cases in `tests/test_review_contract.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the ten amendment review cases in `tests/test_review_contract.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -165,7 +171,7 @@ After installation, tests and startup work offline without API keys.
 backend/app/access.py       FamilyScope: the only reader of stored text
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
-backend/app/domain.py       Pydantic typed events, evidence references and spans
+backend/app/domain.py       Pydantic typed events, findings, evidence references and spans
 backend/app/extraction.py   One document in, one typed event or its issues out
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter

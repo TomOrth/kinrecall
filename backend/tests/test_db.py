@@ -14,7 +14,7 @@ def test_initialize_creates_database(tmp_path):
             "SELECT value FROM app_meta WHERE key = 'schema_version'"
         ).fetchone()
     assert row is not None
-    assert row[0] == "2"
+    assert row[0] == "3"
 
 
 def test_initialize_creates_domain_tables(tmp_path):
@@ -36,6 +36,60 @@ def test_initialize_creates_domain_tables(tmp_path):
         "reports",
         "amendments",
     } <= tables
+
+
+def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
+    """A database from the previous schema gains the column and keeps its rows."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        connection.execute("ALTER TABLE reports DROP COLUMN laboratory_id")
+        connection.execute("ALTER TABLE amendments DROP COLUMN laboratory_id")
+        connection.execute(
+            "UPDATE app_meta SET value = '2' WHERE key = 'schema_version'"
+        )
+        connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
+
+    db.initialize(database_path)
+
+    with sqlite3.connect(database_path) as connection:
+        for table in ("reports", "amendments"):
+            columns = {
+                row[1]
+                for row in connection.execute(f"PRAGMA table_info({table})")
+            }
+            assert "laboratory_id" in columns
+        version = connection.execute(
+            "SELECT value FROM app_meta WHERE key = 'schema_version'"
+        ).fetchone()
+        families = connection.execute("SELECT COUNT(*) FROM families").fetchone()
+
+    assert version == ("3",)
+    assert families == (1,), "the upgrade must not drop existing rows"
+
+
+def test_a_report_without_a_laboratory_is_stored_as_null(tmp_path):
+    """A missing laboratory is NULL, not an empty string or another lab."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
+        connection.execute(
+            "INSERT INTO people (person_id, family_id, display_name) "
+            "VALUES ('F17-P1', 'F17', 'Parent')"
+        )
+        connection.execute(
+            "INSERT INTO reports (document_id, family_id, person_id, document_type, "
+            "document_date, original_text, source_location) "
+            "VALUES ('R9', 'F17', 'F17-P1', 'letter', '2021-12-01', 'Text.', 'tests#R9')"
+        )
+        row = connection.execute(
+            "SELECT laboratory_id FROM reports WHERE document_id = 'R9'"
+        ).fetchone()
+
+    assert row["laboratory_id"] is None
 
 
 def test_staged_document_may_revise_no_report(tmp_path):

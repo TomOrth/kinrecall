@@ -18,6 +18,14 @@ value. The match depends on the field.
   preceded by "not ", "no " or "n't " supports nothing.
 - Every other claim field matches as a substring of the quote.
 
+One more claim needs a rule of its own. A report that documents no further
+causal finding returns `additional_findings_status = none_documented`, and it
+survives only when a surviving quote contains both a negator (`no`, `none`,
+`not`, `without`, `n't`) and a subject (`finding`, `variant`, `pathogenic`,
+`causal`). An adapter that claims absence from a quote that only states the
+primary finding is flagged `unsupported_claim`, and the event records
+`not_stated` instead.
+
 A claim with no matching quote is dropped from the event and reported as an
 `unsupported_claim` issue. The claims that do match stay on the event. If
 none match, no event is returned. The event's `claim_evidence` maps each
@@ -45,6 +53,10 @@ The check is deterministic. It reads strings, not clinical meaning.
   checked as a plain substring.
 - A document that states two different results for the same finding can
   support both claims. The check does not pick between them.
+- The absence rule is a word check. "No change to the classification" passes
+  it as readily as "No second pathogenic finding was reported". A wording the
+  list does not know returns `not_stated` and defers to a specialist, which
+  is the safe direction but still needs a human to confirm.
 
 A counselor must read the flagged claim against the source document. No
 claim that failed the check reaches automated matching, and no claim that

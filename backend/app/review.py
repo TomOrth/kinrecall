@@ -10,6 +10,11 @@ Issue #3 fixes this shape and the ten expectations in
 `tests/test_review_contract.py`. The engine lands in #6 and #7. Until then
 the functions below are stubs that return an empty preview, so the contract
 tests fail on unmet behavior rather than on imports or setup.
+
+The gate's inputs are typed facts, not a second reading of the text. An
+event carries the issuing laboratory and the report's own statement about
+further findings, so same-laboratory matching and the multi-finding rule
+read fields rather than parse prose.
 """
 
 import sqlite3
@@ -25,11 +30,21 @@ from pydantic import BaseModel
 Route = Literal["review_discharge", "reconcile_active", "missing_evidence", "manual_review"]
 
 #: Why an amendment does or does not trigger review.
+#: finding_mismatch             the amendment revises a different finding
+#: report_mismatch              the report it names is not in this family
+#: no_downgrade                 the revision is not a downgrade
+#: multiple_causal_findings     the report carries a second causal finding
+#: laboratory_mismatch          the amendment came from another laboratory
+#: laboratory_missing           one record carries no laboratory identity
+#: additional_findings_unknown  the report does not say whether more exist
 GateReason = Literal[
     "finding_mismatch",
     "report_mismatch",
     "no_downgrade",
     "multiple_causal_findings",
+    "laboratory_mismatch",
+    "laboratory_missing",
+    "additional_findings_unknown",
 ]
 
 
@@ -43,6 +58,10 @@ class AmendmentGate(BaseModel):
     #: carries. Both are shown so a mismatch is visible, not inferred.
     amendment_finding: str | None = None
     report_finding: str | None = None
+    #: The laboratory that issued each record, shown for the same reason.
+    #: None means the stored record carries no laboratory identity.
+    amendment_laboratory: str | None = None
+    report_laboratory: str | None = None
 
 
 class PersonReview(BaseModel):
@@ -68,7 +87,13 @@ class ReviewPreview(BaseModel):
 def gate_amendment(
     connection: sqlite3.Connection, *, amendment_id: str, family_id: str
 ) -> AmendmentGate | None:
-    """Decide whether one amendment triggers review for one authorized family."""
+    """Decide whether one amendment triggers review for one authorized family.
+
+    #6 answers this from the domain facts, not from a new reading of the text:
+    `domain.match_laboratory` compares the amendment's laboratory with the
+    named report's, and `domain.single_variant_verdict` says whether the report
+    qualifies for the single-variant rule. Neither runs here yet.
+    """
     return None
 
 

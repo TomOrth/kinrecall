@@ -19,6 +19,16 @@ claim no quote states is dropped from the event and reported as
 occur, never that the document means what the claim says; the limits are
 documented in `docs/claim-evidence.md`.
 
+A report may state findings beyond the primary one. Each one is verified
+against its own quotes and becomes a `Finding` with its own classification and
+evidence. The report's own statement that no further causal finding was
+reported is a claim too: it survives only when a surviving quote says so, and
+the event records `none_documented` only in that case. A report that is silent
+is `not_stated`, which the gate must not read as absence.
+
+The issuing laboratory is ingestion metadata. It reaches the adapter as
+context and comes back on the event from the stored row, never from the reply.
+
 This module reads the database and never writes to it, so extraction cannot
 assign a review or create a task. The adapters live in `app.fireworks` and
 `app.extraction_fixtures`; `app.model.build_extractor` picks one.
@@ -33,10 +43,13 @@ from app.access import Amendment, Document, FamilyScope
 from app.domain import (
     AMENDMENT_CLAIM_FIELDS,
     CLAIM_FIELDS,
+    FINDING_CLAIM_FIELDS,
+    AdditionalFindingsStatus,
     AmendmentEvent,
     ClinicalEvent,
     DocumentType,
     EvidenceRef,
+    Finding,
     Span,
 )
 
@@ -82,13 +95,46 @@ class ExtractionIssue(BaseModel):
 
 
 class ExtractionInput(BaseModel):
-    """The one record an adapter may see, and nothing else."""
+    """The one record an adapter may see, and nothing else.
+
+    `laboratory_id` is ingestion metadata read from the stored row. It is
+    carried so the adapter can read the letter in context, and it is never
+    taken from the reply.
+    """
 
     record_id: str
     record_kind: Literal["report", "amendment"]
     document_type: RecordType
     document_date: date
     text: str
+    laboratory_id: str | None = None
+
+
+class FindingDraft(BaseModel):
+    """One further finding a report states, with the quotes that state it.
+
+    A finding carries its own quotes, so a quote that supports a second
+    finding cannot silently support the primary claim or another finding.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    variant_key: str | None = None
+    classification: str | None = None
+    quotes: list[str] = Field(default_factory=list)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_absent(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    def claim_fields(self) -> list[str]:
+        """The finding claims this draft states."""
+        return [
+            name for name in FINDING_CLAIM_FIELDS if getattr(self, name) is not None
+        ]
 
 
 class ExtractionDraft(BaseModel):
@@ -110,6 +156,13 @@ class ExtractionDraft(BaseModel):
     plan: str | None = None
     stated_reason: str | None = None
     uncertainty: str | None = None
+    #: Findings beyond the primary one. `reported` is not a draft value: a
+    #: non-empty list is what states it.
+    additional_findings: list[FindingDraft] = Field(default_factory=list)
+    #: `none_documented` is the document saying no further causal finding was
+    #: reported, and it needs a quote that says so. `ambiguous` is the document
+    #: leaving the question open. Blank means the document is silent.
+    additional_findings_status: Literal["none_documented", "ambiguous"] | None = None
     quotes: list[str] = Field(default_factory=list)
     ambiguity: list[str] = Field(default_factory=list)
 
@@ -242,6 +295,19 @@ _NEGATORS = ("not ", "no ", "n't ")
 #: never matches inside V17 and R1 never matches inside R10.
 TOKEN_FIELDS = ("variant_key", "names_report_id")
 
+#: The words a report documents the absence of another finding with. Both a
+#: negator and a subject must occur, so a plain finding quote supports nothing.
+_ABSENCE_NEGATORS = ("no ", "none", "not ", "without", "n't ")
+_ABSENCE_SUBJECTS = ("finding", "variant", "pathogenic", "causal")
+
+
+def _states_documented_absence(quote: str) -> bool:
+    """Whether one quote states that no further causal finding was reported."""
+    lowered = quote.casefold()
+    return any(negator in lowered for negator in _ABSENCE_NEGATORS) and any(
+        subject in lowered for subject in _ABSENCE_SUBJECTS
+    )
+
 
 def _contains_token(quote: str, value: str) -> bool:
     start = 0
@@ -294,7 +360,7 @@ def _claim_support(quote: str, field: str, value: str) -> bool:
 
 def verify_claims(
     source: ExtractionInput,
-    draft: ExtractionDraft,
+    claims: ExtractionDraft | FindingDraft,
     references: list[EvidenceRef],
     fields: list[str],
 ) -> tuple[list[ExtractionIssue], dict[str, list[EvidenceRef]]]:
@@ -306,7 +372,7 @@ def verify_claims(
     issues: list[ExtractionIssue] = []
     claim_evidence: dict[str, list[EvidenceRef]] = {}
     for field in fields:
-        value = getattr(draft, field)
+        value = getattr(claims, field)
         supported = [
             ref for ref in references if _claim_support(ref.quote, field, value)
         ]
@@ -324,6 +390,121 @@ def verify_claims(
     return issues, claim_evidence
 
 
+def _verified_findings(
+    source: ExtractionInput, draft: ExtractionDraft
+) -> tuple[list[Finding], list[ExtractionIssue]]:
+    """Verify each stated finding against its own quotes.
+
+    A finding with no verbatim quote, or with no quote that states its
+    variant, is dropped and surfaced. A finding whose classification no quote
+    states keeps the variant and loses the classification, which leaves the
+    gate unable to settle it and sends the case to a specialist.
+    """
+    findings: list[Finding] = []
+    issues: list[ExtractionIssue] = []
+    for index, stated in enumerate(draft.additional_findings):
+        label = f"additional_findings[{index}]"
+        references, quote_issues = verify_quotes(source, stated.quotes)
+        issues += [issue.model_copy(update={"field": label}) for issue in quote_issues]
+        if not references:
+            issues.append(
+                ExtractionIssue(
+                    code="unverified_quote",
+                    record_id=source.record_id,
+                    field=label,
+                    detail=f"{label} kept no verbatim quote, so it was dropped",
+                )
+            )
+            continue
+        claim_issues, claim_evidence = verify_claims(
+            source, stated, references, stated.claim_fields()
+        )
+        issues += [
+            issue.model_copy(update={"field": f"{label}.{issue.field}"})
+            for issue in claim_issues
+        ]
+        if stated.variant_key is None:
+            issues.append(
+                ExtractionIssue(
+                    code="missing_field",
+                    record_id=source.record_id,
+                    field=f"{label}.variant_key",
+                    detail=f"{label} states no variant_key, so it was dropped",
+                )
+            )
+            continue
+        if "variant_key" not in claim_evidence:
+            continue
+        findings.append(
+            Finding(
+                variant_key=stated.variant_key,
+                classification=(
+                    stated.classification
+                    if "classification" in claim_evidence
+                    else None
+                ),
+                evidence=references,
+                claim_evidence=claim_evidence,
+            )
+        )
+    return findings, issues
+
+
+def _findings_status(
+    source: ExtractionInput,
+    draft: ExtractionDraft,
+    findings: list[Finding],
+    references: list[EvidenceRef],
+) -> tuple[AdditionalFindingsStatus, list[ExtractionIssue]]:
+    """Resolve what the report says about findings beyond the primary one.
+
+    Documented absence is a claim, so it needs a quote that states it. A
+    report that is silent stays `not_stated`, and an adapter that claims
+    absence without a quote is surfaced rather than believed.
+    """
+    if findings:
+        if draft.additional_findings_status == "none_documented":
+            return "reported", [
+                ExtractionIssue(
+                    code="ambiguous",
+                    record_id=source.record_id,
+                    field="additional_findings_status",
+                    detail=(
+                        "the draft documents no further finding and also reports "
+                        f"{len(findings)}, so the report needs a human read"
+                    ),
+                )
+            ]
+        return "reported", []
+    if draft.additional_findings_status == "ambiguous":
+        return "ambiguous", []
+    if draft.additional_findings_status == "none_documented":
+        if any(_states_documented_absence(ref.quote) for ref in references):
+            return "none_documented", []
+        return "not_stated", [
+            ExtractionIssue(
+                code="unsupported_claim",
+                record_id=source.record_id,
+                field="additional_findings_status",
+                detail=(
+                    "no surviving quote states that no further causal finding "
+                    "was reported, so the absence is not documented"
+                ),
+            )
+        ]
+    return "not_stated", []
+
+
+def _pooled_evidence(
+    references: list[EvidenceRef], findings: list[Finding]
+) -> list[EvidenceRef]:
+    """One evidence pool for the event, without repeating a reference."""
+    pooled = list(references)
+    for finding in findings:
+        pooled += [ref for ref in finding.evidence if ref not in pooled]
+    return pooled
+
+
 def extract_report(
     scope: FamilyScope, document_id: str, *, extractor: Extractor
 ) -> ReportExtraction:
@@ -335,6 +516,12 @@ def extract_report(
         return ReportExtraction(document_id=document_id, event=None, issues=issues)
     references, quote_issues = verify_quotes(source, draft.quotes)
     issues += quote_issues
+    findings, finding_issues = _verified_findings(source, draft)
+    issues += finding_issues
+    findings_status, status_issues = _findings_status(
+        source, draft, findings, references
+    )
+    issues += status_issues
     issues += _missing_fields(source, REQUIRED_FIELDS[document.document_type], draft)
     issues += _ambiguity(source, draft)
 
@@ -392,14 +579,17 @@ def extract_report(
             person_id=document.person_id,
             document_type=document.document_type,
             event_date=document.document_date,
+            laboratory_id=document.laboratory_id,
             variant_key=draft.variant_key,
             classification=draft.classification,
             test_result=draft.test_result,
             plan=draft.plan,
             stated_reason=draft.stated_reason,
             uncertainty=draft.uncertainty,
-            evidence=references,
+            evidence=_pooled_evidence(references, findings),
             claim_evidence=claim_evidence,
+            additional_findings=findings,
+            additional_findings_status=findings_status,
         ),
         issues=issues,
     )
@@ -502,6 +692,7 @@ def extract_amendment(
             amendment_id=amendment.amendment_id,
             family_id=amendment.family_id,
             names_report_id=amendment.names_report_id,
+            laboratory_id=amendment.laboratory_id,
             event_date=amendment.document_date,
             variant_key=draft.variant_key,
             previous_classification=draft.previous_classification,
@@ -521,6 +712,7 @@ def report_input(document: Document) -> ExtractionInput:
         document_type=document.document_type,
         document_date=document.document_date,
         text=document.original_text,
+        laboratory_id=document.laboratory_id,
     )
 
 
@@ -532,6 +724,7 @@ def amendment_input(amendment: Amendment) -> ExtractionInput:
         document_type="amendment",
         document_date=amendment.document_date,
         text=amendment.original_text,
+        laboratory_id=amendment.laboratory_id,
     )
 
 

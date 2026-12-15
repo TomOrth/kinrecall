@@ -33,6 +33,41 @@ AMENDMENT_CLAIM_FIELDS = (
     "revised_classification",
 )
 
+#: Fields one additional finding asserts.
+FINDING_CLAIM_FIELDS = (
+    "variant_key",
+    "classification",
+)
+
+#: Classifications the amendment gate treats as potentially causal. A second
+#: uncertain finding is not settled, so it leaves the single-variant rule.
+CAUSAL_CLASSIFICATIONS = (
+    "pathogenic",
+    "likely pathogenic",
+    "variant of uncertain significance",
+)
+
+#: Classifications that settle a finding as not causal.
+NON_CAUSAL_CLASSIFICATIONS = (
+    "benign",
+    "likely benign",
+)
+
+#: How a report describes findings beyond the one it was issued about.
+#: `none_documented` is the report stating that no other causal finding was
+#: reported. `not_stated` is silence, which is not the same claim.
+AdditionalFindingsStatus = Literal[
+    "reported", "none_documented", "not_stated", "ambiguous"
+]
+
+#: What the single-variant rule can conclude from one report.
+SingleVariantVerdict = Literal[
+    "single_variant", "multiple_causal_findings", "specialist_review"
+]
+
+#: Whether two records were issued by the same laboratory.
+LaboratoryMatch = Literal["same", "different", "unknown"]
+
 
 def missing_evidence_claims(
     claims: Sequence[str],
@@ -83,6 +118,34 @@ class EvidenceRef(BaseModel):
     span: Span | None = None
 
 
+class Finding(BaseModel):
+    """One reported finding beyond the primary one, with its own evidence.
+
+    The report's primary finding stays on the event's own `variant_key` and
+    `classification`, so the single-variant path reads the same fields it
+    always has. A `Finding` is any other finding the same report states.
+    """
+
+    variant_key: str | None = None
+    classification: str | None = None
+    evidence: list[EvidenceRef] = Field(default_factory=list)
+    #: The evidence references that state each claim's own value.
+    claim_evidence: dict[str, list[EvidenceRef]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def claims_carry_evidence(self) -> "Finding":
+        stated = [
+            name for name in FINDING_CLAIM_FIELDS if getattr(self, name) is not None
+        ]
+        unsupported = missing_evidence_claims(stated, self.evidence, self.claim_evidence)
+        if unsupported:
+            raise ValueError(
+                f"finding {self.variant_key} asserts {', '.join(unsupported)} "
+                "with no evidence reference of its own"
+            )
+        return self
+
+
 class ClinicalEvent(BaseModel):
     """One typed event extracted from one document.
 
@@ -96,6 +159,9 @@ class ClinicalEvent(BaseModel):
     person_id: str
     document_type: str
     event_date: date
+    #: The laboratory that issued the document, from ingestion metadata.
+    #: None means the stored record carries no laboratory identity.
+    laboratory_id: str | None = None
     variant_key: str | None = None
     classification: str | None = None
     test_result: Literal["positive", "negative", "not_tested", None] = None
@@ -108,6 +174,12 @@ class ClinicalEvent(BaseModel):
     #: field with no entry was not supported and extraction dropped it.
     claim_evidence: dict[str, list[EvidenceRef]] = Field(default_factory=dict)
 
+    #: Findings the report states beyond the primary one, each with the
+    #: classification the report gives it and the quotes that state it.
+    additional_findings: list[Finding] = Field(default_factory=list)
+    #: Whether the report documents the absence of another causal finding.
+    additional_findings_status: AdditionalFindingsStatus = "not_stated"
+
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "ClinicalEvent":
         stated = [name for name in CLAIM_FIELDS if getattr(self, name) is not None]
@@ -116,6 +188,28 @@ class ClinicalEvent(BaseModel):
             raise ValueError(
                 f"{self.document_id} asserts {', '.join(unsupported)} "
                 "with no evidence reference of its own"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def findings_are_consistent(self) -> "ClinicalEvent":
+        """`reported` means a finding is present, and every finding is citable."""
+        reported = self.additional_findings_status == "reported"
+        if bool(self.additional_findings) != reported:
+            raise ValueError(
+                f"{self.document_id} states additional_findings_status "
+                f"{self.additional_findings_status} with "
+                f"{len(self.additional_findings)} additional findings"
+            )
+        stray = [
+            reference
+            for finding in self.additional_findings
+            for reference in finding.evidence
+            if reference not in self.evidence
+        ]
+        if stray:
+            raise ValueError(
+                f"{self.document_id} cites finding evidence outside its own evidence"
             )
         return self
 
@@ -130,6 +224,8 @@ class AmendmentEvent(BaseModel):
     amendment_id: str
     family_id: str
     names_report_id: str | None = None
+    #: The laboratory that issued the amendment, from ingestion metadata.
+    laboratory_id: str | None = None
     event_date: date
     variant_key: str | None = None
     previous_classification: str | None = None
@@ -152,3 +248,63 @@ class AmendmentEvent(BaseModel):
                 "with no evidence reference of its own"
             )
         return self
+
+
+def _normalized_laboratory(value: str | None) -> str | None:
+    """One laboratory key, or None when the record names no laboratory."""
+    if value is None:
+        return None
+    return " ".join(value.split()).casefold() or None
+
+
+def match_laboratory(
+    *, amendment: str | None, report: str | None
+) -> LaboratoryMatch:
+    """Whether an amendment and the report it revises share one laboratory.
+
+    Two absent keys are `unknown`, not `same`. A missing identity cannot
+    prove the records agree, and the gate must defer rather than assume it.
+    """
+    left, right = _normalized_laboratory(amendment), _normalized_laboratory(report)
+    if left is None or right is None:
+        return "unknown"
+    return "same" if left == right else "different"
+
+
+def classification_causality(
+    classification: str | None,
+) -> Literal["causal", "non_causal", "unknown"]:
+    """What one stated classification settles about a finding.
+
+    A classification the domain does not know is `unknown`, so a finding it
+    cannot settle leaves the single-variant rule for a specialist.
+    """
+    if classification is None:
+        return "unknown"
+    normalized = " ".join(classification.split()).casefold()
+    if normalized in CAUSAL_CLASSIFICATIONS:
+        return "causal"
+    if normalized in NON_CAUSAL_CLASSIFICATIONS:
+        return "non_causal"
+    return "unknown"
+
+
+def single_variant_verdict(event: ClinicalEvent) -> SingleVariantVerdict:
+    """What the single-variant rule can conclude from one report.
+
+    The report qualifies only when it documents the absence of another causal
+    finding, or states findings whose classifications are all benign. Silence
+    and a classification the domain cannot settle both need a specialist, so
+    the rule never runs on a guess.
+    """
+    causality = [
+        classification_causality(finding.classification)
+        for finding in event.additional_findings
+    ]
+    if "causal" in causality:
+        return "multiple_causal_findings"
+    if "unknown" in causality or event.additional_findings_status == "ambiguous":
+        return "specialist_review"
+    if event.additional_findings_status in ("none_documented", "reported"):
+        return "single_variant"
+    return "specialist_review"

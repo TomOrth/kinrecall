@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app import db
 from app.seed import seed_database
-from app.seed_data import F71_LEAKAGE_MARKER
+from app.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
 
 
 def seeded_rows(database_path: Path, table: str) -> list[tuple]:
@@ -41,6 +41,38 @@ def test_seed_loads_f17_reports_and_stages_amendment(tmp_path):
     assert [row[0] for row in amendments] == ["A1"]
     assert amendments[0][3] == "staged"
     assert amendments[0][2] == "R1"
+
+
+def test_seed_binds_the_issuing_laboratory(tmp_path):
+    """Laboratory identity is ingestion metadata, kept per record and per family."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        seed_database(connection)
+
+    connection = sqlite3.connect(database_path)
+    try:
+        reports = {
+            row[0]: row[1]
+            for row in connection.execute(
+                "SELECT document_id, laboratory_id FROM reports"
+            )
+        }
+        amendment = connection.execute(
+            "SELECT laboratory_id FROM amendments WHERE amendment_id = 'A1'"
+        ).fetchone()
+    finally:
+        connection.close()
+
+    assert reports["R1"] == DEMO_LABORATORY
+    assert reports["R2"] == DEMO_LABORATORY
+    assert reports["R6"] is None, "a clinic letter carries no laboratory"
+    assert reports["R71-1"] == F71_LABORATORY
+    assert amendment == (DEMO_LABORATORY,)
+    assert F71_LABORATORY not in {
+        reports[document_id] for document_id in ("R1", "R2", "R3", "R4", "R5", "R6")
+    }, "an F71 laboratory must not label an F17 document"
 
 
 def test_seed_is_idempotent(tmp_path):
