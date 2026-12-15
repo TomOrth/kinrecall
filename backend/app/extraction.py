@@ -40,7 +40,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.access import Amendment, Document, FamilyScope
+from app.access import Amendment, Document, FamilyScope, RecordNotFound
 from app.domain import (
     AMENDMENT_CLAIM_FIELDS,
     CLAIM_FIELDS,
@@ -871,3 +871,120 @@ def _ambiguity(
         ExtractionIssue(code="ambiguous", record_id=source.record_id, detail=note)
         for note in draft.ambiguity
     ]
+
+
+class EvidenceQuote(BaseModel):
+    """One verified quote in a stored record, and the claims it states.
+
+    `start` and `end` are the half-open character range in the record's own
+    text, so the app highlights the words the document contains. `claims` is
+    empty for a quote that only proves a reference, such as the report an
+    amendment names.
+    """
+
+    start: int
+    end: int
+    quote: str
+    claims: list[str] = Field(default_factory=list)
+
+
+class RecordEvidence(BaseModel):
+    """One stored record as the source view reads it.
+
+    The text is verbatim. Every quote in `quotes` was verified against it, and
+    `issues` is what extraction could not prove, so a record with no quotes
+    still shows the counselor why.
+    """
+
+    record_id: str
+    record_kind: Literal["report", "amendment"]
+    document_type: RecordType
+    record_date: date
+    person_id: str | None = None
+    laboratory_id: str | None = None
+    text: str
+    quotes: list[EvidenceQuote] = Field(default_factory=list)
+    issues: list[ExtractionIssue] = Field(default_factory=list)
+
+
+def _claim_names(
+    event: ClinicalEvent | AmendmentEvent,
+) -> dict[tuple[int, int], list[str]]:
+    """Which claims each verified quote states, keyed by its character span."""
+    names: dict[tuple[int, int], list[str]] = {}
+    sources = [event.claim_evidence]
+    sources += [
+        finding.claim_evidence
+        for finding in getattr(event, "additional_findings", [])
+    ]
+    for claim_evidence in sources:
+        for claim, references in claim_evidence.items():
+            for reference in references:
+                if reference.span is None:
+                    continue
+                key = (reference.span.start, reference.span.end)
+                listed = names.setdefault(key, [])
+                if claim not in listed:
+                    listed.append(claim)
+    return names
+
+
+def _quotes(event: ClinicalEvent | AmendmentEvent) -> list[EvidenceQuote]:
+    """Every verified quote in one event, in the order the text states it."""
+    names = _claim_names(event)
+    quotes: list[EvidenceQuote] = []
+    seen: set[tuple[int, int]] = set()
+    for reference in event.evidence:
+        if reference.span is None:
+            continue
+        key = (reference.span.start, reference.span.end)
+        if key in seen:
+            continue
+        seen.add(key)
+        quotes.append(
+            EvidenceQuote(
+                start=reference.span.start,
+                end=reference.span.end,
+                quote=reference.quote,
+                claims=names.get(key, []),
+            )
+        )
+    return sorted(quotes, key=lambda quote: quote.start)
+
+
+def record_evidence(
+    scope: FamilyScope, record_id: str, *, extractor: Extractor
+) -> RecordEvidence:
+    """One stored record with its verified quote spans, for the source view.
+
+    The scope authorizes the record before any text is read. A document is
+    read as a report and anything else as an amendment, so one route serves
+    both kinds a citation can name.
+    """
+    try:
+        document = scope.read_document(record_id)
+    except RecordNotFound:
+        amendment = scope.read_amendment(record_id)
+        extraction = extract_amendment(scope, record_id, extractor=extractor)
+        return RecordEvidence(
+            record_id=record_id,
+            record_kind="amendment",
+            document_type="amendment",
+            record_date=amendment.document_date,
+            laboratory_id=amendment.laboratory_id,
+            text=amendment.original_text,
+            quotes=_quotes(extraction.event) if extraction.event else [],
+            issues=extraction.issues,
+        )
+    extraction = extract_report(scope, record_id, extractor=extractor)
+    return RecordEvidence(
+        record_id=record_id,
+        record_kind="report",
+        document_type=document.document_type,
+        record_date=document.document_date,
+        person_id=document.person_id,
+        laboratory_id=document.laboratory_id,
+        text=document.original_text,
+        quotes=_quotes(extraction.event) if extraction.event else [],
+        issues=extraction.issues,
+    )

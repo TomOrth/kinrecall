@@ -38,7 +38,7 @@ import sqlite3
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.access import ConflictingIdentity, RecordNotFound, resolve_scope
 from app.config import Settings
@@ -113,6 +113,9 @@ class AmendmentGate(BaseModel):
     #: The classification the amendment says it replaces, and the one the
     #: report states. Both are shown for the same reason.
     amendment_previous_classification: str | None = None
+    #: The classification the amendment revises the finding to. This is the
+    #: new wording a counselor compares with the report's own sentence.
+    amendment_revised_classification: str | None = None
     report_classification: str | None = None
     #: The laboratory that issued each record, shown for the same reason.
     #: None means the stored record carries no laboratory identity.
@@ -126,6 +129,9 @@ class ReviewPreview(BaseModel):
     gate: AmendmentGate | None
     #: Empty when the gate returns outside_trigger.
     reviews: list[PersonReview]
+    #: What extraction could not prove about the amendment, so a counselor
+    #: sees why an input was not read instead of an empty worklist.
+    issues: list[ExtractionIssue] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -310,6 +316,9 @@ def _verdict(
         amendment_previous_classification=(
             amendment.previous_classification if amendment else None
         ),
+        amendment_revised_classification=(
+            amendment.revised_classification if amendment else None
+        ),
         report_classification=report.classification if report else None,
         amendment_laboratory=facts.amendment_laboratory,
         report_laboratory=facts.report_laboratory,
@@ -451,6 +460,7 @@ def preview_amendment(
             reviews=attach_assignments(
                 connection, [], amendment_id=amendment_id, family_id=family_id
             ),
+            issues=facts.amendment_issues,
         )
 
     scope = resolve_scope(
@@ -471,6 +481,7 @@ def preview_amendment(
         reviews=attach_assignments(
             connection, reviews, amendment_id=amendment_id, family_id=family_id
         ),
+        issues=facts.amendment_issues,
     )
 
 
