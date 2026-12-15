@@ -110,6 +110,8 @@ Assigning a review records the reviewer, the owner and the decision. The decisio
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
+The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
+
 ## Data model
 
 | Table | Holds |
@@ -257,6 +259,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 | `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, and the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py` |
 | `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
+| `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
 | `cd frontend && pnpm e2e` | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, and read the decision back |
 
 After installation, tests and startup work offline without API keys.
@@ -285,6 +288,8 @@ backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 backend/.env.example        Fireworks adapter settings
 eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py
+frontend/src/m3-tokens.css  Generated Material 3 tokens: colour, type, shape, state, motion
+frontend/scripts/m3-tokens.mjs  The generator, and the five seeds
 frontend/src/api.ts         Typed fetch, response parsing and the API error
 frontend/src/workbench.ts   Derived view: tree layout, timeline, source case, quote segments
 frontend/src/useWorkbench.ts  One family's server state and one record's evidence

@@ -42,47 +42,52 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/*
+ * The app's own vocabulary, mapped onto Material 3 roles.
+ *
+ * Every colour below is an M3 role from `m3-tokens.css`. No hex lives in this
+ * file. Type sizes, line heights, tracking, weights, corners, state layers and
+ * easings come from the same token file, so the interface is the M3 system
+ * applied to this product rather than a lookalike.
+ *
+ * Two M3 choices worth naming. Text has two emphasis levels in the spec, so
+ * `--ink-soft` and `--muted` share `on-surface-variant` and hierarchy comes
+ * from size and weight. Font families are a brand substitution the spec
+ * allows: Public Sans sets the chrome, Source Serif 4 sets a record's own
+ * words, and monospace sets identifiers and dates.
+ */
 :root {
-  /* Surfaces and ink. One warm paper, one white surface, one green accent. */
-  --paper: #f4f3ef;
-  --surface: #ffffff;
-  --surface-sunk: #faf9f6;
-  --ink: #1b1a18;
-  --ink-soft: #47443f;
-  --muted: #6b675f;
-  --line: #e1ddd5;
-  --line-strong: #c6c1b6;
-  --accent: #2c5a4d;
-  --accent-soft: #e7efeb;
+  --paper: var(--md-sys-color-surface-container);
+  --surface: var(--md-sys-color-surface-container-lowest);
+  --surface-sunk: var(--md-sys-color-surface-container-low);
+  --chrome: var(--md-sys-color-surface-container-low);
 
-  /* Route hues. Each one tints a card border and its chip, never a bar. */
-  --review: #8d5210;
-  --review-soft: #fbf1e1;
-  --reconcile: #2a4c78;
-  --reconcile-soft: #e9eff7;
-  --missing: #573c86;
-  --missing-soft: #efebf7;
-  --manual: #942b2b;
-  --manual-soft: #fbe9e9;
+  --ink: var(--md-sys-color-on-surface);
+  --ink-soft: var(--md-sys-color-on-surface-variant);
+  --muted: var(--md-sys-color-on-surface-variant);
+  --line: var(--md-sys-color-outline-variant);
+  --line-strong: var(--md-sys-color-outline);
 
-  --highlight: #fdf0b8;
-  --highlight-active: #ffe68a;
+  --accent: var(--md-sys-color-primary);
+  --accent-soft: var(--md-sys-color-secondary-container);
+  --on-accent-soft: var(--md-sys-color-on-secondary-container);
 
-  /* Three voices. Chrome, the record's own words, and data.
-     Public Sans is the administrative-records face: drawn for dense forms and
-     small print, which is what this chrome is. The record keeps a serif so a
-     letter never reads as interface copy. */
+  --review: var(--md-sys-color-review);
+  --review-soft: var(--md-sys-color-review-container);
+  --reconcile: var(--md-sys-color-reconcile);
+  --reconcile-soft: var(--md-sys-color-reconcile-container);
+  --missing: var(--md-sys-color-missing);
+  --missing-soft: var(--md-sys-color-missing-container);
+  --manual: var(--md-sys-color-error);
+  --manual-soft: var(--md-sys-color-error-container);
+
+  --highlight: var(--md-sys-color-attention-container);
+  --highlight-active: var(--md-sys-color-attention-fixed);
+
   --font-ui: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
   --font-record: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
   --font-data: ui-monospace, "SFMono-Regular", "Menlo", monospace;
-
-  /* Every functional size is at least 12px. */
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.875rem;
-  --text-lg: 1rem;
-  --text-xl: 1.4rem;
 
   font-family: var(--font-ui);
   font-size: 16px;
@@ -116,7 +121,7 @@
 ::-webkit-scrollbar-thumb {
   background: var(--line-strong);
   border: 3px solid var(--paper);
-  border-radius: 999px;
+  border-radius: var(--md-sys-shape-corner-full);
 }
 
 body {
@@ -128,23 +133,24 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 640;
-  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
+/* M3 headline-small, in the record face, as the wordmark. */
 h1 {
   font-family: var(--font-record);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: var(--md-sys-typescale-headline-small-size);
+  line-height: var(--md-sys-typescale-headline-small-line);
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
+/* M3 title-small. The spec does not uppercase its labels, so neither does this. */
 h2 {
-  font-size: var(--text-xs);
-  font-weight: 620;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
+  font-size: var(--md-sys-typescale-title-small-size);
+  line-height: var(--md-sys-typescale-title-small-line);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  letter-spacing: var(--md-sys-typescale-title-small-tracking);
   color: var(--ink-soft);
 }
 
@@ -156,13 +162,14 @@ button {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.38;
 }
 
+/* M3 focus indicator: a 3dp outline in the primary role. */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
 }
 
 .mono,
@@ -179,99 +186,104 @@ code {
   overflow: hidden;
 }
 
-/* ---------- header ---------- */
+/* ---------- top app bar ---------- */
 
+/* M3 level-1 tonal elevation. The tone separates it, so no border or shadow. */
 .topbar {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  padding: 0.8rem 1.25rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 1.05rem;
+  background: var(--chrome);
   position: sticky;
   top: 0;
   z-index: 5;
 }
 
 .brand p {
-  margin: 0.15rem 0 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
+  margin: 0.1rem 0 0;
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+  color: var(--ink-soft);
 }
 
 .families {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin-left: auto;
 }
 
+/* M3 segmented button: full corner, outline, label-large. */
 .family-button {
   border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 0.3rem 0.8rem;
-  font-size: var(--text-sm);
+  background: transparent;
+  border-radius: var(--md-sys-shape-corner-full);
+  padding: 0.4rem 0.9rem;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
   color: var(--ink-soft);
-  transition:
-    background-color 140ms ease-out,
-    border-color 140ms ease-out;
+  transition: background-color var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 .family-button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
 }
 
 .family-button[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--md-sys-color-on-primary);
 }
 
 .health {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: var(--text-xs);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
   color: var(--ink-soft);
-  border-left: 1px solid var(--line);
-  padding-left: 1.25rem;
 }
 
-/* Uppercase is the pane title's voice. A label inside a pane is sentence case,
-   so the two levels never read as the same thing. */
 .section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+  color: var(--ink-soft);
 }
 
 /* ---------- banners ---------- */
 
+/* A page-level disclaimer is a surface, not a banner: it carries no action,
+   so it takes a tonal surface and leaves the container roles for state. */
 .notice {
   margin: 0;
-  padding: 0.55rem 1.25rem;
-  background: var(--accent-soft);
-  color: #20443a;
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--line);
+  padding: 0.6rem 1.05rem;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--ink-soft);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
   text-wrap: pretty;
 }
 
 .banner {
-  margin: 0.75rem 1.25rem 0;
-  padding: 0.6rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  margin: 0.75rem 1.05rem 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--md-sys-shape-corner-medium);
   background: var(--surface);
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line);
   text-wrap: pretty;
 }
 
 .banner--error {
-  border-color: #e6c2c2;
   background: var(--manual-soft);
-  color: #752121;
+  color: var(--md-sys-color-on-error-container);
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -291,8 +303,6 @@ code {
   align-items: stretch;
 }
 
-/* Each pane group scrolls on its own, so the header never leaves and opening
-   a record cannot scroll the amendment out of sight. */
 .column {
   background: var(--paper);
   display: flex;
@@ -318,25 +328,25 @@ code {
 
 .pane__subject {
   margin-left: 0.5rem;
-  font-size: var(--text-sm);
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--muted);
-  font-weight: 500;
+  font-size: var(--md-sys-typescale-body-small-size);
+  color: var(--ink-soft);
+  font-weight: 400;
 }
 
 .empty {
   margin: 0.4rem 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line);
+  color: var(--ink-soft);
   text-wrap: pretty;
 }
 
 .note {
   margin: 0.9rem 0 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-  border-top: 1px dashed var(--line);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+  color: var(--ink-soft);
   padding-top: 0.65rem;
   text-wrap: pretty;
 }
@@ -345,8 +355,9 @@ code {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.6rem;
-  font-size: var(--text-sm);
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  color: var(--ink-soft);
   margin-bottom: 0.8rem;
 }
 
@@ -358,47 +369,48 @@ code {
 
 /* ---------- chips ---------- */
 
+/* M3 assist chip: 8dp corner, label-large, 32dp tall. */
 .chip {
   display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  font-size: var(--text-xs);
-  font-weight: 570;
-  letter-spacing: 0.01em;
+  padding: 0.2rem 0.75rem;
+  border-radius: var(--md-sys-shape-corner-small);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
   background: var(--accent-soft);
-  color: #20443a;
+  color: var(--on-accent-soft);
   white-space: nowrap;
 }
 
 .chip--quiet {
-  background: var(--surface-sunk);
-  border: 1px solid var(--line);
-  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
 }
 
 [data-route="review_discharge"] .chip {
   background: var(--review-soft);
-  color: var(--review);
+  color: var(--md-sys-color-on-review-container);
 }
 
 [data-route="reconcile_active"] .chip {
   background: var(--reconcile-soft);
-  color: var(--reconcile);
+  color: var(--md-sys-color-on-reconcile-container);
 }
 
 [data-route="missing_evidence"] .chip {
   background: var(--missing-soft);
-  color: var(--missing);
+  color: var(--md-sys-color-on-missing-container);
 }
 
 [data-route="manual_review"] .chip {
   background: var(--manual-soft);
-  color: var(--manual);
+  color: var(--md-sys-color-on-error-container);
 }
 
 /* ---------- the change band ---------- */
 
-/* The page's peak: what the finding used to mean, and what it means now. */
 .change {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
@@ -418,12 +430,12 @@ code {
 }
 
 .change__label {
-  font-size: var(--text-xs);
-  font-weight: 620;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--muted);
-  margin-bottom: 0.55rem;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  color: var(--ink-soft);
+  margin-bottom: 0.4rem;
 }
 
 .change__row {
@@ -450,9 +462,10 @@ code {
 .change__finding {
   display: block;
   font-family: var(--font-data);
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: var(--ink-soft);
   letter-spacing: 0.02em;
 }
 
@@ -460,38 +473,38 @@ code {
 .change__word {
   display: inline;
   font-family: var(--font-record);
-  font-size: clamp(1.5rem, 2.1vw, 2.125rem);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  line-height: var(--md-sys-typescale-headline-large-line);
   font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   color: var(--ink);
   text-wrap: balance;
 }
 
 .change__source {
   display: block;
-  font-size: var(--text-xs);
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  color: var(--ink-soft);
   margin-top: 0.2rem;
   white-space: nowrap;
 }
 
 .change__term--old .change__word {
-  color: var(--muted);
+  color: var(--ink-soft);
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--ink) 45%, transparent);
   text-decoration-thickness: 1.5px;
 }
 
 .change__term--old:hover .change__word {
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
-/* The new wording wears the same mark the app puts on verified evidence. */
 .change__term--new .change__word {
   background: linear-gradient(
     to top,
-    var(--highlight-active) 0.58em,
+    var(--highlight) 0.58em,
     transparent 0.58em
   );
   box-decoration-break: clone;
@@ -501,44 +514,42 @@ code {
 .change__term--new:hover .change__word {
   background: linear-gradient(
     to top,
-    var(--highlight-active) 0.42em,
-    transparent 0.42em
+    var(--highlight-active) 0.58em,
+    transparent 0.58em
   );
 }
 
 .change__arrow {
-  color: var(--ink-soft);
-  opacity: 0.45;
+  color: var(--line-strong);
   flex: none;
 }
 
 .change__verdict {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 0.7rem 0.85rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 0.75rem 0.9rem;
   background: var(--surface-sunk);
 }
 
 .change__verdict--go {
   background: var(--accent-soft);
-  border-color: color-mix(in oklab, var(--accent) 26%, var(--line));
 }
 
 .change__verdict--stop {
   background: var(--review-soft);
-  border-color: color-mix(in oklab, var(--review) 24%, var(--line));
 }
 
 .change__status {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 640;
-  letter-spacing: -0.01em;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  line-height: var(--md-sys-typescale-title-medium-line);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking);
 }
 
 .change__reason {
   margin: 0.3rem 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
   color: var(--ink-soft);
   text-wrap: pretty;
 }
@@ -550,34 +561,22 @@ code {
 
 /* ---------- amendment pane ---------- */
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 .issues {
-  border: 1px solid color-mix(in oklab, var(--review) 22%, var(--line));
-  background: var(--review-soft);
-  border-radius: 12px;
-  padding: 0.65rem 0.8rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 0.7rem 0.85rem;
   margin-bottom: 0.9rem;
-  font-size: var(--text-sm);
-  color: #6b450f;
+  background: var(--review-soft);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  color: var(--md-sys-color-on-review-container);
   text-wrap: pretty;
 }
 
 .issues__title {
   margin: 0 0 0.35rem;
-  font-weight: 640;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  letter-spacing: var(--md-sys-typescale-title-small-tracking);
 }
 
 .issues ul {
@@ -589,7 +588,6 @@ code {
   margin-top: 0.3rem;
 }
 
-/* A pasted input or a content key can be one long token. It wraps. */
 .issues li,
 .document,
 .task__evidence li {
@@ -600,61 +598,66 @@ code {
   display: inline-block;
   margin-left: 0.35rem;
   padding: 0 0.3rem;
-  border-radius: 4px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
   background: color-mix(in oklab, var(--review) 12%, transparent);
-  color: #6b450f;
-  font-size: var(--text-xs);
+  font-size: var(--md-sys-typescale-label-medium-size);
 }
 
+/* A level-2 tonal surface, so a replay control never sits on the same plane
+   as the record it replays. */
 .demo-input {
-  border: 1px dashed var(--line-strong);
-  border-radius: 12px;
-  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 0.7rem 0.8rem;
   margin-bottom: 0.9rem;
-  background: var(--surface-sunk);
+  background: var(--md-sys-color-surface-container-high);
 }
 
 .demo-input__label {
-  margin: 0 0 0.4rem;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-soft);
+  margin: 0 0 0.35rem;
+  font-size: var(--md-sys-typescale-title-small-size);
+  line-height: var(--md-sys-typescale-title-small-line);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  color: var(--ink);
 }
 
 .demo-input__note {
-  margin: 0 0 0.5rem;
-  font-size: var(--text-sm);
-  color: var(--muted);
+  margin: 0 0 0.55rem;
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  color: var(--ink-soft);
   text-wrap: pretty;
 }
 
 .versions__list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
+/* M3 filter chip. */
 .version {
   border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 0.28rem 0.7rem;
-  font-size: var(--text-sm);
+  background: transparent;
+  border-radius: var(--md-sys-shape-corner-small);
+  padding: 0.3rem 0.75rem;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
   color: var(--ink-soft);
-  transition:
-    border-color 140ms ease-out,
-    background-color 140ms ease-out;
+  transition: background-color var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 .version:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
 }
 
 .version[aria-pressed="true"] {
-  border-color: var(--accent);
   background: var(--accent-soft);
-  color: #20443a;
-  font-weight: 600;
+  border-color: transparent;
+  color: var(--on-accent-soft);
 }
 
 .paste__header {
@@ -664,43 +667,48 @@ code {
   gap: 0.5rem;
 }
 
+/* M3 outlined text field. */
 .paste textarea {
   width: 100%;
-  margin: 0.45rem 0 0.5rem;
-  padding: 0.6rem 0.65rem;
+  margin: 0.45rem 0 0.55rem;
+  padding: 0.65rem 0.7rem;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
   font-family: var(--font-record);
-  font-size: 0.9375rem;
-  line-height: 1.6;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line);
   resize: vertical;
-  background: var(--surface-sunk);
+  background: transparent;
   color: var(--ink);
+}
+
+.paste textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* The record's own words. Serif, because a letter is not chrome. */
 .document {
   margin: 0.5rem 0 0;
-  padding: 0.85rem 0.9rem;
-  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--md-sys-shape-corner-medium);
   background: var(--surface-sunk);
-  border: 1px solid var(--line);
   font-family: var(--font-record);
-  font-size: var(--text-lg);
+  font-size: var(--md-sys-typescale-body-large-size);
   line-height: 1.62;
   white-space: pre-wrap;
   text-wrap: pretty;
 }
 
 .document--compact {
-  font-size: 0.9375rem;
-  color: var(--ink-soft);
+  font-size: var(--md-sys-typescale-body-large-size);
+  color: var(--ink);
 }
 
 .quote {
   background: var(--highlight);
   color: var(--ink);
-  border-radius: 3px;
+  border-radius: 2px;
   padding: 0.06rem 0.12rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -708,7 +716,8 @@ code {
 
 /* One authored moment: the paragraph a counselor came for settles into place. */
 .quote:first-of-type {
-  animation: quote-land 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: quote-land var(--md-sys-motion-duration-medium)
+    var(--md-sys-motion-easing-emphasized-decelerate) both;
 }
 
 @keyframes quote-land {
@@ -732,30 +741,50 @@ code {
 
 /* ---------- buttons and links ---------- */
 
+/* M3 filled button: full corner, label-large, 40dp tall. */
 .button {
-  border: 1px solid var(--accent);
+  border: none;
   background: var(--accent);
-  color: #fff;
-  border-radius: 8px;
-  padding: 0.4rem 0.85rem;
-  font-size: var(--text-sm);
-  font-weight: 570;
-  transition: background-color 140ms ease-out;
+  color: var(--md-sys-color-on-primary);
+  border-radius: var(--md-sys-shape-corner-full);
+  padding: 0.55rem 1.4rem;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  transition: background-color var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 .button:hover:not(:disabled) {
-  background: #244a40;
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-on-primary) var(--md-sys-state-hover-opacity),
+    var(--accent)
+  );
+}
+
+.button:active:not(:disabled) {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-on-primary) var(--md-sys-state-pressed-opacity),
+    var(--accent)
+  );
 }
 
 .button--small {
-  padding: 0.28rem 0.65rem;
+  padding: 0.4rem 1.1rem;
 }
 
+/* M3 text button. */
 .link {
   border: none;
   background: none;
   padding: 0;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -766,20 +795,23 @@ code {
   text-decoration-thickness: 2px;
 }
 
+/* M3 assist chip, carrying a document id. */
 .citation {
   border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: 6px;
-  padding: 0.12rem 0.45rem;
+  background: transparent;
+  border-radius: var(--md-sys-shape-corner-small);
+  padding: 0.2rem 0.55rem;
   font-family: var(--font-data);
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
-  transition: border-color 140ms ease-out;
+  transition: background-color var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 .citation:hover {
-  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
   color: var(--accent);
 }
 
@@ -790,8 +822,6 @@ code {
 
 /* ---------- family tree ---------- */
 
-/* The tree keeps a legible minimum and scrolls sideways rather than shrinking
-   its labels to nothing on a phone. */
 .tree-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -810,7 +840,8 @@ code {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 2;
-  transition: stroke 180ms ease-out;
+  transition: stroke var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 /* Selecting a relative draws the claim back to the report it rests on. */
@@ -828,28 +859,30 @@ code {
   stroke: var(--line-strong);
   stroke-width: 2;
   transition:
-    fill 140ms ease-out,
-    stroke 140ms ease-out;
+    fill var(--md-sys-motion-duration-short)
+      var(--md-sys-motion-easing-standard),
+    stroke var(--md-sys-motion-duration-short)
+      var(--md-sys-motion-easing-standard);
 }
 
 .tree-node:hover .tree-node__body {
-  fill: #fff;
+  fill: var(--surface);
 }
 
 .tree-node[data-route="review_discharge"] .tree-node__body {
-  stroke: color-mix(in oklab, var(--review) 45%, var(--line-strong));
+  stroke: var(--review);
 }
 
 .tree-node[data-route="reconcile_active"] .tree-node__body {
-  stroke: color-mix(in oklab, var(--reconcile) 40%, var(--line-strong));
+  stroke: var(--reconcile);
 }
 
 .tree-node[data-route="missing_evidence"] .tree-node__body {
-  stroke: color-mix(in oklab, var(--missing) 40%, var(--line-strong));
+  stroke: var(--missing);
 }
 
 .tree-node[data-route="manual_review"] .tree-node__body {
-  stroke: color-mix(in oklab, var(--manual) 45%, var(--line-strong));
+  stroke: var(--manual);
 }
 
 .tree-node[data-route="none"] .tree-node__body {
@@ -865,7 +898,7 @@ code {
 .tree-node__name {
   font-family: var(--font-ui);
   font-size: 27px;
-  font-weight: 640;
+  font-weight: 600;
   letter-spacing: -0.015em;
   fill: var(--ink);
 }
@@ -880,7 +913,7 @@ code {
 .tree-node__id {
   font-family: var(--font-data);
   font-size: 14px;
-  fill: var(--muted);
+  fill: var(--ink-soft);
 }
 
 .tree-node[data-route="review_discharge"] .tree-node__meta {
@@ -910,8 +943,9 @@ code {
 
 .tree-caption {
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  color: var(--ink-soft);
   text-wrap: pretty;
 }
 
@@ -934,30 +968,33 @@ code {
   gap: 0.65rem;
 }
 
+/* M3 outlined card: 12dp corner, one outline, no shadow. */
 .review {
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 0.75rem 0.85rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 0.85rem 0.95rem;
   background: var(--surface);
   transition:
-    border-color 140ms ease-out,
-    background-color 140ms ease-out;
+    background-color var(--md-sys-motion-duration-short)
+      var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short)
+      var(--md-sys-motion-easing-standard);
 }
 
 .review[data-route="review_discharge"] {
-  border-color: color-mix(in oklab, var(--review) 38%, var(--line));
+  border-color: color-mix(in oklab, var(--review) 55%, var(--line));
 }
 
 .review[data-route="reconcile_active"] {
-  border-color: color-mix(in oklab, var(--reconcile) 34%, var(--line));
+  border-color: var(--reconcile);
 }
 
 .review[data-route="missing_evidence"] {
-  border-color: color-mix(in oklab, var(--missing) 34%, var(--line));
+  border-color: var(--missing);
 }
 
 .review[data-route="manual_review"] {
-  border-color: color-mix(in oklab, var(--manual) 38%, var(--line));
+  border-color: var(--manual);
 }
 
 .review[data-selected="true"] {
@@ -976,9 +1013,10 @@ code {
   border: none;
   background: none;
   padding: 0;
-  font-size: 1.0625rem;
-  font-weight: 640;
-  letter-spacing: -0.01em;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  line-height: var(--md-sys-typescale-title-medium-line);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking);
   text-align: left;
 }
 
@@ -987,8 +1025,10 @@ code {
 }
 
 .review__reason {
-  margin: 0 0 0.55rem;
-  font-size: var(--text-base);
+  margin: 0 0 0.6rem;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
   color: var(--ink-soft);
   max-width: 68ch;
   text-wrap: pretty;
@@ -998,11 +1038,11 @@ code {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .review__footer {
-  margin-top: 0.6rem;
+  margin-top: 0.7rem;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1011,42 +1051,57 @@ code {
 
 .review__task {
   margin: 0 auto 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
   color: var(--ink-soft);
 }
 
 .assign {
-  margin-top: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px dashed var(--line);
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.assign__fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: 0.55rem;
   align-items: end;
+}
+
+.assign__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 0.75rem;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: var(--text-xs);
-  color: var(--muted);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
+  color: var(--ink-soft);
 }
 
 .field input,
 .field select {
   font: inherit;
-  font-size: var(--text-base);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line);
   color: var(--ink);
-  padding: 0.35rem 0.45rem;
+  padding: 0.5rem 0.6rem;
   border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: var(--surface);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: transparent;
 }
 
-.field input:hover,
-.field select:hover {
-  border-color: var(--accent);
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* ---------- timeline ---------- */
@@ -1072,7 +1127,7 @@ code {
   top: 0.8rem;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  border-radius: var(--md-sys-shape-corner-full);
   background: var(--surface);
   border: 2px solid var(--line-strong);
 }
@@ -1095,14 +1150,15 @@ code {
   gap: 0.45rem;
   border: none;
   background: none;
-  border-radius: 8px;
+  border-radius: var(--md-sys-shape-corner-small);
   padding: 0.4rem 0.45rem;
   text-align: left;
-  transition: background-color 140ms ease-out;
+  transition: background-color var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
 }
 
 .timeline__button:hover {
-  background: var(--surface-sunk);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
 }
 
 .timeline__button[aria-current="true"] {
@@ -1111,22 +1167,18 @@ code {
 
 .timeline__date {
   font-family: var(--font-data);
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-label-medium-size);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .timeline__label {
-  font-size: var(--text-base);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line);
 }
 
 .timeline__owner {
-  color: var(--muted);
-}
-
-.timeline__id {
-  color: var(--muted);
-  font-size: var(--text-xs);
+  color: var(--ink-soft);
 }
 
 .timeline__tail {
@@ -1136,19 +1188,23 @@ code {
 }
 
 .timeline__flag {
-  font-size: var(--text-xs);
-  font-weight: 560;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
   color: var(--accent);
+}
+
+.timeline__id {
+  color: var(--ink-soft);
+  font-size: var(--md-sys-typescale-label-medium-size);
 }
 
 /* ---------- history ---------- */
 
 .task {
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 0.7rem 0.8rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 0.75rem 0.85rem;
   background: var(--surface-sunk);
 }
 
@@ -1162,24 +1218,27 @@ code {
 .task__meta,
 .task__sources {
   margin: 0.35rem 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
   color: var(--ink-soft);
 }
 
 .task__history {
   margin: 0.45rem 0 0;
   padding-left: 1rem;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
   color: var(--ink-soft);
 }
 
 .task__superseded {
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .task__evidence {
   margin-top: 0.5rem;
-  font-size: var(--text-sm);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
   color: var(--ink-soft);
 }
 
@@ -1219,13 +1278,6 @@ code {
     gap: 0.75rem;
   }
 
-  .health {
-    border-left: none;
-    padding-left: 0;
-  }
-}
-
-@media (max-width: 1180px) {
   .change {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
@@ -1237,21 +1289,6 @@ code {
 }
 
 @media (max-width: 720px) {
-  .change__row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.55rem;
-  }
-
-  .change__arrow {
-    transform: rotate(90deg);
-    margin-left: 0.35rem;
-  }
-
-  .change__word {
-    font-size: 1.5rem;
-  }
-
   .topbar {
     gap: 0.5rem 0.75rem;
   }
@@ -1268,5 +1305,20 @@ code {
     order: 3;
     width: 100%;
     margin-left: 0;
+  }
+
+  .change__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .change__arrow {
+    transform: rotate(90deg);
+    margin-left: 0.35rem;
+  }
+
+  .change__word {
+    font-size: var(--md-sys-typescale-headline-small-size, 24px);
   }
 }

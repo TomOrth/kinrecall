@@ -137,33 +137,22 @@ export function Worklist({
                   ))}
                 </div>
                 <footer className="review__footer">
-                  {task === undefined ? (
+                  {task !== undefined && (
+                    <p className="review__task" data-testid="review-task">
+                      {taskSummary(task.decision, task.owner)}
+                    </p>
+                  )}
+                  {!open && (
                     <button
                       type="button"
-                      className="button button--small"
-                      onClick={() =>
-                        setAssigning(open ? null : review.personId)
+                      className={
+                        task === undefined ? "button button--small" : "link"
                       }
+                      onClick={() => setAssigning(review.personId)}
                       disabled={amendmentId === null}
                     >
-                      {open ? "Cancel" : "Assign review"}
+                      {task === undefined ? "Assign review" : "Change decision"}
                     </button>
-                  ) : (
-                    <>
-                      <p className="review__task" data-testid="review-task">
-                        {taskSummary(task.decision, task.owner)}
-                      </p>
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() =>
-                          setAssigning(open ? null : review.personId)
-                        }
-                        disabled={amendmentId === null}
-                      >
-                        {open ? "Cancel" : "Change decision"}
-                      </button>
-                    </>
                   )}
                 </footer>
                 {open && amendmentId !== null && (
@@ -182,6 +171,7 @@ export function Worklist({
                       });
                       setAssigning(null);
                     }}
+                    onCancel={() => setAssigning(null)}
                   />
                 )}
               </article>
@@ -204,6 +194,7 @@ type FormProps = {
     owner: string;
     decision: ReviewDecision;
   }) => void;
+  onCancel: () => void;
 };
 
 function AssignmentForm({
@@ -213,6 +204,7 @@ function AssignmentForm({
   defaultDecision,
   busy,
   onSubmit,
+  onCancel,
 }: FormProps) {
   const ownerId = `${formId}-owner`;
   const reviewerId = `${formId}-reviewer`;
@@ -231,6 +223,7 @@ function AssignmentForm({
         });
       }}
     >
+      <div className="assign__fields">
       <label className="field" htmlFor={reviewerId}>
         <span>Reviewer</span>
         <input
@@ -254,9 +247,15 @@ function AssignmentForm({
           ))}
         </select>
       </label>
-      <button type="submit" className="button button--small" disabled={busy}>
-        Record decision
-      </button>
+      </div>
+      <div className="assign__actions">
+        <button type="button" className="link" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="button button--small" disabled={busy}>
+          Record decision
+        </button>
+      </div>
     </form>
   );
 }

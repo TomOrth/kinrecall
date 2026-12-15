@@ -139,50 +139,80 @@ tests. It does not implement a route, so a UI test cannot pass by re-deriving
 a clinical decision in JavaScript. The real engine is exercised by the backend
 suite and by the Playwright run.
 
-## The design pass
+## The design system
 
-The workbench was reviewed against the Impeccable craft floor and its browser
-detector. The first pass reported 26 anti-patterns; the final pass reports
-none, and every text node clears 4.5:1 contrast in the default, form, task,
-mismatch and unreadable states.
+The interface runs on Material 3 tokens. M3 is a specification, so the tokens
+are the spec's own names and every value is checkable against its colour,
+type, shape and motion tables.
 
-| Decision | Why |
+`frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from
+five seeds. `pnpm tokens` reruns it. Nothing in the stylesheet is a hex value,
+a font size or a corner radius written by hand.
+
+| Seed | Role |
 | --- | --- |
-| Public Sans for chrome, Source Serif 4 for a record's own words, monospace for identifiers and dates | Three voices, each with one job. A letter in a serif never reads as interface copy |
-| Uppercase is the pane title's voice; group labels are sentence case | Two levels of label, so they never read as the same thing |
-| A route tints a card's full border and its chip, never a bar down one side | A one-sided bar reads as an ornament, and it broke the card's shape |
-| Every functional text is at least 12px | The detector measured 24 pieces of 9.8 to 10.9px text |
-| Each column scrolls on its own, and the first record does not scroll the page | Opening a record used to scroll the amendment out of sight |
-| The demo controls sit in a dashed `Demo input` group below the record | A replay control next to a clinical record can read as an edit to the record |
-| One authored moment: the first verified quote settles as its record opens | It points at the paragraph the counselor came for, and it honors reduced motion |
+| `#2c5a4d` | primary, and the neutral tones every surface comes from |
+| `#2a4c78` | `reconcile`, the route for care already resumed |
+| `#8d5210` | `review`, the route for a prior discharge |
+| `#573c86` | `missing`, the route for evidence the clinic does not hold |
+| `#f2c200` | `attention`, the mark on a verified quote |
 
-Two things the screenshot pass found that no unit test would: the page
-scrolled to the evidence pane on first paint, and the tree shrank to about 8px
-labels on a phone. The tree now keeps a legible minimum and scrolls sideways.
+Colour comes from Material Color Utilities, the HCT engine Material Theme
+Builder uses, so the tones are generated rather than guessed. The four route
+hues and the quote mark are extended colour roles, which the spec allows a
+product to define, and each one gets the same container and on-container pair
+the core roles use.
 
-### The bolder pass
-
-The first version was correct and quiet, and it read plain. The premise of the
-whole tool is one sentence, so that sentence now gets the top of the page.
-
-| Move | Why |
+| App token | M3 role |
 | --- | --- |
-| A full-width classification band above the panes, old wording struck through in a 34px serif, new wording marked with the app's own highlight | The page's peak is the fact that the finding changed meaning. Nothing else got louder, so the move is legible |
-| The finding key above each term in monospace | When the amendment names V18, the two keys disagree on screen and the mismatch needs no explanation |
-| The verdict moved out of the amendment pane into the band | It answers the band's question, and the pane drops from four blocks to two |
-| Tree nodes 33% larger, sub-labels in the route hue, the source case in the accent | The tree is the product's only unique artifact and it was the size of a legend |
-| Selecting a relative draws the edge from the source case in the accent, and only when that relative is routed | The claim's path back to the report is the thesis, drawn once |
-| The wordmark takes the record face | The brand and the records agree, using a face the page already loads |
+| paper, chrome, pane, sunk | `surface-container`, `-low`, `-lowest` |
+| ink, ink-soft | `on-surface`, `on-surface-variant` |
+| line, line-strong | `outline-variant`, `outline` |
+| accent, accent-soft | `primary`, `secondary-container` |
+| the four routes | `review`, `reconcile`, `missing`, `error`, each with its container |
+| highlight | `attention-container`, and `attention-fixed` for the landing frame |
 
-The band keeps its verdict when an input cannot be read, so an unreadable
-amendment still says `No review triggered` with the issue underneath. Below
-1180px it stacks, and below 720px the two terms stack with the arrow turned,
-so the hero never becomes a squeeze.
+Type uses the M3 scale by role. The wordmark is `headline-small`, the change
+band is `headline-large` (`headline-small` on a phone), pane titles are
+`title-small`, card names are `title-medium`, body is `body-medium`, notes and
+metadata are `body-small`, chips and buttons are `label-large`, and a record's
+own words are `body-large` in the serif.
 
-The pass also found a bug in the seed command. `--reset` deleted families
-before the tasks that reference them, so a reset after any recorded decision
-failed on a foreign key. `review_tasks` now clears first, and a test records a
-decision, resets, and asserts the row is gone.
+Shape, state layers and motion come from the same file. Cards are
+`corner-medium`, chips and citations are `corner-small`, text fields are
+`corner-extra-small`, buttons and pills are `corner-full`. Hover and pressed
+states are the spec's 8% and 10% state layers expressed as `color-mix`, and
+the one authored moment uses `easing-emphasized-decelerate`.
+
+Two exceptions are deliberate and worth naming.
+
+- **Font families are a brand substitution.** M3 lets a product set its own
+  families. Public Sans sets the chrome because it was drawn for dense forms,
+  Source Serif 4 sets a record's own words so a letter never reads as
+  interface copy, and monospace sets identifiers and dates.
+- **`label-small` is not used.** It is 11px, below the 12px floor the detector
+  enforces, so `label-medium` is the smallest role on screen.
+
+The two choices that carry the product are unchanged by the system. A route
+still tints a card's whole border and its chip rather than a bar down one
+side, and the demo's replay controls still sit on their own tonal surface,
+below the record they replay.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Detector, injected into the running page | no anti-patterns |
+| Contrast, walked over every text node in five states | zero failures below 4.5:1 |
+| Tab order | every control reached, each with the M3 3px primary focus ring |
+| `cd backend && uv run pytest` | 275 passed |
+| `cd frontend && pnpm test` | 40 passed |
+| `cd frontend && pnpm e2e` | the counselor's flow passes |
+
+The earlier pass found things the system did not cause and did fix: the page
+scrolled to the evidence pane on first paint, the tree shrank to about 8px
+labels on a phone, and the seed command's `--reset` failed on a foreign key
+once a decision had been recorded.
 
 ## The bug the browser found
 
