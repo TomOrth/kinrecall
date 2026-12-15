@@ -45,9 +45,25 @@ BENIGN_SECOND_R1 = (
     "A second finding V31 in MYH7 is classified as benign."
 )
 DECLINED_R2 = "Targeted familial analysis for V17 was declined by the patient."
+#: A result for a different finding, filed under the relative who was tested
+#: for V17. The only stored result is then not the targeted one.
+V18_RESULT_R2 = "Targeted familial analysis for V18 was negative."
 ORTHOPEDIC_R3 = (
     "As she did not inherit familial finding V17, we have discharged her "
     "from orthopedics."
+)
+#: A plan the clinic considered and never carried out.
+HYPOTHETICAL_DISCHARGE_R3 = (
+    "If the familial finding V17 had been absent, we would have discharged her "
+    "from routine HCM surveillance."
+)
+#: A normal scan with a discharge plan, and no genetic result at all.
+NORMAL_SCAN_R3 = (
+    "Echocardiogram was normal. We have discharged her from routine HCM surveillance."
+)
+#: A clinic note withdrawing an earlier result.
+WITHDRAWN_RESULT_NOTE = (
+    "The V17 result reported in R2 was issued in error and is withdrawn."
 )
 #: A letter that muses about a revision without making one. It states no prior
 #: or revised classification, so the gate has no completed revision to match.
@@ -138,6 +154,11 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
         test_result="not_tested",
         quotes=[DECLINED_R2],
     ),
+    fixture_key("R2", V18_RESULT_R2): ExtractionDraft(
+        variant_key="V18",
+        test_result="negative",
+        quotes=[V18_RESULT_R2],
+    ),
     fixture_key("R3", _SEED_TEXTS["R3"]): ExtractionDraft(
         variant_key="V17",
         plan="discharged her from routine HCM surveillance",
@@ -152,6 +173,21 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
         plan="discharged her from orthopedics",
         stated_reason="she did not inherit familial finding V17",
         quotes=[ORTHOPEDIC_R3],
+    ),
+    fixture_key("R3", HYPOTHETICAL_DISCHARGE_R3): ExtractionDraft(
+        variant_key="V17",
+        plan="we would have discharged her from routine HCM surveillance",
+        stated_reason="If the familial finding V17 had been absent",
+        quotes=[HYPOTHETICAL_DISCHARGE_R3],
+    ),
+    fixture_key("R3", NORMAL_SCAN_R3): ExtractionDraft(
+        plan="We have discharged her from routine HCM surveillance",
+        quotes=[NORMAL_SCAN_R3],
+    ),
+    fixture_key("R7", WITHDRAWN_RESULT_NOTE): ExtractionDraft(
+        variant_key="V17",
+        plan=WITHDRAWN_RESULT_NOTE,
+        quotes=[WITHDRAWN_RESULT_NOTE],
     ),
     fixture_key("R4", _SEED_TEXTS["R4"]): ExtractionDraft(
         variant_key="V17",

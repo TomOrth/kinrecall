@@ -1,0 +1,375 @@
+"""Per-relative routes over one dated evidence chain, after the amendment gate.
+
+One qualified amendment and one relative's stored documents go in. One route
+comes out, or none. The route says what a counselor does next, and every
+citation is a stored document a reviewer can open.
+
+The gate answers whether an amendment triggers family review at all (#6).
+This module answers what each relative's record shows (#7). It reads typed
+events from `app.extraction` and never the prose a second time: the one place
+a plan's wording is read is `app.domain.plan_kind`, a fixed vocabulary, so no
+model reply decides a route.
+
+`ROUTE_CHECKS` is an ordered tuple, the same shape as the gate's. The first
+check that answers decides the route, so a contradiction outranks a
+resumption, which outranks a discharge review. A relative no check answers is
+not on the worklist, because a record that makes no claim about the amended
+finding gives a counselor nothing to review.
+
+A route is a description of the record. It is never clinical advice, a
+screening schedule or a message to a relative.
+"""
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel
+
+from app.access import FamilyScope
+from app.domain import (
+    ClinicalEvent,
+    PlanKind,
+    mentions_hcm,
+    normalize_term,
+    plan_kind,
+    states_finding_absence,
+    states_result_withdrawal,
+)
+from app.extraction import Extractor, extract_report
+
+#: What a counselor does with one relative's record.
+#: review_discharge  - the discharge relied on the amended finding
+#: reconcile_active  - care already resumed; keep the review, no new request
+#: missing_evidence  - a claim the clinic cannot support with a stored report
+#: manual_review     - conflicting or withdrawn evidence a human must judge
+Route = Literal["review_discharge", "reconcile_active", "missing_evidence", "manual_review"]
+
+
+class PersonReview(BaseModel):
+    """One relative's route, with the sentence and documents a counselor reads."""
+
+    person_id: str
+    route: Route
+    #: Why this route, stated as what the record shows. Never clinical advice.
+    reason: str
+    #: Document IDs in date order. Every citation resolves to a stored source.
+    citations: list[str]
+    #: Set when this person already has an assignment for this amendment.
+    task_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RouteContext:
+    """The amendment under review, as every route check reads it."""
+
+    amendment_id: str
+    amendment_date: date
+    #: The finding the amendment revises, as the amendment states it.
+    finding: str
+    #: The report the amendment revises, which is the source case's document.
+    source_report_id: str
+
+
+@dataclass(frozen=True)
+class RelativeEvent:
+    """One stored document's typed facts, as the route checks read them.
+
+    This is the reducer's unit: every word a route cares about is decided
+    here once, so the checks compare kinds and flags rather than strings.
+    """
+
+    document_id: str
+    event_date: date
+    plan_kind: PlanKind | None
+    mentions_hcm: bool
+    #: A discharge whose stated reason is the amended finding's absence. This
+    #: is the document that relied on the classification the amendment revises.
+    relies_on_finding: bool
+    states_withdrawal: bool
+    #: The document states the amended finding itself.
+    targets_finding: bool
+    test_result: Literal["positive", "negative", "not_tested"] | None
+
+
+@dataclass(frozen=True)
+class RelativeChain:
+    """One relative's dated evidence, and the records that could not be read."""
+
+    person_id: str
+    #: Every document this relative has in the family, in date order.
+    events: list[RelativeEvent] = field(default_factory=list)
+    #: Documents extraction could not read. A gap a reviewer must see.
+    unreadable: list[str] = field(default_factory=list)
+
+
+#: One check's answer: the route, the sentence a counselor reads, and the
+#: documents the check read.
+Verdict = tuple[Route, str, list[str]]
+
+
+def _citations(events: list[RelativeEvent]) -> list[str]:
+    """Document IDs in date order, without a repeat."""
+    ordered = sorted(events, key=lambda event: (event.event_date, event.document_id))
+    seen: list[str] = []
+    for event in ordered:
+        if event.document_id not in seen:
+            seen.append(event.document_id)
+    return seen
+
+
+def _relative_event(event: ClinicalEvent, context: RouteContext) -> RelativeEvent:
+    """Read one typed event into the facts a route check uses."""
+    kind = plan_kind(event.plan)
+    finding = normalize_term(context.finding)
+    stated = normalize_term(event.variant_key)
+    return RelativeEvent(
+        document_id=event.document_id,
+        event_date=event.event_date,
+        plan_kind=kind,
+        mentions_hcm=mentions_hcm(event.plan),
+        relies_on_finding=(
+            kind == "discharge"
+            and states_finding_absence(event.stated_reason, finding)
+        ),
+        states_withdrawal=states_result_withdrawal(
+            event.plan, event.uncertainty, event.stated_reason
+        ),
+        targets_finding=stated is not None and stated == finding,
+        test_result=event.test_result,
+    )
+
+
+def build_chain(
+    scope: FamilyScope,
+    person_id: str,
+    *,
+    context: RouteContext,
+    extractor: Extractor,
+) -> RelativeChain:
+    """Read one relative's documents into typed facts, in date order.
+
+    Every document is read through the family scope for this person, so a
+    chain can only hold that relative's own records.
+    """
+    events: list[RelativeEvent] = []
+    unreadable: list[str] = []
+    for meta in scope.document_meta(person_id):
+        event = extract_report(scope, meta.document_id, extractor=extractor).event
+        if event is None:
+            unreadable.append(meta.document_id)
+            continue
+        events.append(_relative_event(event, context))
+    return RelativeChain(person_id=person_id, events=events, unreadable=unreadable)
+
+
+def _results_for_finding(chain: RelativeChain) -> list[RelativeEvent]:
+    return [
+        event
+        for event in chain.events
+        if event.test_result is not None and event.targets_finding
+    ]
+
+
+def _reliance_discharges(chain: RelativeChain) -> list[RelativeEvent]:
+    return [event for event in chain.events if event.relies_on_finding]
+
+
+def _before_amendment(
+    events: list[RelativeEvent], context: RouteContext
+) -> list[RelativeEvent]:
+    """Only a record dated before the amendment can have relied on the old one."""
+    return [event for event in events if event.event_date < context.amendment_date]
+
+
+def _contradicted_record(
+    chain: RelativeChain, context: RouteContext
+) -> Verdict | None:
+    """Conflicting, withdrawn or misidentified results a human must judge."""
+    if chain.unreadable:
+        return (
+            "manual_review",
+            "a stored record for this relative could not be read as a typed event, "
+            "so the chain has a gap only a reviewer can settle",
+            list(chain.unreadable),
+        )
+
+    withdrawn = [
+        event
+        for event in chain.events
+        if event.states_withdrawal and event.targets_finding
+    ]
+    results = _results_for_finding(chain)
+    if withdrawn:
+        return (
+            "manual_review",
+            "a stored record withdraws a result for the amended finding, "
+            "so the chain cannot be relied on until a reviewer reads it",
+            _citations(withdrawn + results),
+        )
+
+    for discharge in _reliance_discharges(chain):
+        conflicting = [
+            event for event in results if event.test_result in ("not_tested", "positive")
+        ]
+        if conflicting:
+            return (
+                "manual_review",
+                "the discharge states the amended finding was absent, "
+                f"but the stored result says {conflicting[0].test_result}",
+                _citations([discharge] + conflicting),
+            )
+        if not results:
+            other_finding = [
+                event
+                for event in chain.events
+                if event.test_result is not None and not event.targets_finding
+            ]
+            if other_finding:
+                return (
+                    "manual_review",
+                    "the discharge states the amended finding was absent, "
+                    "but the only stored result is for a different finding",
+                    _citations([discharge] + other_finding),
+                )
+            continue
+        if not any(event.event_date < discharge.event_date for event in results):
+            return (
+                "manual_review",
+                "the stored result is dated after the discharge that rests on it, "
+                "so the chronology cannot support the reliance",
+                _citations([discharge] + results),
+            )
+    return None
+
+
+def _care_resumed(chain: RelativeChain, context: RouteContext) -> Verdict | None:
+    """Care that already resumed keeps its review and needs no new request."""
+    for discharge in _before_amendment(_reliance_discharges(chain), context):
+        later = [
+            event
+            for event in chain.events
+            if event.plan_kind == "resume"
+            and event.mentions_hcm
+            and event.event_date > discharge.event_date
+        ]
+        if later:
+            return (
+                "reconcile_active",
+                "care already resumed after the discharge, so the review stays open "
+                "and no resumption request is needed",
+                _citations([discharge, later[0]]),
+            )
+    return None
+
+
+def _prior_discharge(chain: RelativeChain, context: RouteContext) -> Verdict | None:
+    """A targeted negative and a causal HCM discharge that rested on it."""
+    discharges = [
+        event
+        for event in _before_amendment(_reliance_discharges(chain), context)
+        if event.mentions_hcm
+    ]
+    if not discharges:
+        return None
+    results = _before_amendment(_results_for_finding(chain), context)
+    return (
+        "review_discharge",
+        "the record states the amended finding was absent and a discharge from HCM "
+        "surveillance that rested on it, with no later plan",
+        [context.source_report_id]
+        + _citations(results + discharges)
+        + [context.amendment_id],
+    )
+
+
+def _unsupported_claim(chain: RelativeChain, context: RouteContext) -> Verdict | None:
+    """A record that makes a claim about the finding the clinic cannot back."""
+    prior = _before_amendment(chain.events, context)
+    results = _before_amendment(_results_for_finding(chain), context)
+
+    requests = [event for event in prior if event.plan_kind == "evidence_request"]
+    if requests:
+        return (
+            "missing_evidence",
+            "the record asks for the original report, so the result it describes "
+            "is not stored",
+            _citations(requests + results) + [context.amendment_id],
+        )
+
+    hypothetical = [
+        event
+        for event in prior
+        if event.plan_kind == "hypothetical" and event.targets_finding
+    ]
+    if hypothetical:
+        return (
+            "missing_evidence",
+            "the record states a plan the clinic considered, not a discharge it "
+            "carried out",
+            _citations(hypothetical + results) + [context.amendment_id],
+        )
+
+    discharges = [event for event in prior if event.plan_kind == "discharge"]
+    unrelated = [event for event in discharges if not event.mentions_hcm]
+    if unrelated:
+        return (
+            "missing_evidence",
+            "the discharge names no HCM plan, so the causal HCM discharge is not "
+            "documented",
+            _citations(unrelated + results) + [context.amendment_id],
+        )
+    unexplained = [event for event in discharges if not event.relies_on_finding]
+    if unexplained:
+        return (
+            "missing_evidence",
+            "the HCM discharge states no reason tied to the amended finding, so the "
+            "reliance is not documented",
+            _citations(unexplained + results) + [context.amendment_id],
+        )
+    return None
+
+
+#: The routes, in order. The first check that answers decides the route.
+ROUTE_CHECKS = (
+    _contradicted_record,
+    _care_resumed,
+    _prior_discharge,
+    _unsupported_claim,
+)
+
+
+def route_person(
+    chain: RelativeChain, context: RouteContext
+) -> PersonReview | None:
+    """One route for one relative, or None when the record claims nothing."""
+    for check in ROUTE_CHECKS:
+        verdict = check(chain, context)
+        if verdict is not None:
+            route, reason, citations = verdict
+            return PersonReview(
+                person_id=chain.person_id,
+                route=route,
+                reason=reason,
+                citations=citations,
+            )
+    return None
+
+
+def route_family(
+    scope: FamilyScope, *, context: RouteContext, extractor: Extractor
+) -> list[PersonReview]:
+    """One route per relative whose record makes a claim about the finding.
+
+    The source case is not a relative here: it holds the report the amendment
+    revises, so its own record claims nothing about a discharge.
+    """
+    reviews: list[PersonReview] = []
+    for person in scope.people():
+        chain = build_chain(
+            scope, person.person_id, context=context, extractor=extractor
+        )
+        review = route_person(chain, context)
+        if review is not None:
+            reviews.append(review)
+    return reviews

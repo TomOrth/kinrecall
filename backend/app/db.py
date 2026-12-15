@@ -63,9 +63,25 @@ SCHEMA_STATEMENTS = (
         laboratory_id TEXT
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS review_tasks (
+        task_id TEXT PRIMARY KEY,
+        amendment_id TEXT NOT NULL REFERENCES amendments (amendment_id),
+        family_id TEXT NOT NULL REFERENCES families (family_id),
+        person_id TEXT NOT NULL REFERENCES people (person_id),
+        review_type TEXT NOT NULL,
+        owner TEXT NOT NULL,
+        -- The document IDs the counselor was shown when the task was assigned.
+        source_refs TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        -- One amendment, person and review type is one task, so a replay
+        -- returns the stored task instead of creating a second one.
+        UNIQUE (amendment_id, person_id, review_type)
+    )
+    """,
 )
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 
 #: Columns added after the first release. `initialize` adds any a database
 #: created by an earlier version is missing, so an existing file upgrades in

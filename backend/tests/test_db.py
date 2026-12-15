@@ -14,7 +14,7 @@ def test_initialize_creates_database(tmp_path):
             "SELECT value FROM app_meta WHERE key = 'schema_version'"
         ).fetchone()
     assert row is not None
-    assert row[0] == "3"
+    assert row[0] == "4"
 
 
 def test_initialize_creates_domain_tables(tmp_path):
@@ -35,6 +35,7 @@ def test_initialize_creates_domain_tables(tmp_path):
         "roster_links",
         "reports",
         "amendments",
+        "review_tasks",
     } <= tables
 
 
@@ -65,7 +66,7 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
         ).fetchone()
         families = connection.execute("SELECT COUNT(*) FROM families").fetchone()
 
-    assert version == ("3",)
+    assert version == ("4",)
     assert families == (1,), "the upgrade must not drop existing rows"
 
 

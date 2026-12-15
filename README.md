@@ -92,8 +92,9 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 | `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name |
 | `reports` | Original documents R1 to R6 with type, date, verbatim text, source location and the issuing laboratory |
 | `amendments` | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch |
+| `review_tasks` | One row per amendment, person and review type: the owner, the document IDs the counselor was shown and the time of assignment |
 
-`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief; three of them pass once the gate runs, and the seven that assert per-relative routes wait for #7. `docs/issue-06-gate.md` records the gate's decisions.
+`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief and all ten pass. `docs/issue-06-gate.md` records the gate's decisions.
 
 The gate reads typed facts, never the prose a second time. A check per question runs in a fixed order, and the first check that answers stops the workflow, so the reason a counselor sees is the first thing that did not agree.
 
@@ -114,6 +115,25 @@ A letter that only muses about a revision, or only reports what a public databas
 `laboratory_id` is the laboratory that issued the record, taken from ingestion metadata and stored on `reports` and `amendments`. `NULL` means the record carries no laboratory identity. `domain.match_laboratory` compares an amendment with the report it names and answers `same`, `different` or `unknown`, so a missing key never counts as a match.
 
 A report may state findings beyond the primary one. Each one is a `Finding` with its own classification and its own evidence, and `additional_findings_status` says what the report claims about the rest: `reported`, `none_documented`, `not_stated` or `ambiguous`. Silence is not absence. `domain.single_variant_verdict` turns those facts into `single_variant`, `multiple_causal_findings` or `specialist_review`, so a case the facts cannot settle leaves the single-variant rule for a specialist. `docs/laboratory-and-findings.md` records the decisions.
+
+## Route each relative
+
+`backend/app/routes.py` answers what each relative's record shows. A qualified amendment becomes one `RelativeChain` per relative: that relative's documents as typed facts in date order, plus any document extraction could not read. `ROUTE_CHECKS` is an ordered tuple, so the first check that answers decides the route.
+
+| Route | What the record shows |
+| --- | --- |
+| `review_discharge` | A targeted negative for the amended finding and a discharge from HCM surveillance that rested on it, before the amendment, with no later plan |
+| `reconcile_active` | That discharge, and a later note showing care already resumed, so no resumption request is raised |
+| `missing_evidence` | A claim about the finding the clinic cannot back with a stored document |
+| `manual_review` | Conflicting, withdrawn or misidentified evidence a human must judge |
+
+The checks run in that order, so a contradiction outranks a resumption, which outranks a discharge review. A relative no check answers is not on the worklist, and the source case never is: the parent holds the report the amendment revises, so its own record claims no discharge.
+
+Every route carries a `reason` sentence and `citations`, which are document IDs in date order. Each citation resolves to a stored document a counselor can open. A route describes the record and stops there: no clinical advice, no screening schedule and no message to a relative.
+
+A plan's wording is read in one place, `domain.plan_kind`, which maps a fixed vocabulary to `discharge`, `resume`, `evidence_request`, `hypothetical` or `other`. The model supplies the plan text and code decides the kind, so no model reply chooses a route. A conditional plan is `hypothetical` and never a discharge the clinic carried out.
+
+`assign_review` writes one `review_tasks` row per amendment, person and review type. The task ID is derived from those three keys and the insert ignores a conflict, so assigning the same review twice returns the stored ID and adds no duplicate. A preview shows the stored `task_id`, and a task the current input no longer routes is still listed with the documents it was assigned with. `docs/issue-07-routes.md` records the decisions and the mutation checks.
 
 ## Extract typed facts
 
@@ -173,7 +193,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -190,7 +210,8 @@ backend/app/extraction.py   One document in, one typed event or its issues out
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
 backend/app/model.py        Scoped model requests, the recording stub, adapter choice
-backend/app/review.py       Amendment preview contract: the gate and the routes
+backend/app/review.py       Amendment preview contract: the gate, the preview and assignment
+backend/app/routes.py       Per-relative routes over one dated evidence chain
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, health and family-scoped routes
