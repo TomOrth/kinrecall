@@ -1,0 +1,33 @@
+{"case_id": "K211", "person_id": "P856", "route": "missing_evidence", "rationale": "A negative test alone does not document discharge.", "evidence": ["D42639", "D11328", "D48265", "D36505"]}
+{"case_id": "K210", "person_id": "P993", "route": "review_discharge", "rationale": "The targeted negative result explicitly ended surveillance.", "evidence": ["D20744", "D94233", "D58847", "D12242"]}
+{"case_id": "K213", "person_id": "P466", "route": "missing_evidence", "rationale": "Different variant in the same gene.", "evidence": ["D34256", "D76400", "D64226"]}
+{"case_id": "K353", "person_id": "P168", "route": "outside_trigger", "rationale": "Different report and finding.", "evidence": ["D34256", "D76400"]}
+{"case_id": "K214", "person_id": "P595", "route": "missing_evidence", "rationale": "Discharge was for a different specialty.", "evidence": ["D97180", "D31103", "D40947", "D78622"]}
+{"case_id": "K351", "person_id": "P110", "route": "outside_trigger", "rationale": "Administrative correction.", "evidence": ["D42639", "D11328"]}
+{"case_id": "K215", "person_id": "P739", "route": "missing_evidence", "rationale": "A contemplated plan is not a completed discharge.", "evidence": ["D55919", "D64807", "D19359", "D10048"]}
+{"case_id": "K356", "person_id": "P622", "route": "outside_trigger", "rationale": "Disagreement is not an amendment to the original interpretation.", "evidence": ["D83647", "D99180"]}
+{"case_id": "K214", "person_id": "P453", "route": "reconcile_active", "rationale": "Active screening was explicitly maintained.", "evidence": ["D97180", "D31103", "D74927"]}
+{"case_id": "K216", "person_id": "P608", "route": "review_discharge", "rationale": "One sentence contains the causal link.", "evidence": ["D83647", "D99180", "D14606"]}
+{"case_id": "K351", "person_id": "P194", "route": "outside_trigger", "rationale": "Administrative correction.", "evidence": ["D42639", "D11328"]}
+{"case_id": "K212", "person_id": "P567", "route": "missing_evidence", "rationale": "A normal echocardiogram does not establish a genetic test.", "evidence": ["D60349", "D90845", "D90994"]}
+{"case_id": "K212", "person_id": "P828", "route": "manual_review", "rationale": "Conflicting documentation of whether the test happened.", "evidence": ["D60349", "D90845", "D34643", "D49839"]}
+{"case_id": "K211", "person_id": "P194", "route": "review_discharge", "rationale": "The second note records the reason screening stopped.", "evidence": ["D42639", "D11328", "D44271", "D33581"]}
+{"case_id": "K356", "person_id": "P608", "route": "outside_trigger", "rationale": "Disagreement is not an amendment to the original interpretation.", "evidence": ["D83647", "D99180"]}
+{"case_id": "K215", "person_id": "P976", "route": "review_discharge", "rationale": "The note states why follow-up ended.", "evidence": ["D55919", "D64807", "D38127"]}
+{"case_id": "K211", "person_id": "P110", "route": "manual_review", "rationale": "The letter conflicts with the actual result.", "evidence": ["D42639", "D11328", "D21556", "D31774"]}
+{"case_id": "K215", "person_id": "P776", "route": "manual_review", "rationale": "Incompatible test results require manual inspection.", "evidence": ["D55919", "D64807", "D17401", "D90394"]}
+{"case_id": "K351", "person_id": "P856", "route": "outside_trigger", "rationale": "Administrative correction.", "evidence": ["D42639", "D11328"]}
+{"case_id": "K212", "person_id": "P980", "route": "review_discharge", "rationale": "The result and decision appear together.", "evidence": ["D60349", "D90845", "D80405"]}
+{"case_id": "K213", "person_id": "P799", "route": "reconcile_active", "rationale": "This relative remains under active surveillance.", "evidence": ["D34256", "D76400", "D36237", "D70622"]}
+{"case_id": "K353", "person_id": "P799", "route": "outside_trigger", "rationale": "Different report and finding.", "evidence": ["D34256", "D76400"]}
+{"case_id": "K356", "person_id": "P846", "route": "outside_trigger", "rationale": "Disagreement is not an amendment to the original interpretation.", "evidence": ["D83647", "D99180"]}
+{"case_id": "K217", "person_id": "P936", "route": "review_discharge", "rationale": "Cancellation was permanent and tied to the result.", "evidence": ["D22918", "D17664", "D45553", "D11090"]}
+{"case_id": "K217", "person_id": "P709", "route": "missing_evidence", "rationale": "A family member’s result is not this patient’s test.", "evidence": ["D22918", "D17664", "D95887"]}
+{"case_id": "K353", "person_id": "P466", "route": "outside_trigger", "rationale": "Different report and finding.", "evidence": ["D34256", "D76400"]}
+{"case_id": "K216", "person_id": "P846", "route": "reconcile_active", "rationale": "A later note confirms active follow-up.", "evidence": ["D83647", "D99180", "D61668", "D59757"]}
+{"case_id": "K214", "person_id": "P471", "route": "review_discharge", "rationale": "The initial plan changed once the genetic result arrived.", "evidence": ["D97180", "D31103", "D25165", "D11903", "D38948"]}
+{"case_id": "K210", "person_id": "P373", "route": "reconcile_active", "rationale": "The later plan supersedes the prior discharge.", "evidence": ["D20744", "D94233", "D64534", "D67832"]}
+{"case_id": "K210", "person_id": "P428", "route": "missing_evidence", "rationale": "The type of normal test is unknown.", "evidence": ["D20744", "D94233", "D87374"]}
+{"case_id": "K217", "person_id": "P719", "route": "manual_review", "rationale": "Do not use a rescinded result.", "evidence": ["D22918", "D17664", "D10636", "D42005"]}
+{"case_id": "K216", "person_id": "P622", "route": "missing_evidence", "rationale": "The reason for discharge is missing.", "evidence": ["D83647", "D99180", "D99173", "D22181"]}
+{"case_id": "K213", "person_id": "P168", "route": "review_discharge", "rationale": "The historic discharge followed the correct test.", "evidence": ["D34256", "D76400", "D65201", "D43176", "D88860"]}
