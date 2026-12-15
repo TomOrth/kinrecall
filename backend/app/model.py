@@ -5,8 +5,9 @@ so the text a model sees has already passed the family check. `RecordingModel`
 is the offline stub: it records every request it receives, which is how the
 tests prove that F17 input never carries F71 text.
 
-Structured extraction lands in #5. It fills in `build_document_request` and
-replaces the stub's canned response; the isolation boundary stays this shape.
+Structured extraction lives in `app.extraction` and its adapters. `build_extractor`
+picks one from settings, so a demo and a live run differ by configuration and
+not by code path. The isolation boundary stays this shape.
 """
 
 from typing import Protocol
@@ -14,6 +15,10 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from app.access import FamilyScope
+from app.config import Settings
+from app.extraction import Extractor
+from app.extraction_fixtures import FixtureExtractor
+from app.fireworks import FireworksExtractor
 
 
 class ModelRequest(BaseModel):
@@ -52,3 +57,18 @@ def build_document_request(
         f"{document.document_date.isoformat()}).\n{document.original_text}"
     )
     return ModelRequest(purpose=purpose, family_id=scope.family_id, prompt=prompt)
+
+
+def build_extractor(settings: Settings) -> Extractor:
+    """Pick the document adapter. `auto` uses Fireworks only with a key set."""
+    if settings.extraction_adapter == "fixture":
+        return FixtureExtractor()
+    if settings.fireworks_api_key:
+        return FireworksExtractor(
+            api_key=settings.fireworks_api_key, model=settings.fireworks_model
+        )
+    if settings.extraction_adapter == "fireworks":
+        raise ValueError(
+            "extraction_adapter=fireworks needs KINRECALL_FIREWORKS_API_KEY"
+        )
+    return FixtureExtractor()

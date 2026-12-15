@@ -95,7 +95,35 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 
 `backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate and the per-relative routes are stubs until the matching engine lands, so the ten contract tests are expected to fail. `docs/issue-03-baseline.md` records the initial failures.
 
-`backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the extraction fields and `EvidenceRef` points at a verbatim quote in a stored document. An event that asserts a clinical claim without an evidence reference fails validation.
+`backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
+
+## Extract typed facts
+
+`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record or another family. A claim survives only when its quote occurs verbatim in the stored text. Extraction reads the database and never writes to it, so it cannot create a task.
+
+| Adapter | When it runs |
+| --- | --- |
+| `FixtureExtractor` in `backend/app/extraction_fixtures.py` | Default. Returns a recorded draft per record ID, so tests and the demo work offline |
+| `FireworksExtractor` in `backend/app/fireworks.py` | When `KINRECALL_FIREWORKS_API_KEY` is set. Sends one document to a chat completion pinned to the draft JSON schema |
+
+`backend/app/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `KINRECALL_EXTRACTION_ADAPTER` | `auto` | `auto` uses Fireworks only with a key set. `fixture` and `fireworks` force one adapter |
+| `KINRECALL_FIREWORKS_API_KEY` | unset | Enables the Fireworks adapter |
+| `KINRECALL_FIREWORKS_MODEL` | `accounts/fireworks/models/gpt-oss-120b` | Model the adapter calls |
+
+Every extraction returns an event or a list of issues, and the caller shows both.
+
+| Issue code | Meaning |
+| --- | --- |
+| `unverified_quote` | The stored text does not contain the quote, so the claim it supported was dropped |
+| `missing_field` | The document does not state a field its type must state |
+| `invalid_response` | The adapter could not return a usable draft. No event is built |
+| `ambiguous` | A reading the document leaves open, such as a report reference that differs from the stored row |
+
+`docs/issue-05-extraction.md` records the decisions and the test result.
 
 ## Family isolation
 
@@ -115,13 +143,13 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 
 A rejected request returns `403` with `"code":"not_authorized"` for an unselected or unknown family, `409` with `"code":"conflicting_ids"` for an ID from another family, and `404` with `"code":"not_found"` for an ID that is not in the roster at all. Requesting `R71-1` under F17 returns `409` and no F71 text.
 
-`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. Structured extraction replaces the stub's canned response in #5. The preview route authorizes the amendment, then calls the gate, which stays `null` until #6.
+`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then calls the gate, which stays `null` until #6.
 
 ## Test and build
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, the ten amendment review cases in `tests/test_review_contract.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the ten amendment review cases in `tests/test_review_contract.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -133,13 +161,17 @@ After installation, tests and startup work offline without API keys.
 backend/app/access.py       FamilyScope: the only reader of stored text
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
-backend/app/domain.py       Pydantic typed events and evidence references
-backend/app/model.py        Scoped model requests and the recording stub
+backend/app/domain.py       Pydantic typed events, evidence references and spans
+backend/app/extraction.py   One document in, one typed event or its issues out
+backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
+backend/app/fireworks.py    Fireworks structured-output adapter
+backend/app/model.py        Scoped model requests, the recording stub, adapter choice
 backend/app/review.py       Amendment preview contract: gate verdict and routes
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
+backend/.env.example        Fireworks adapter settings
 frontend/src/api.ts         Typed fetch and response parsing
 frontend/src/App.tsx        Health status view
 frontend/src/App.test.tsx   Vitest suite

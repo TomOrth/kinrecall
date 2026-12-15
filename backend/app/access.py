@@ -20,6 +20,8 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel
 
+from app.domain import DocumentType
+
 
 class AccessError(Exception):
     """A request that the authorized roster does not permit."""
@@ -69,7 +71,7 @@ class DocumentMeta(BaseModel):
     document_id: str
     family_id: str
     person_id: str
-    document_type: str
+    document_type: DocumentType
     document_date: date
     source_location: str
 

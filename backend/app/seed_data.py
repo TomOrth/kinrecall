@@ -11,10 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.domain import DocumentType
+
 #: Unique string that appears only in F71 content.
 F71_LEAKAGE_MARKER = "F71-LEAK-CHECK-4KQ9"
-
-DocumentType = Literal["lab_report", "test_result", "discharge_letter", "clinic_note", "letter"]
 
 
 class FamilySeed(BaseModel):
