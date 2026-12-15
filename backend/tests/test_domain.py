@@ -10,6 +10,7 @@ from app.domain import (
     Span,
     mentions_hcm,
     plan_kind,
+    points_at_prior_statement,
     states_finding_absence,
     states_result_withdrawal,
 )
@@ -195,6 +196,17 @@ def test_amendment_event_without_evidence_is_rejected():
         ("Released from family HCM screening", "discharge"),
         ("there is no further scheduled HCM surveillance", "discharge"),
         ("Remains off the screening list", "discharge"),
+        (
+            "the basis for stopping family HCM follow-up",
+            "discharge",
+        ),
+        ("we closed her HCM follow-up", "discharge"),
+        ("HCM surveillance stops on this basis", "discharge"),
+        ("we are ending family HCM screening", "discharge"),
+        ("consider stopping family HCM screening", "hypothetical"),
+        ("if the result were absent we would stop screening", "hypothetical"),
+        ("the visit was extended", "other"),
+        ("the letter was enclosed with the report", "other"),
         ("consider discharge from HCM screening", "hypothetical"),
         ("If negative for V17, consider discharge from HCM screening", "hypothetical"),
         (
@@ -208,6 +220,20 @@ def test_amendment_event_without_evidence_is_rejected():
 )
 def test_plan_kind_reads_the_archive_wording(plan, kind):
     assert plan_kind(plan) == kind
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
+        ("In view of that result, routine HCM screening was stopped", True),
+        ("On that basis we discharged her from HCM surveillance", True),
+        ("She did not inherit the familial finding", False),
+        ("routine HCM screening ended", False),
+        (None, False),
+    ],
+)
+def test_points_at_prior_statement_reads_the_deictic_phrases(reason, expected):
+    assert points_at_prior_statement(reason) is expected
 
 
 @pytest.mark.parametrize(

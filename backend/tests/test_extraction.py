@@ -510,6 +510,10 @@ def test_a_longer_classification_form_covers_the_shorter_one():
 def test_a_test_result_reads_a_distant_negator():
     """The negator sits words away from the verb, so a window cannot see it."""
     assert stated_test_result("No MYBPC3 MOCK-3106 detected.") == "negative"
+    assert (
+        stated_test_result("Targeted testing did not detect MYBPC3 MOCK-4101.")
+        == "negative"
+    )
     assert stated_test_result("Familial MYBPC3 MOCK-3101 detected.") == "positive"
     assert (
         stated_test_result("Patient declined targeted MYBPC3 MOCK-3102 analysis.")
