@@ -3,9 +3,9 @@
 One amendment goes in, one preview comes out. The preview holds a gate
 verdict and one route per relative. The gate answers "does this amendment
 trigger family review at all" (#6). The routes answer "what does each
-relative's record show" (#7) and live in `app.routes`. Assignment (#9) writes
-a durable task, and the next preview shows it, so replaying an amendment
-never duplicates work.
+relative's record show" (#7) and live in `app.routes`. Assignment (#9)
+writes a durable task through `app.tasks`, and the next preview shows it, so
+replaying an amendment never duplicates work.
 
 Issue #3 fixes this shape and the ten expectations in
 `tests/test_review_contract.py`. The gate landed in #6 and the routes in #7,
@@ -27,7 +27,6 @@ revised classification, which the first check reports as
 `incomplete_extraction`. The gate never decides that from the prose itself.
 """
 
-import json
 import sqlite3
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -47,6 +46,13 @@ from app.domain import (
 from app.extraction import Extractor, extract_amendment, extract_report
 from app.model import build_extractor
 from app.routes import PersonReview, Route, RouteContext, route_family
+from app.tasks import (
+    DECISIONS,
+    ReviewDecision,
+    attach_assignments,
+    current_task_id,
+    record_decision,
+)
 
 #: Why an amendment does or does not trigger review.
 #: finding_mismatch             the amendment revises a different finding
@@ -376,7 +382,9 @@ def preview_amendment(
 
     The routes run only for a qualified amendment, and each one is read
     through the family scope. Stored assignments are attached afterwards, so
-    a replay shows the work instead of duplicating it.
+    a replay shows the work instead of duplicating it. An amendment that no
+    longer qualifies still lists the tasks assigned under it, so replacing
+    the input hides no decision a counselor already made.
     """
     extractor = extractor or build_extractor(Settings())
     gate, facts = _gate(
@@ -387,7 +395,12 @@ def preview_amendment(
     )
     if gate.status != "qualifies":
         return ReviewPreview(
-            amendment_id=amendment_id, family_id=family_id, gate=gate, reviews=[]
+            amendment_id=amendment_id,
+            family_id=family_id,
+            gate=gate,
+            reviews=attach_assignments(
+                connection, [], amendment_id=amendment_id, family_id=family_id
+            ),
         )
 
     scope = resolve_scope(
@@ -404,56 +417,10 @@ def preview_amendment(
         amendment_id=amendment_id,
         family_id=family_id,
         gate=gate,
-        reviews=_with_assignments(
+        reviews=attach_assignments(
             connection, reviews, amendment_id=amendment_id, family_id=family_id
         ),
     )
-
-
-def _with_assignments(
-    connection: sqlite3.Connection,
-    reviews: list[PersonReview],
-    *,
-    amendment_id: str,
-    family_id: str,
-) -> list[PersonReview]:
-    """Attach stored tasks, and keep a task the current input no longer routes.
-
-    A replay never drops an assignment. A task whose route the current input
-    no longer produces is listed with the documents it was assigned with, so
-    a counselor's work stays visible next to the new preview.
-    """
-    rows = connection.execute(
-        "SELECT task_id, person_id, review_type, source_refs FROM review_tasks "
-        "WHERE amendment_id = ? AND family_id = ? ORDER BY person_id, review_type",
-        (amendment_id, family_id),
-    ).fetchall()
-    stored = {(row["person_id"], row["review_type"]): row for row in rows}
-    routed: set[tuple[str, str]] = set()
-    assigned: list[PersonReview] = []
-    for review in reviews:
-        key = (review.person_id, review.route)
-        routed.add(key)
-        row = stored.get(key)
-        assigned.append(
-            review.model_copy(update={"task_id": row["task_id"]}) if row else review
-        )
-    for key, row in stored.items():
-        if key in routed:
-            continue
-        assigned.append(
-            PersonReview(
-                person_id=row["person_id"],
-                route=row["review_type"],
-                reason=(
-                    "an assigned review for this relative stays open; the current "
-                    "input no longer routes it this way"
-                ),
-                citations=json.loads(row["source_refs"]),
-                task_id=row["task_id"],
-            )
-        )
-    return assigned
 
 
 def assign_review(
@@ -463,65 +430,76 @@ def assign_review(
     person_id: str,
     review_type: Route,
     owner: str,
+    reviewer: str,
+    decision: ReviewDecision = "assign",
     extractor: Extractor | None = None,
 ) -> str:
-    """Persist one human decision and return its task ID. Idempotent per key.
+    """Persist one explicit human decision and return its task ID.
 
-    One amendment, person and review type is one task. Assigning the same key
-    again returns the stored ID and leaves the first owner and sources in
-    place, so a replay adds no duplicate. Changing an owner is #9's work.
+    The reviewer, the decision, the owner, the review type and the frozen
+    source excerpts are the durable record. Repeating the same decision is a
+    retry and writes nothing. A different decision supersedes the current one
+    and keeps both in the history, so nothing a counselor decided is erased.
+
+    A review type the current input does not route cannot be assigned, so a
+    decision always corresponds to a route the preview showed.
     """
+    if decision not in DECISIONS:
+        raise ValueError(f"{decision} is not a review decision")
     row = connection.execute(
         "SELECT family_id FROM amendments WHERE amendment_id = ?", (amendment_id,)
     ).fetchone()
     if row is None:
         raise RecordNotFound(f"amendment {amendment_id} is not in the roster")
     family_id = row["family_id"]
-    resolve_scope(
+    scope = resolve_scope(
         connection,
         family_id=family_id,
         person_id=person_id,
         amendment_id=amendment_id,
     )
 
-    preview = preview_amendment(
-        connection,
-        amendment_id=amendment_id,
-        family_id=family_id,
-        extractor=extractor,
-    )
-    review = next(
-        (
-            candidate
-            for candidate in preview.reviews
-            if candidate.person_id == person_id and candidate.route == review_type
-        ),
-        None,
-    )
-    if review is None:
-        raise RecordNotFound(
-            f"{person_id} has no {review_type} review for {amendment_id}"
+    citations: list[str] | None = None
+    if (
+        current_task_id(
+            connection,
+            family_id=family_id,
+            amendment_id=amendment_id,
+            person_id=person_id,
+            review_type=review_type,
         )
+        is None
+    ):
+        preview = preview_amendment(
+            connection,
+            amendment_id=amendment_id,
+            family_id=family_id,
+            extractor=extractor,
+        )
+        review = next(
+            (
+                candidate
+                for candidate in preview.reviews
+                if candidate.person_id == person_id
+                and candidate.route == review_type
+                and candidate.task_id is None
+            ),
+            None,
+        )
+        if review is None:
+            raise RecordNotFound(
+                f"{person_id} has no {review_type} review for {amendment_id}"
+            )
+        citations = review.citations
 
-    connection.execute(
-        "INSERT INTO review_tasks (task_id, amendment_id, family_id, person_id, "
-        "review_type, owner, source_refs, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) "
-        "ON CONFLICT (amendment_id, person_id, review_type) DO NOTHING",
-        (
-            f"{amendment_id}-{person_id}-{review_type}",
-            amendment_id,
-            family_id,
-            person_id,
-            review_type,
-            owner,
-            json.dumps(review.citations),
-        ),
+    return record_decision(
+        connection,
+        scope=scope,
+        amendment_id=amendment_id,
+        person_id=person_id,
+        review_type=review_type,
+        reviewer=reviewer,
+        owner=owner,
+        decision=decision,
+        citations=citations,
     )
-    connection.commit()
-    stored = connection.execute(
-        "SELECT task_id FROM review_tasks WHERE amendment_id = ? "
-        "AND person_id = ? AND review_type = ?",
-        (amendment_id, person_id, review_type),
-    ).fetchone()
-    return stored["task_id"]

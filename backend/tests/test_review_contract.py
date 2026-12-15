@@ -71,6 +71,7 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
         person_id=MAYA,
         review_type="review_discharge",
         owner="counselor.demo",
+        reviewer="counselor.demo",
     )
     replay = assign_review(
         connection,
@@ -78,6 +79,7 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
         person_id=MAYA,
         review_type="review_discharge",
         owner="counselor.demo",
+        reviewer="counselor.demo",
     )
     assert replay == task_id, "one amendment, person and review type must reuse one task"
 
