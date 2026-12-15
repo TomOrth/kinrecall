@@ -69,6 +69,9 @@ class RouteContext:
     finding: str
     #: The report the amendment revises, which is the source case's document.
     source_report_id: str
+    #: The person who holds that report. The source case is not a relative, so
+    #: no route is computed for it.
+    source_person_id: str
 
 
 @dataclass(frozen=True)
@@ -255,22 +258,39 @@ def _contradicted_record(
     return None
 
 
+def _latest_care_plan(
+    chain: RelativeChain, context: RouteContext
+) -> RelativeEvent | None:
+    """The latest HCM plan on record before the amendment.
+
+    A plan dated after the amendment is a fresh decision, not history the
+    review reads. The latest plan before it is what the record currently says,
+    so an earlier resumption cannot outrank a discharge that followed it.
+    """
+    plans = [
+        event
+        for event in _before_amendment(chain.events, context)
+        if event.plan_kind in ("resume", "discharge") and event.mentions_hcm
+    ]
+    return max(
+        plans,
+        key=lambda event: (event.event_date, event.document_id),
+        default=None,
+    )
+
+
 def _care_resumed(chain: RelativeChain, context: RouteContext) -> Verdict | None:
     """Care that already resumed keeps its review and needs no new request."""
+    latest = _latest_care_plan(chain, context)
+    if latest is None or latest.plan_kind != "resume":
+        return None
     for discharge in _before_amendment(_reliance_discharges(chain), context):
-        later = [
-            event
-            for event in chain.events
-            if event.plan_kind == "resume"
-            and event.mentions_hcm
-            and event.event_date > discharge.event_date
-        ]
-        if later:
+        if discharge.event_date < latest.event_date:
             return (
                 "reconcile_active",
                 "care already resumed after the discharge, so the review stays open "
                 "and no resumption request is needed",
-                _citations([discharge, later[0]]),
+                _citations([discharge, latest]),
             )
     return None
 
@@ -281,24 +301,23 @@ def _care_continues(chain: RelativeChain, context: RouteContext) -> Verdict | No
     A relative already under surveillance needs no resumption request, so the
     review stays open. This is the same answer as `_care_resumed`, which reads
     the discharge first, so it runs after that check and keeps its citations.
+    Only the latest HCM plan counts: a discharge dated after the resumption is
+    what the record now says, so the earlier surveillance does not answer.
     """
-    for event in chain.events:
-        if event.plan_kind != "resume" or not event.mentions_hcm:
-            continue
-        if event.event_date > context.amendment_date:
-            continue
-        results = [
-            result
-            for result in _results_for_finding(chain)
-            if result.event_date <= event.event_date
-        ]
-        return (
-            "reconcile_active",
-            "the record documents ongoing HCM surveillance, so the review stays "
-            "open and no resumption request is needed",
-            _citations(results + [event]),
-        )
-    return None
+    latest = _latest_care_plan(chain, context)
+    if latest is None or latest.plan_kind != "resume":
+        return None
+    results = [
+        result
+        for result in _results_for_finding(chain)
+        if result.event_date <= latest.event_date
+    ]
+    return (
+        "reconcile_active",
+        "the record documents ongoing HCM surveillance, so the review stays "
+        "open and no resumption request is needed",
+        _citations(results + [latest]),
+    )
 
 
 def _prior_discharge(chain: RelativeChain, context: RouteContext) -> Verdict | None:
@@ -400,11 +419,14 @@ def route_family(
 ) -> list[PersonReview]:
     """One route per relative whose record makes a claim about the finding.
 
-    The source case is not a relative here: it holds the report the amendment
-    revises, so its own record claims nothing about a discharge.
+    The source case is excluded by ID, not by inference: it holds the report
+    the amendment revises, so it is never a relative on the worklist even when
+    its own record states a plan.
     """
     reviews: list[PersonReview] = []
     for person in scope.people():
+        if person.person_id == context.source_person_id:
+            continue
         chain = build_chain(
             scope, person.person_id, context=context, extractor=extractor
         )

@@ -26,6 +26,32 @@ from app.eval_benchmark import (
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 ARCHIVE = load_archive(EVAL_DIR)
 
+#: A controlled archive for the supplied scorer. It has three children and
+#: three answers, and no relationship to the supplied splits, so the numbers
+#: the scorer prints are known from this fixture alone. `score.py` accepts only
+#: the split names `dev` and `challenge`, so the fixture uses `dev` with its own
+#: inputs and answers next to a copy of the script.
+CONTROLLED_CASE = {
+    "case_id": "C1",
+    "index_person": "P1",
+    "relatives": [
+        {"person_id": "P2", "relationship": "adult child"},
+        {"person_id": "P3", "relationship": "adult child"},
+        {"person_id": "P4", "relationship": "adult child"},
+    ],
+    "documents": [
+        {"doc_id": "D1", "person_id": "P1", "kind": "report", "text": "index"},
+        {"doc_id": "D2", "person_id": "P2", "kind": "record", "text": "child"},
+        {"doc_id": "D3", "person_id": "P3", "kind": "record", "text": "child"},
+        {"doc_id": "D4", "person_id": "P4", "kind": "record", "text": "child"},
+    ],
+}
+CONTROLLED_ANSWERS = [
+    {"case_id": "C1", "person_id": "P2", "route": "review_discharge", "evidence": ["D1", "D2"]},
+    {"case_id": "C1", "person_id": "P3", "route": "reconcile_active", "evidence": ["D3"]},
+    {"case_id": "C1", "person_id": "P4", "route": "review_discharge", "evidence": ["D4"]},
+]
+
 
 def case(case_id: str):
     return next(
@@ -47,17 +73,46 @@ def run_scorer(split: str, rows: list[dict], tmp_path: Path) -> subprocess.Compl
     )
 
 
-def test_predictions_cover_every_child_and_no_parent():
-    predictions = predict_archive(ARCHIVE, "dev")
-    expected = {
+def run_controlled_scorer(
+    tmp_path: Path, rows: list[dict]
+) -> subprocess.CompletedProcess:
+    """Score controlled predictions against controlled answers."""
+    root = tmp_path / "controlled-eval"
+    (root / "inputs").mkdir(parents=True)
+    (root / "answers").mkdir()
+    shutil.copy(EVAL_DIR / "score.py", root / "score.py")
+    (root / "inputs" / "dev.jsonl").write_text(
+        json.dumps(CONTROLLED_CASE) + "\n", encoding="utf-8"
+    )
+    (root / "answers" / "dev.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in CONTROLLED_ANSWERS),
+        encoding="utf-8",
+    )
+    path = tmp_path / "controlled-predictions.jsonl"
+    path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    return subprocess.run(
+        [sys.executable, "score.py", "dev", str(path)],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(("split", "expected"), [("dev", 33), ("challenge", 18)])
+def test_predictions_cover_every_child_and_no_parent(split: str, expected: int):
+    predictions = predict_archive(ARCHIVE, split)
+    cases = ARCHIVE.split(split)
+
+    assert {(row.case_id, row.person_id) for row in predictions} == {
         (found.case_id, relative.person_id)
-        for found in ARCHIVE.dev
+        for found in cases
         for relative in found.relatives
     }
-
-    assert {(row.case_id, row.person_id) for row in predictions} == expected
-    assert len(predictions) == 33
-    parents = {found.index_person for found in ARCHIVE.dev}
+    assert len(predictions) == expected
+    parents = {found.index_person for found in cases}
     assert not parents & {row.person_id for row in predictions}
 
 
@@ -181,22 +236,41 @@ def test_the_scorer_counts_evidence_out_of_scope(tmp_path: Path):
     assert "Invalid source IDs or scope: 1" in result.stdout
 
 
-def test_the_supplied_splits_score_as_recorded(tmp_path: Path):
-    """The recorded baseline. Update it only with a fresh run of both splits.
+def test_the_scorer_computes_its_metrics_from_a_controlled_fixture(
+    tmp_path: Path,
+):
+    """The scorer's correctness is pinned by known rows, not by the archive."""
+    rows = [
+        # A correct prior-discharge answer.
+        {"case_id": "C1", "person_id": "P2", "route": "review_discharge", "evidence": ["D1", "D2"]},
+        # A false positive: reconcile_active predicted as a discharge review.
+        {"case_id": "C1", "person_id": "P3", "route": "review_discharge", "evidence": ["D3"]},
+        # A miss, with evidence the scorer must count as out of scope.
+        {"case_id": "C1", "person_id": "P4", "route": "missing_evidence", "evidence": ["D99999"]},
+    ]
 
-    Dev is the split the wording was iterated on, so its score is not an
-    unbiased estimate. Challenge was run once, after the rules were frozen,
-    and keeps one known miss: a discharge written as "stopping", which the
-    plan vocabulary does not read.
+    result = run_controlled_scorer(tmp_path, rows)
+
+    assert result.returncode == 0, result.stderr
+    assert "dev: 1/3 routes correct" in result.stdout
+    assert "Prior discharge: TP=1 FP=1 FN=1" in result.stdout
+    assert "Precision 0.5" in result.stdout
+    assert "Recall 0.5" in result.stdout
+    assert "Invalid source IDs or scope: 1" in result.stdout
+
+
+def test_the_dev_split_scores_as_recorded(tmp_path: Path):
+    """The dev regression baseline, from a fresh run of the supplied scorer.
+
+    Dev is the split the wording was iterated on, so this number guards a
+    regression rather than estimating performance. Challenge is not scored
+    here: its recorded result is the documented baseline in
+    `docs/eval-baseline.md`, so a legitimate improvement there does not fail
+    the suite. Fresh unseen examples belong to #11.
     """
     dev = run_scorer(
         "dev",
         [row.model_dump() for row in predict_archive(ARCHIVE, "dev")],
-        tmp_path,
-    )
-    challenge = run_scorer(
-        "challenge",
-        [row.model_dump() for row in predict_archive(ARCHIVE, "challenge")],
         tmp_path,
     )
 
@@ -204,7 +278,3 @@ def test_the_supplied_splits_score_as_recorded(tmp_path: Path):
     assert "Precision 1.0" in dev.stdout
     assert "Recall 1.0" in dev.stdout
     assert "Invalid source IDs or scope: 0" in dev.stdout
-    assert "challenge: 17/18 routes correct" in challenge.stdout
-    assert "Precision 1.0" in challenge.stdout
-    assert "Recall 0.75" in challenge.stdout
-    assert "Invalid source IDs or scope: 0" in challenge.stdout

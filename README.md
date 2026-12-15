@@ -101,6 +101,7 @@ The gate reads typed facts, never the prose a second time. A check per question 
 | Check | Reason when it answers |
 | --- | --- |
 | The amendment states a variant, a prior classification and a revised one | `incomplete_extraction` |
+| Extraction and the stored row agree on the report, and a surviving quote states that reference | `conflicting_identity`, `unsupported_evidence` |
 | The amendment is dated after the report | `chronology_mismatch` |
 | One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
 | The amendment revises the finding the report states | `finding_mismatch` |
@@ -108,7 +109,7 @@ The gate reads typed facts, never the prose a second time. A check per question 
 | A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
 | The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
 
-A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
+A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. The gate also reads extraction's issues: a letter that names a different report than the stored row, or a report reference no quote states, cannot qualify, so an unproven match never opens a worklist. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
 
@@ -127,7 +128,7 @@ A report may state findings beyond the primary one. Each one is a `Finding` with
 | `missing_evidence` | A claim about the finding the clinic cannot back with a stored document |
 | `manual_review` | Conflicting, withdrawn or misidentified evidence a human must judge, including two results that disagree |
 
-The checks run in that order, so a contradiction outranks a resumption, which outranks a discharge review. A relative no check answers is not on the worklist, and the source case never is: the parent holds the report the amendment revises, so its own record claims no discharge.
+The checks run in that order, so a contradiction outranks a resumption, which outranks a discharge review. Both resumption checks read the latest HCM plan before the amendment, so a discharge dated after an earlier resumption is what the record now says and the route is a discharge review. A relative no check answers is not on the worklist, and the source case never is: the parent holds the report the amendment revises, so routing skips its person ID and `assign_review` refuses it.
 
 Every route carries a `reason` sentence and `citations`, which are document IDs in date order. Each citation resolves to a stored document a counselor can open. A route describes the record and stops there: no clinical advice, no screening schedule and no message to a relative.
 
@@ -156,7 +157,7 @@ The command writes `predictions-<split>.jsonl` with one line per listed child: `
 | Dev, after iteration | 33/33 | 1.0 | 1.0 | 0 |
 | Challenge, rules frozen | 17/18 | 1.0 | 0.75 | 0 |
 
-The dev wording was iterated against dev, so that number is not an unbiased estimate. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping". `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
+The dev wording was iterated against dev, so that number is not an unbiased estimate and the suite pins it as a regression. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping"; its number is the documented baseline in `docs/eval-baseline.md`, not a test assertion, so a legitimate improvement there does not fail the suite. Fresh unseen examples belong to `#11`. `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
 
 ## Extract typed facts
 

@@ -20,6 +20,13 @@ one answer, and the order is the tuple `GATE_CHECKS`: the first check that
 answers stops the workflow, so the reason a counselor sees is the first
 thing that did not agree.
 
+Extraction's issues are inputs too. The event carries the report reference
+from the stored row, so a letter that names another report would otherwise
+be matched against the row's report. Check 2 reads the issues extraction
+raised about that reference and blocks qualification when the letter and the
+row disagree (`conflicting_identity`) or no surviving quote states the
+reference (`unsupported_evidence`).
+
 A letter that only muses ("if V17 were reclassified"), or only reports a
 public database entry, states no completed revision of the laboratory's own
 report. Extraction is what reads that, and the event then lacks the prior or
@@ -43,7 +50,12 @@ from app.domain import (
     normalize_term,
     single_variant_verdict,
 )
-from app.extraction import Extractor, extract_amendment, extract_report
+from app.extraction import (
+    Extractor,
+    ExtractionIssue,
+    extract_amendment,
+    extract_report,
+)
 from app.model import build_extractor
 from app.routes import PersonReview, Route, RouteContext, route_family
 from app.tasks import (
@@ -65,6 +77,10 @@ from app.tasks import (
 #: classification_mismatch      the amendment's prior classification is not the
 #:                              classification the report states
 #: chronology_mismatch          the amendment is not dated after the report
+#: conflicting_identity         extraction and the stored row name different
+#:                              reports, so the gate would match the wrong one
+#: unsupported_evidence         no surviving quote states the report reference,
+#:                              so the match rests on metadata alone
 #: incomplete_extraction        the typed event lacks a fact the gate needs
 GateReason = Literal[
     "finding_mismatch",
@@ -76,6 +92,8 @@ GateReason = Literal[
     "additional_findings_unknown",
     "classification_mismatch",
     "chronology_mismatch",
+    "conflicting_identity",
+    "unsupported_evidence",
     "incomplete_extraction",
 ]
 
@@ -116,6 +134,8 @@ class GateFacts:
 
     `report` is None only on the paths that stop before a report was read, so
     a report mismatch is still reported with the amendment's own fields.
+    `amendment_issues` is what extraction reported about the amendment, so a
+    check can refuse to match on facts extraction could not prove.
     """
 
     amendment_id: str
@@ -123,6 +143,18 @@ class GateFacts:
     report: ClinicalEvent | None
     amendment_laboratory: str | None
     report_laboratory: str | None
+    amendment_issues: list[ExtractionIssue]
+
+
+#: Extraction issues about the report reference that stop automatic
+#: qualification, and the reason each one reports. Both mean the gate cannot
+#: show the amendment revises the report the stored row names: the letter and
+#: the row disagree (`ambiguous`), or no surviving quote states the reference
+#: (`unsupported_claim`), so the match would rest on metadata alone.
+REFERENCE_ISSUES: dict[str, GateReason] = {
+    "ambiguous": "conflicting_identity",
+    "unsupported_claim": "unsupported_evidence",
+}
 
 
 #: One check's answer: the reason, and the sentence a counselor reads.
@@ -144,6 +176,20 @@ def _amendment_states_a_revision(facts: GateFacts) -> Verdict | None:
         f"the amendment does not state {', '.join(missing)}, "
         "so it records no completed revision",
     )
+
+
+def _report_reference_is_proven(facts: GateFacts) -> Verdict | None:
+    """Extraction and the stored row agree on the report, and a quote says so.
+
+    The event carries the stored row's report reference, so without this check
+    a letter that names a different report would still be matched against the
+    row's report and could qualify on the wrong record.
+    """
+    for issue in facts.amendment_issues:
+        reason = REFERENCE_ISSUES.get(issue.code)
+        if reason is not None and issue.field == "names_report_id":
+            return (reason, issue.detail)
+    return None
 
 
 def _report_precedes_the_amendment(facts: GateFacts) -> Verdict | None:
@@ -236,6 +282,7 @@ def _report_is_single_variant(facts: GateFacts) -> Verdict | None:
 #: The gate, in order. The first check that answers stops the workflow.
 GATE_CHECKS = (
     _amendment_states_a_revision,
+    _report_reference_is_proven,
     _report_precedes_the_amendment,
     _laboratory_binds_the_records,
     _finding_matches,
@@ -304,13 +351,16 @@ def _gate(
         report=None,
         amendment_laboratory=amendment.laboratory_id,
         report_laboratory=None,
+        amendment_issues=[],
     )
 
+    amendment_extraction = extract_amendment(
+        scope, amendment_id, extractor=extractor
+    )
     facts = replace(
         facts,
-        amendment=extract_amendment(
-            scope, amendment_id, extractor=extractor
-        ).event,
+        amendment=amendment_extraction.event,
+        amendment_issues=amendment_extraction.issues,
     )
     if facts.amendment is None:
         return _stopped(
@@ -411,6 +461,7 @@ def preview_amendment(
         amendment_date=facts.amendment.event_date,
         finding=facts.amendment.variant_key,
         source_report_id=facts.report.document_id,
+        source_person_id=facts.report.person_id,
     )
     reviews = route_family(scope, context=context, extractor=extractor)
     return ReviewPreview(
@@ -421,6 +472,25 @@ def preview_amendment(
             connection, reviews, amendment_id=amendment_id, family_id=family_id
         ),
     )
+
+
+def source_person_id(
+    connection: sqlite3.Connection, *, family_id: str, amendment_id: str
+) -> str | None:
+    """The person who holds the report one amendment revises.
+
+    None means the named report is not stored in this family, which the gate
+    already reports as `report_mismatch`. The lookup stays inside the family,
+    so it can never name a person from another roster.
+    """
+    row = connection.execute(
+        "SELECT reports.person_id FROM amendments "
+        "JOIN reports ON reports.document_id = amendments.names_report_id "
+        "AND reports.family_id = amendments.family_id "
+        "WHERE amendments.amendment_id = ? AND amendments.family_id = ?",
+        (amendment_id, family_id),
+    ).fetchone()
+    return None if row is None else row["person_id"]
 
 
 def assign_review(
@@ -442,7 +512,8 @@ def assign_review(
     and keeps both in the history, so nothing a counselor decided is erased.
 
     A review type the current input does not route cannot be assigned, so a
-    decision always corresponds to a route the preview showed.
+    decision always corresponds to a route the preview showed. The source case
+    is not a relative, so it can never receive a relative's review either.
     """
     if decision not in DECISIONS:
         raise ValueError(f"{decision} is not a review decision")
@@ -452,6 +523,13 @@ def assign_review(
     if row is None:
         raise RecordNotFound(f"amendment {amendment_id} is not in the roster")
     family_id = row["family_id"]
+    if person_id == source_person_id(
+        connection, family_id=family_id, amendment_id=amendment_id
+    ):
+        raise RecordNotFound(
+            f"{person_id} holds the report {amendment_id} revises, so it is the "
+            "source case and not a relative with a review to assign"
+        )
     scope = resolve_scope(
         connection,
         family_id=family_id,

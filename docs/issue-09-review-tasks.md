@@ -54,7 +54,9 @@ Python caller can bypass the HTTP layer.
 
 A decision can only be recorded for a route the preview showed. Assigning a
 review type the current input does not route raises `RecordNotFound`, so a
-task always corresponds to a route a counselor saw.
+task always corresponds to a route a counselor saw. The same error covers the
+source case: the person who holds the report the amendment revises is not a
+relative, so `assign_review` refuses it before any task is written.
 
 ## Frozen evidence
 
