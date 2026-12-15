@@ -43,7 +43,7 @@ pnpm dev
 
 Open <http://localhost:5173>. The Vite dev server proxies `/api` to `http://127.0.0.1:8000`.
 
-If port 8000 is already in use, start the API on another port and point the proxy at it. Create `frontend/.env.local` with the target URL.
+If port 8000 is already in use, start the API on another port and point the proxy at it. Copy `frontend/.env.example` to `frontend/.env.local` and set the target URL.
 
 ```sh
 KINRECALL_API_URL=http://127.0.0.1:8010
