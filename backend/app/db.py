@@ -39,7 +39,11 @@ SCHEMA_STATEMENTS = (
         document_type TEXT NOT NULL,
         document_date TEXT NOT NULL,
         original_text TEXT NOT NULL,
-        source_location TEXT NOT NULL
+        source_location TEXT NOT NULL,
+        -- The laboratory that issued the document, from ingestion metadata.
+        -- NULL is a record with no laboratory identity, which is not the same
+        -- as a record from another laboratory.
+        laboratory_id TEXT
     )
     """,
     """
@@ -53,12 +57,23 @@ SCHEMA_STATEMENTS = (
         status TEXT NOT NULL CHECK (status IN ('staged', 'uploaded')),
         document_date TEXT NOT NULL,
         original_text TEXT NOT NULL,
-        source_location TEXT NOT NULL
+        source_location TEXT NOT NULL,
+        -- The laboratory that issued the amendment. Matching it against the
+        -- named report's laboratory is what binds an amendment to its origin.
+        laboratory_id TEXT
     )
     """,
 )
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
+
+#: Columns added after the first release. `initialize` adds any a database
+#: created by an earlier version is missing, so an existing file upgrades in
+#: place instead of losing its rows.
+ADDED_COLUMNS = (
+    ("reports", "laboratory_id", "TEXT"),
+    ("amendments", "laboratory_id", "TEXT"),
+)
 
 
 def initialize(database_path: Path) -> None:
@@ -70,11 +85,23 @@ def initialize(database_path: Path) -> None:
         )
         for statement in SCHEMA_STATEMENTS:
             connection.execute(statement)
+        _add_missing_columns(connection)
         connection.execute(
             "INSERT INTO app_meta (key, value) VALUES ('schema_version', ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (SCHEMA_VERSION,),
         )
+
+
+def _add_missing_columns(connection: sqlite3.Connection) -> None:
+    """Bring a database created by an earlier version up to this schema."""
+    for table, column, kind in ADDED_COLUMNS:
+        existing = {
+            row["name"]
+            for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if column not in existing:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
 def check(database_path: Path) -> bool:

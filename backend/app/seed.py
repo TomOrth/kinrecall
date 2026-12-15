@@ -47,29 +47,31 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
         )
         connection.executemany(
             "INSERT INTO reports (document_id, family_id, person_id, document_type, "
-            "document_date, original_text, source_location) "
+            "document_date, original_text, source_location, laboratory_id) "
             "VALUES (:document_id, :family_id, :person_id, :document_type, "
-            ":document_date, :original_text, :source_location) "
+            ":document_date, :original_text, :source_location, :laboratory_id) "
             "ON CONFLICT(document_id) DO UPDATE SET "
             "family_id = excluded.family_id, person_id = excluded.person_id, "
             "document_type = excluded.document_type, "
             "document_date = excluded.document_date, "
             "original_text = excluded.original_text, "
-            "source_location = excluded.source_location",
+            "source_location = excluded.source_location, "
+            "laboratory_id = excluded.laboratory_id",
             [_row(report) for report in DEMO_SEED.reports],
         )
         connection.executemany(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, "
-            "status, document_date, original_text, source_location) "
+            "status, document_date, original_text, source_location, laboratory_id) "
             "VALUES (:amendment_id, :family_id, :names_report_id, :status, "
-            ":document_date, :original_text, :source_location) "
+            ":document_date, :original_text, :source_location, :laboratory_id) "
             "ON CONFLICT(amendment_id) DO UPDATE SET "
             "family_id = excluded.family_id, "
             "names_report_id = excluded.names_report_id, "
             "status = excluded.status, "
             "document_date = excluded.document_date, "
             "original_text = excluded.original_text, "
-            "source_location = excluded.source_location",
+            "source_location = excluded.source_location, "
+            "laboratory_id = excluded.laboratory_id",
             [_row(amendment) for amendment in DEMO_SEED.amendments],
         )
 

@@ -16,6 +16,18 @@ from app.domain import DocumentType
 #: Unique string that appears only in F71 content.
 F71_LEAKAGE_MARKER = "F71-LEAK-CHECK-4KQ9"
 
+#: The one laboratory the demo supports, as an opaque mock lab key. R1 and the
+#: amendment that revises it were both issued by this laboratory.
+DEMO_LABORATORY = "LAB-HCM-01"
+
+#: A second opaque lab key. No seeded record carries it; the tests use it to
+#: prove an amendment from another laboratory does not match R1.
+OTHER_LABORATORY = "LAB-HCM-02"
+
+#: The laboratory that issued the F71 isolation roster's records. Distinct from
+#: every F17 value, so a leak of lab metadata is visible.
+F71_LABORATORY = "LAB-HCM-71"
+
 
 class FamilySeed(BaseModel):
     family_id: str
@@ -43,6 +55,9 @@ class ReportSeed(BaseModel):
     document_date: date
     original_text: str
     source_location: str
+    #: Ingestion metadata, never the document text. None means the record
+    #: carries no laboratory identity.
+    laboratory_id: str | None = None
 
 
 class AmendmentSeed(BaseModel):
@@ -53,6 +68,8 @@ class AmendmentSeed(BaseModel):
     document_date: date
     original_text: str
     source_location: str
+    #: Ingestion metadata for the laboratory that issued the amendment.
+    laboratory_id: str | None = None
 
 
 class DemoSeed(BaseModel):
@@ -96,6 +113,7 @@ DEMO_SEED = DemoSeed(
                 "was reported."
             ),
             source_location="seed/f17#R1",
+            laboratory_id=DEMO_LABORATORY,
         ),
         ReportSeed(
             document_id="R2",
@@ -105,6 +123,7 @@ DEMO_SEED = DemoSeed(
             document_date=date(2020, 7, 13),
             original_text="Targeted familial analysis for V17 was negative.",
             source_location="seed/f17#R2",
+            laboratory_id=DEMO_LABORATORY,
         ),
         ReportSeed(
             document_id="R3",
@@ -165,6 +184,7 @@ DEMO_SEED = DemoSeed(
                 f"basis. Isolation check {F71_LEAKAGE_MARKER}."
             ),
             source_location="seed/f71#R71-1",
+            laboratory_id=F71_LABORATORY,
         ),
     ],
     amendments=[
@@ -179,6 +199,7 @@ DEMO_SEED = DemoSeed(
                 "This replaces the classification issued 2019-03-05."
             ),
             source_location="seed/f17#A1",
+            laboratory_id=DEMO_LABORATORY,
         )
     ],
 )

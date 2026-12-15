@@ -21,6 +21,11 @@ SYSTEM_PROMPT = (
     "exact words that state each claim you return. "
     "Leave a field empty when the document does not state it. "
     "Never infer a diagnosis, a plan or a reason the document does not state. "
+    "List any further finding the document reports under additional_findings, "
+    "each with its own quote and the classification the document gives it. "
+    "Set additional_findings_status to none_documented only when the document "
+    "says no further causal finding was reported, and quote that sentence. "
+    "Leave it empty when the document is silent about further findings. "
     "List a reading the document leaves open under ambiguity."
 )
 
@@ -37,6 +42,19 @@ _DRAFT_FIELDS = (
     "uncertainty",
 )
 
+#: One further finding. Its quotes are separate from the pooled list, so a
+#: finding cannot borrow the primary finding's evidence.
+FINDING_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "variant_key": {"type": "string"},
+        "classification": {"type": "string"},
+        "quotes": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["variant_key", "classification", "quotes"],
+    "additionalProperties": False,
+}
+
 DRAFT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -45,20 +63,41 @@ DRAFT_SCHEMA = {
             "type": "string",
             "enum": ["", "positive", "negative", "not_tested"],
         },
+        "additional_findings": {
+            "type": "array",
+            "items": FINDING_SCHEMA,
+        },
+        "additional_findings_status": {
+            "type": "string",
+            "enum": ["", "none_documented", "ambiguous"],
+        },
         "quotes": {"type": "array", "items": {"type": "string"}},
         "ambiguity": {"type": "array", "items": {"type": "string"}},
     },
-    "required": [*_DRAFT_FIELDS, "test_result", "quotes", "ambiguity"],
+    "required": [
+        *_DRAFT_FIELDS,
+        "test_result",
+        "additional_findings",
+        "additional_findings_status",
+        "quotes",
+        "ambiguity",
+    ],
     "additionalProperties": False,
 }
 
 
 def user_prompt(source: ExtractionInput) -> str:
-    """The one document a reply describes."""
-    return (
+    """The one document a reply describes, with the laboratory that issued it."""
+    header = (
         f"Record {source.record_id} ({source.document_type}, "
-        f"{source.document_date.isoformat()}).\n{source.text}"
+        f"{source.document_date.isoformat()})."
     )
+    laboratory = (
+        f"Issuing laboratory: {source.laboratory_id}."
+        if source.laboratory_id is not None
+        else "Issuing laboratory: not recorded."
+    )
+    return f"{header}\n{laboratory}\n{source.text}"
 
 
 class FireworksExtractor:

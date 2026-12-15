@@ -59,11 +59,12 @@ def add_report(connection: sqlite3.Connection):
         document_type: str,
         document_date: date,
         text: str,
+        laboratory_id: str | None = None,
     ) -> None:
         connection.execute(
             "INSERT INTO reports (document_id, family_id, person_id, document_type, "
-            "document_date, original_text, source_location) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "document_date, original_text, source_location, laboratory_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 document_id,
                 family_id,
@@ -72,11 +73,32 @@ def add_report(connection: sqlite3.Connection):
                 document_date.isoformat(),
                 text,
                 f"tests#{document_id}",
+                laboratory_id,
             ),
         )
         connection.commit()
 
     return _add
+
+
+@pytest.fixture
+def set_laboratory(connection: sqlite3.Connection):
+    """Bind or clear the issuing laboratory on one stored record."""
+    columns = {
+        "report": ("reports", "document_id"),
+        "amendment": ("amendments", "amendment_id"),
+    }
+
+    def _set(kind: str, record_id: str, laboratory_id: str | None) -> None:
+        table, key = columns[kind]
+        cursor = connection.execute(
+            f"UPDATE {table} SET laboratory_id = ? WHERE {key} = ?",
+            (laboratory_id, record_id),
+        )
+        assert cursor.rowcount == 1, f"{record_id} is not in the demo history"
+        connection.commit()
+
+    return _set
 
 
 @pytest.fixture

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from app.extraction import (
     ExtractionDraft,
     ExtractionInput,
+    FindingDraft,
     UnsupportedFixtureError,
 )
 from app.seed_data import DEMO_SEED
@@ -39,6 +40,10 @@ TWO_FINDING_R1 = (
     "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic. "
     "A second finding V22 in MYH7 is also classified as likely pathogenic."
 )
+BENIGN_SECOND_R1 = (
+    "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic. "
+    "A second finding V31 in MYH7 is classified as benign."
+)
 DECLINED_R2 = "Targeted familial analysis for V17 was declined by the patient."
 ORTHOPEDIC_R3 = (
     "As she did not inherit familial finding V17, we have discharged her "
@@ -56,6 +61,7 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
     fixture_key("R1", _SEED_TEXTS["R1"]): ExtractionDraft(
         variant_key="V17",
         classification="likely pathogenic",
+        additional_findings_status="none_documented",
         quotes=[
             "Our finding V17 in MYBPC3 is classified as likely pathogenic.",
             "No second pathogenic or likely pathogenic finding was reported.",
@@ -64,9 +70,36 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
     fixture_key("R1", TWO_FINDING_R1): ExtractionDraft(
         variant_key="V17",
         classification="likely pathogenic",
+        additional_findings=[
+            FindingDraft(
+                variant_key="V22",
+                classification="likely pathogenic",
+                quotes=[
+                    (
+                        "A second finding V22 in MYH7 is also classified as "
+                        "likely pathogenic."
+                    )
+                ],
+            )
+        ],
         quotes=[
             "Our finding V17 in MYBPC3 is classified as likely pathogenic.",
             "A second finding V22 in MYH7 is also classified as likely pathogenic.",
+        ],
+    ),
+    fixture_key("R1", BENIGN_SECOND_R1): ExtractionDraft(
+        variant_key="V17",
+        classification="likely pathogenic",
+        additional_findings=[
+            FindingDraft(
+                variant_key="V31",
+                classification="benign",
+                quotes=["A second finding V31 in MYH7 is classified as benign."],
+            )
+        ],
+        quotes=[
+            "Our finding V17 in MYBPC3 is classified as likely pathogenic.",
+            "A second finding V31 in MYH7 is classified as benign.",
         ],
     ),
     fixture_key("R2", _SEED_TEXTS["R2"]): ExtractionDraft(

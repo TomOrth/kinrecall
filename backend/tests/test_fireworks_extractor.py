@@ -11,12 +11,20 @@ import pytest
 
 from app.access import resolve_scope
 from app.config import Settings
-from app.extraction import ExtractionDraft, extract_report
-from app.extraction_fixtures import FixtureExtractor
-from app.fireworks import DRAFT_SCHEMA, ENDPOINT, FireworksExtractor, SYSTEM_PROMPT
+from app.extraction import ExtractionDraft, FindingDraft, extract_report
+from app.extraction_fixtures import FixtureExtractor, TWO_FINDING_R1
+from app.fireworks import (
+    DRAFT_SCHEMA,
+    ENDPOINT,
+    FINDING_SCHEMA,
+    SYSTEM_PROMPT,
+    FireworksExtractor,
+)
 from app.model import build_extractor
+from app.seed_data import DEMO_LABORATORY
 
 F17 = "F17"
+R1 = "R1"
 R2 = "R2"
 R2_TEXT = "Targeted familial analysis for V17 was negative."
 R2_REPLY = {
@@ -29,7 +37,36 @@ R2_REPLY = {
     "plan": "",
     "stated_reason": "",
     "uncertainty": "",
+    "additional_findings": [],
+    "additional_findings_status": "",
     "quotes": [R2_TEXT],
+    "ambiguity": [],
+}
+
+R1_REPLY = {
+    "variant_key": "V17",
+    "classification": "likely pathogenic",
+    "previous_classification": "",
+    "revised_classification": "",
+    "names_report_id": "",
+    "test_result": "",
+    "plan": "",
+    "stated_reason": "",
+    "uncertainty": "",
+    "additional_findings": [
+        {
+            "variant_key": "V22",
+            "classification": "likely pathogenic",
+            "quotes": [
+                (
+                    "A second finding V22 in MYH7 is also classified as "
+                    "likely pathogenic."
+                )
+            ],
+        }
+    ],
+    "additional_findings_status": "",
+    "quotes": ["Our finding V17 in MYBPC3 is classified as likely pathogenic."],
     "ambiguity": [],
 }
 
@@ -81,6 +118,9 @@ def test_the_request_uses_fireworks_structured_outputs(connection):
     assert messages["system"] == SYSTEM_PROMPT
     assert scope.read_document(R2).original_text in messages["user"]
     assert "R2" in messages["user"]
+    assert DEMO_LABORATORY in messages["user"], (
+        "the trusted laboratory reaches the adapter as context"
+    )
     assert "negative" not in SYSTEM_PROMPT, "the prompt carries no expected answer"
 
     assert result.issues == []
@@ -143,6 +183,41 @@ def test_a_failed_request_is_surfaced_as_an_issue(connection):
 def test_the_schema_requires_every_draft_field():
     assert set(DRAFT_SCHEMA["required"]) == set(ExtractionDraft.model_fields)
     assert set(DRAFT_SCHEMA["properties"]) == set(ExtractionDraft.model_fields)
+
+
+def test_the_schema_requires_every_finding_field():
+    assert set(FINDING_SCHEMA["required"]) == set(FindingDraft.model_fields)
+    assert set(FINDING_SCHEMA["properties"]) == set(FindingDraft.model_fields)
+    assert FINDING_SCHEMA["additionalProperties"] is False
+
+
+def test_a_reply_with_a_second_finding_reaches_the_event(
+    connection, replace_report
+):
+    replace_report(R1, TWO_FINDING_R1)
+    scope = resolve_scope(connection, family_id=F17)
+
+    result = extract_report(scope, R1, extractor=adapter(reply(R1_REPLY)))
+
+    assert result.issues == []
+    (finding,) = result.event.additional_findings
+    assert (finding.variant_key, finding.classification) == (
+        "V22",
+        "likely pathogenic",
+    )
+    assert result.event.additional_findings_status == "reported"
+    assert result.event.variant_key == "V17", "the primary finding is unchanged"
+
+
+def test_a_reply_cannot_assert_a_status_the_domain_does_not_accept(connection):
+    """`reported` is what a finding list means, not a value a reply may set."""
+    scope = resolve_scope(connection, family_id=F17)
+    claimed = {**R2_REPLY, "additional_findings_status": "reported"}
+
+    result = extract_report(scope, R2, extractor=adapter(reply(claimed)))
+
+    assert result.event is None
+    assert [issue.code for issue in result.issues] == ["invalid_response"]
 
 
 def test_the_adapter_is_chosen_by_configuration(monkeypatch: pytest.MonkeyPatch):

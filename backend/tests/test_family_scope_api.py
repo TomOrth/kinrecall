@@ -13,7 +13,7 @@ from app import db
 from app.config import Settings
 from app.main import create_app
 from app.seed import seed_database
-from app.seed_data import F71_LEAKAGE_MARKER
+from app.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
 
 F17 = "F17"
 F71 = "F71"
@@ -80,6 +80,14 @@ def test_the_export_carries_one_family_only(client: TestClient):
     }
     assert F71_LEAKAGE_MARKER not in response.text
     assert F71_PERSON not in response.text
+    assert F71_LABORATORY not in response.text
+
+    assert {
+        document["laboratory_id"] for document in body["documents"]
+    } == {DEMO_LABORATORY, None}, (
+        "the export carries the issuing laboratory, and a missing one is null"
+    )
+    assert body["amendments"][0]["laboratory_id"] == DEMO_LABORATORY
 
 
 def test_a_preview_authorizes_the_amendment_first(client: TestClient):

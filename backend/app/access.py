@@ -74,6 +74,8 @@ class DocumentMeta(BaseModel):
     document_type: DocumentType
     document_date: date
     source_location: str
+    #: The laboratory that issued the document, from ingestion metadata.
+    laboratory_id: str | None = None
 
 
 class Document(DocumentMeta):
@@ -91,6 +93,8 @@ class AmendmentMeta(BaseModel):
     status: Literal["staged", "uploaded"]
     document_date: date
     source_location: str
+    #: The laboratory that issued the amendment, from ingestion metadata.
+    laboratory_id: str | None = None
 
 
 class Amendment(AmendmentMeta):
@@ -100,10 +104,12 @@ class Amendment(AmendmentMeta):
 
 
 _DOCUMENT_COLUMNS = (
-    "document_id, family_id, person_id, document_type, document_date, source_location"
+    "document_id, family_id, person_id, document_type, document_date, "
+    "source_location, laboratory_id"
 )
 _AMENDMENT_COLUMNS = (
-    "amendment_id, family_id, names_report_id, status, document_date, source_location"
+    "amendment_id, family_id, names_report_id, status, document_date, "
+    "source_location, laboratory_id"
 )
 
 
