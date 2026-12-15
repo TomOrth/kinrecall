@@ -49,6 +49,7 @@ IssueCode = Literal[
     "unsupported_claim",  # no surviving quote states the claim's value
     "missing_field",  # the document does not state a field its type must state
     "invalid_response",  # the adapter could not return a usable draft
+    "unsupported_fixture",  # no recorded draft matches this document version
     "ambiguous",  # two readings the document leaves open
 ]
 
@@ -134,6 +135,14 @@ class ExtractionDraft(BaseModel):
 
 class ExtractionAdapterError(Exception):
     """An adapter could not return a usable draft."""
+
+    code: IssueCode = "invalid_response"
+
+
+class UnsupportedFixtureError(ExtractionAdapterError):
+    """No recorded draft matches the document ID and content."""
+
+    code: IssueCode = "unsupported_fixture"
 
 
 class QuoteNotVerbatim(Exception):
@@ -535,7 +544,7 @@ def _draft(
     except ExtractionAdapterError as error:
         return None, [
             ExtractionIssue(
-                code="invalid_response",
+                code=error.code,
                 record_id=source.record_id,
                 detail=str(error),
             )

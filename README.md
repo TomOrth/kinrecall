@@ -103,10 +103,10 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 
 | Adapter | When it runs |
 | --- | --- |
-| `FixtureExtractor` in `backend/app/extraction_fixtures.py` | Default. Returns a recorded draft per record ID, so tests and the demo work offline |
+| `FixtureExtractor` in `backend/app/extraction_fixtures.py` | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
 | `FireworksExtractor` in `backend/app/fireworks.py` | When `KINRECALL_FIREWORKS_API_KEY` is set. Sends one document to a chat completion pinned to the draft JSON schema |
 
-`backend/app/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path.
+`backend/app/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path. Offline fixtures cover only recorded document versions. They do not run model inference or handle new content. The Fireworks adapter performs live model inference for new content.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -122,6 +122,7 @@ Every extraction returns an event or a list of issues, and the caller shows both
 | `unsupported_claim` | No surviving quote states the claim's value, so the claim was dropped from the event |
 | `missing_field` | The document does not state a field its type must state |
 | `invalid_response` | The adapter could not return a usable draft. No event is built |
+| `unsupported_fixture` | The offline adapter has no recorded draft for the record ID and exact document content. No event is built |
 | `ambiguous` | A reading the document leaves open, such as a report reference that differs from the stored row |
 
 A surviving quote must also state the claim it supports. `ClinicalEvent` and `AmendmentEvent` carry `claim_evidence`, which maps each claim to the references whose quote states its value, and the domain validator rejects a stated claim with no entry of its own. `docs/claim-evidence.md` records the matching rules and the limits of the check. The check reads strings, not clinical meaning, so a flagged claim needs a counselor's reading of the source document.
