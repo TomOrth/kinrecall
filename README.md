@@ -123,17 +123,40 @@ A report may state findings beyond the primary one. Each one is a `Finding` with
 | Route | What the record shows |
 | --- | --- |
 | `review_discharge` | A targeted negative for the amended finding and a discharge from HCM surveillance that rested on it, before the amendment, with no later plan |
-| `reconcile_active` | That discharge, and a later note showing care already resumed, so no resumption request is raised |
+| `reconcile_active` | That discharge and a later note showing care already resumed, or documented ongoing HCM surveillance on its own, so no resumption request is raised |
 | `missing_evidence` | A claim about the finding the clinic cannot back with a stored document |
-| `manual_review` | Conflicting, withdrawn or misidentified evidence a human must judge |
+| `manual_review` | Conflicting, withdrawn or misidentified evidence a human must judge, including two results that disagree |
 
 The checks run in that order, so a contradiction outranks a resumption, which outranks a discharge review. A relative no check answers is not on the worklist, and the source case never is: the parent holds the report the amendment revises, so its own record claims no discharge.
 
 Every route carries a `reason` sentence and `citations`, which are document IDs in date order. Each citation resolves to a stored document a counselor can open. A route describes the record and stops there: no clinical advice, no screening schedule and no message to a relative.
 
-A plan's wording is read in one place, `domain.plan_kind`, which maps a fixed vocabulary to `discharge`, `resume`, `evidence_request`, `hypothetical` or `other`. The model supplies the plan text and code decides the kind, so no model reply chooses a route. A conditional plan is `hypothetical` and never a discharge the clinic carried out.
+A plan's wording is read in one place, `domain.plan_kind`, which maps a fixed vocabulary to `discharge`, `resume`, `evidence_request`, `hypothetical` or `other`. A term matches a whole word, so `ended` never matches inside `extended`. The model supplies the plan text and code decides the kind, so no model reply chooses a route. A conditional plan is `hypothetical` and never a discharge the clinic carried out.
+
+A stated reason may point at the family finding without repeating its key, as in "the family variant was excluded" or "owing to that exclusion". A reason that names a different key is about that key, so it backs no reliance on the amended finding.
 
 `assign_review` writes one `review_tasks` row per amendment, person and review type. The task ID is derived from those three keys and the insert ignores a conflict, so assigning the same review twice returns the stored ID and adds no duplicate. A preview shows the stored `task_id`, and a task the current input no longer routes is still listed with the documents it was assigned with. `docs/issue-07-routes.md` records the decisions and the mutation checks.
+
+## Run the eval benchmark
+
+The supplied `KinRecall-Eval` archive ships at `eval/`: 12 fictional families, 17 runs and 51 relative decisions, split into `dev` and `challenge`. The runner loads one case at a time into a fresh in-memory database, so no case, prediction or answer reaches the next run. It never reads `answers/`; the archive's own scorer does, in a separate process.
+
+Run from `backend/`.
+
+```sh
+uv run python -m app.eval_benchmark --split dev --score
+uv run python -m app.eval_benchmark --split challenge --score
+```
+
+The command writes `predictions-<split>.jsonl` with one line per listed child: `case_id`, `person_id`, `route` and the evidence document IDs. The parent is never predicted, and a citation outside the index person and that child is refused. Set `--output` to write elsewhere and `KINRECALL_EVAL_DIR` to read another copy of the archive.
+
+| Split | Routes correct | Prior discharge precision | Prior discharge recall | Out-of-scope evidence |
+| --- | --- | --- | --- | --- |
+| Floor, every relative `outside_trigger` | 9/33 dev, 6/18 challenge | undefined | 0.0 | 0 |
+| Dev, after iteration | 33/33 | 1.0 | 1.0 | 0 |
+| Challenge, rules frozen | 17/18 | 1.0 | 0.75 | 0 |
+
+The dev wording was iterated against dev, so that number is not an unbiased estimate. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping". `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
 
 ## Extract typed facts
 
@@ -193,7 +216,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, and the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -206,6 +229,9 @@ backend/app/access.py       FamilyScope: the only reader of stored text
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
 backend/app/domain.py       Pydantic typed events, findings, evidence references and spans
+backend/app/eval_archive.py Eval archive boundary: typed cases and roster validation
+backend/app/eval_benchmark.py  One case per fresh database, predictions and the run command
+backend/app/eval_extraction.py  Deterministic adapter for the eval documents
 backend/app/extraction.py   One document in, one typed event or its issues out
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
@@ -217,6 +243,7 @@ backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 backend/.env.example        Fireworks adapter settings
+eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py
 frontend/src/api.ts         Typed fetch and response parsing
 frontend/src/App.tsx        Health status view
 frontend/src/App.test.tsx   Vitest suite

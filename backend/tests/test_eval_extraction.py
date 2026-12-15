@@ -221,6 +221,8 @@ def test_the_same_text_reads_the_same_under_another_record_id():
 
 def test_the_adapter_names_no_case():
     """A case ID in this module would let a prediction use the key."""
-    source = Path("app/eval_extraction.py").read_text(encoding="utf-8")
+    source = (
+        Path(__file__).resolve().parents[1] / "app" / "eval_extraction.py"
+    ).read_text(encoding="utf-8")
 
     assert re.search(r"\bK\d{3}\b", source) is None

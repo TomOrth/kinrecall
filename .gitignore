@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 *.db
 *.sqlite3
+predictions-*.jsonl
 
 # Node
 node_modules/
