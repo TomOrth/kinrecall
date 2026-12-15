@@ -93,7 +93,21 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 | `reports` | Original documents R1 to R6 with type, date, verbatim text, source location and the issuing laboratory |
 | `amendments` | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch |
 
-`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate and the per-relative routes are stubs until the matching engine lands, so the ten contract tests are expected to fail. `docs/issue-03-baseline.md` records the initial failures.
+`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief; three of them pass once the gate runs, and the seven that assert per-relative routes wait for #7. `docs/issue-06-gate.md` records the gate's decisions.
+
+The gate reads typed facts, never the prose a second time. A check per question runs in a fixed order, and the first check that answers stops the workflow, so the reason a counselor sees is the first thing that did not agree.
+
+| Check | Reason when it answers |
+| --- | --- |
+| The amendment states a variant, a prior classification and a revised one | `incomplete_extraction` |
+| The amendment is dated after the report | `chronology_mismatch` |
+| One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
+| The amendment revises the finding the report states | `finding_mismatch` |
+| The prior classification is the one the report states | `classification_mismatch` |
+| A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
+| The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
+
+A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
 
@@ -153,13 +167,13 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 
 A rejected request returns `403` with `"code":"not_authorized"` for an unselected or unknown family, `409` with `"code":"conflicting_ids"` for an ID from another family, and `404` with `"code":"not_found"` for an ID that is not in the roster at all. Requesting `R71-1` under F17 returns `409` and no F71 text.
 
-`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then calls the gate, which stays `null` until #6.
+`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then runs the gate with the extractor its settings choose.
 
 ## Test and build
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the ten amendment review cases in `tests/test_review_contract.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -176,7 +190,7 @@ backend/app/extraction.py   One document in, one typed event or its issues out
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
 backend/app/model.py        Scoped model requests, the recording stub, adapter choice
-backend/app/review.py       Amendment preview contract: gate verdict and routes
+backend/app/review.py       Amendment preview contract: the gate and the routes
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, health and family-scoped routes
