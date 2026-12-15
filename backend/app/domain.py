@@ -313,6 +313,130 @@ def classification_causality(
     return "unknown"
 
 
+#: The kinds of plan one stored record states. The route engine reads this
+#: instead of the plan wording, so one table maps words to a kind and the
+#: routing logic never parses a sentence twice.
+PlanKind = Literal["discharge", "resume", "evidence_request", "hypothetical", "other"]
+
+#: Ordered terms for each plan kind. The first kind whose terms occur wins, so
+#: a conditional plan ("would have discharged") is `hypothetical` and never a
+#: discharge the clinic carried out.
+PLAN_TERMS: tuple[tuple[PlanKind, tuple[str, ...]], ...] = (
+    (
+        "hypothetical",
+        ("would have", "would be", "if the", "hypothetical", "planning note"),
+    ),
+    ("resume", ("resumed", "resume", "restarted", "returned to", "re-entered")),
+    (
+        "evidence_request",
+        (
+            "requested the original",
+            "request the original",
+            "awaiting the original",
+            "requested the report",
+        ),
+    ),
+    (
+        "discharge",
+        (
+            "discharged",
+            "discharge",
+            "screening ended",
+            "surveillance ended",
+            "no longer under",
+        ),
+    ),
+)
+
+#: The words that name the clinic's own HCM service. A discharge that names
+#: none of them is not the causal HCM discharge a route may rely on.
+HCM_TERMS = (
+    "hcm",
+    "hypertrophic cardiomyopathy",
+    "family screening",
+    "surveillance",
+    "inherited heart",
+    "cardiac screening",
+)
+
+#: The words a stated reason uses to say the finding was not inherited.
+FINDING_ABSENCE_TERMS = (
+    "did not inherit",
+    "not inherit",
+    "absent",
+    "negative",
+    "no evidence of",
+    "was not found",
+)
+
+#: The words a record uses to withdraw a result it issued.
+WITHDRAWAL_TERMS = (
+    "withdrawn",
+    "issued in error",
+    "in error",
+    "retracted",
+    "void",
+    "no longer valid",
+)
+
+
+def _contains_word(text: str, word: str) -> bool:
+    """Whether one whole token occurs, so V1 never matches inside V17."""
+    start = 0
+    while (index := text.find(word, start)) >= 0:
+        end = index + len(word)
+        before, after = text[index - 1 : index], text[end : end + 1]
+        if not before.isalnum() and not after.isalnum():
+            return True
+        start = index + 1
+    return False
+
+
+def plan_kind(plan: str | None) -> PlanKind | None:
+    """Which kind of plan one record states, or None when it states none.
+
+    A plan the vocabulary does not know is `other`, never the kind a route
+    needs, so an unfamiliar sentence cannot open or close a review.
+    """
+    lowered = normalize_term(plan)
+    if lowered is None:
+        return None
+    for kind, terms in PLAN_TERMS:
+        if any(term in lowered for term in terms):
+            return kind
+    return "other"
+
+
+def mentions_hcm(statement: str | None) -> bool:
+    """Whether one statement names the clinic's own HCM service."""
+    lowered = normalize_term(statement)
+    return lowered is not None and any(term in lowered for term in HCM_TERMS)
+
+
+def states_finding_absence(reason: str | None, variant_key: str | None) -> bool:
+    """Whether one stated reason says the finding was not inherited or absent.
+
+    Both the finding's own token and an absence term must occur, so a reason
+    about another finding, or one that states no result, supports nothing.
+    """
+    lowered = normalize_term(reason)
+    finding = normalize_term(variant_key)
+    if lowered is None or finding is None:
+        return False
+    return _contains_word(lowered, finding) and any(
+        term in lowered for term in FINDING_ABSENCE_TERMS
+    )
+
+
+def states_result_withdrawal(*statements: str | None) -> bool:
+    """Whether one record states that a result it issued was withdrawn."""
+    return any(
+        lowered is not None
+        and any(term in lowered for term in WITHDRAWAL_TERMS)
+        for lowered in map(normalize_term, statements)
+    )
+
+
 def single_variant_verdict(event: ClinicalEvent) -> SingleVariantVerdict:
     """What the single-variant rule can conclude from one report.
 

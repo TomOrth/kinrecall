@@ -3,7 +3,16 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.domain import AmendmentEvent, ClinicalEvent, EvidenceRef, Span
+from app.domain import (
+    AmendmentEvent,
+    ClinicalEvent,
+    EvidenceRef,
+    Span,
+    mentions_hcm,
+    plan_kind,
+    states_finding_absence,
+    states_result_withdrawal,
+)
 
 
 def test_event_with_claim_requires_evidence():
@@ -98,6 +107,73 @@ def test_amendment_event_keeps_both_classifications_with_evidence():
     assert event.previous_classification == "likely pathogenic"
     assert event.revised_classification == "variant of uncertain significance"
     assert event.evidence[0].span == Span(start=33, end=87)
+
+
+@pytest.mark.parametrize(
+    ("plan", "kind"),
+    [
+        ("discharged her from routine HCM surveillance", "discharge"),
+        ("Routine family screening ended", "discharge"),
+        (
+            "resumed regular HCM surveillance with our inherited heart service",
+            "resume",
+        ),
+        ("We have requested the original report.", "evidence_request"),
+        (
+            "we would have discharged her from routine HCM surveillance",
+            "hypothetical",
+        ),
+        ("continue annual review in clinic", "other"),
+        (None, None),
+        ("   ", None),
+    ],
+)
+def test_plan_kind_reads_the_stated_plan(plan, kind):
+    assert plan_kind(plan) == kind
+
+
+def test_a_conditional_plan_is_never_a_discharge():
+    """The kind is read once, so no caller has to know the wording."""
+    assert plan_kind("if the result were absent we would have discharged her") == (
+        "hypothetical"
+    )
+
+
+@pytest.mark.parametrize(
+    ("statement", "expected"),
+    [
+        ("discharged her from routine HCM surveillance", True),
+        ("Routine family screening ended", True),
+        ("discharged her from orthopedics", False),
+        (None, False),
+    ],
+)
+def test_mentions_hcm_names_the_clinics_own_service(statement, expected):
+    assert mentions_hcm(statement) is expected
+
+
+@pytest.mark.parametrize(
+    ("reason", "finding", "expected"),
+    [
+        ("she did not inherit familial finding V17", "V17", True),
+        ("Familial V17 was absent", "V17", True),
+        ("she did not inherit familial finding V17", "V18", False),
+        ("she did not inherit familial finding V1", "V17", False),
+        ("the family asked about screening", "V17", False),
+        (None, "V17", False),
+    ],
+)
+def test_finding_absence_needs_the_finding_and_an_absence(reason, finding, expected):
+    assert states_finding_absence(reason, finding) is expected
+
+
+def test_a_withdrawal_is_read_from_any_stated_field():
+    assert states_result_withdrawal(
+        "The V17 result reported in R2 was issued in error and is withdrawn.",
+        None,
+        None,
+    )
+    assert not states_result_withdrawal("continue annual review", None, None)
 
 
 def test_amendment_event_without_evidence_is_rejected():
