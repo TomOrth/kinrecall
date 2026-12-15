@@ -93,13 +93,15 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 | `reports` | Original documents R1 to R6 with type, date, verbatim text and source location |
 | `amendments` | Amendment A1 with `staged` or `uploaded` status and the report ID its text names. The named report may not exist in this family, which the preview shows as a report mismatch |
 
+`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate and the per-relative routes are stubs until the matching engine lands, so the ten contract tests are expected to fail. `docs/issue-03-baseline.md` records the initial failures.
+
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the extraction fields and `EvidenceRef` points at a verbatim quote in a stored document. An event that asserts a clinical claim without an evidence reference fails validation.
 
 ## Test and build
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation |
+| `cd backend && uv run pytest` | Health contract, SQLite setup, degraded database path, seed contents, re-seed, reset, F71 isolation, the ten amendment review cases in `tests/test_review_contract.py` |
 | `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 
@@ -111,10 +113,11 @@ After installation, tests and startup work offline without API keys.
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
 backend/app/domain.py       Pydantic typed events and evidence references
+backend/app/review.py       Amendment preview contract: gate verdict and routes
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures
 backend/app/main.py         App factory, CORS, GET /api/health
-backend/tests/              pytest suite
+backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 frontend/src/api.ts         Typed fetch and response parsing
 frontend/src/App.tsx        Health status view
 frontend/src/App.test.tsx   Vitest suite
