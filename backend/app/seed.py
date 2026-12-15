@@ -59,13 +59,13 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
             [_row(report) for report in DEMO_SEED.reports],
         )
         connection.executemany(
-            "INSERT INTO amendments (amendment_id, family_id, amends_document_id, "
+            "INSERT INTO amendments (amendment_id, family_id, names_report_id, "
             "status, document_date, original_text, source_location) "
-            "VALUES (:amendment_id, :family_id, :amends_document_id, :status, "
+            "VALUES (:amendment_id, :family_id, :names_report_id, :status, "
             ":document_date, :original_text, :source_location) "
             "ON CONFLICT(amendment_id) DO UPDATE SET "
             "family_id = excluded.family_id, "
-            "amends_document_id = excluded.amends_document_id, "
+            "names_report_id = excluded.names_report_id, "
             "status = excluded.status, "
             "document_date = excluded.document_date, "
             "original_text = excluded.original_text, "

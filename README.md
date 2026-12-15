@@ -91,7 +91,7 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 | `people` | Person ID, family ID and a display name |
 | `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name |
 | `reports` | Original documents R1 to R6 with type, date, verbatim text and source location |
-| `amendments` | Amendment A1 with `staged` or `uploaded` status and the report it replaces |
+| `amendments` | Amendment A1 with `staged` or `uploaded` status and the report ID its text names. The named report may not exist in this family, which the preview shows as a report mismatch |
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the extraction fields and `EvidenceRef` points at a verbatim quote in a stored document. An event that asserts a clinical claim without an evidence reference fails validation.
 

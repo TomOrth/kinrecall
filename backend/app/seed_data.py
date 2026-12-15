@@ -48,7 +48,7 @@ class ReportSeed(BaseModel):
 class AmendmentSeed(BaseModel):
     amendment_id: str
     family_id: str
-    amends_document_id: str
+    names_report_id: str | None = None
     status: Literal["staged"] = "staged"
     document_date: date
     original_text: str
@@ -171,7 +171,7 @@ DEMO_SEED = DemoSeed(
         AmendmentSeed(
             amendment_id="A1",
             family_id="F17",
-            amends_document_id="R1",
+            names_report_id="R1",
             document_date=date(2026, 12, 14),
             original_text=(
                 "Amendment to R1. For family F17, MYBPC3 finding V17 is revised "

@@ -46,7 +46,10 @@ SCHEMA_STATEMENTS = (
     CREATE TABLE IF NOT EXISTS amendments (
         amendment_id TEXT PRIMARY KEY,
         family_id TEXT NOT NULL REFERENCES families (family_id),
-        amends_document_id TEXT NOT NULL REFERENCES reports (document_id),
+        -- The report ID the lab document names, if it names one. No foreign key:
+        -- a lab can name a report this family does not hold, which is a report
+        -- mismatch the app must show, not a constraint to enforce.
+        names_report_id TEXT,
         status TEXT NOT NULL CHECK (status IN ('staged', 'uploaded')),
         document_date TEXT NOT NULL,
         original_text TEXT NOT NULL,
