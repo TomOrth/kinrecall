@@ -278,7 +278,7 @@ def _prior_discharge(chain: RelativeChain, context: RouteContext) -> Verdict | N
         "the record states the amended finding was absent and a discharge from HCM "
         "surveillance that rested on it, with no later plan",
         [context.source_report_id]
-        + _citations(results + [discharges[-1]])
+        + _citations(results + discharges)
         + [context.amendment_id],
     )
 

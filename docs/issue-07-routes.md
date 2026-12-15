@@ -142,3 +142,7 @@ Each patch was applied alone and the suite restored afterwards.
   state; this stays a read.
 - Routes describe one finding. A report that states a second causal finding
   leaves the single-variant rule at the gate, before any relative is read.
+- An extraction issue that still yields an event is not carried on the route.
+  The cited document is what a counselor opens, and a document whose facts
+  did not survive verification leaves the route with nothing to rely on, so
+  it lands on `missing_evidence` or `manual_review`.
