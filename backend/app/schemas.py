@@ -20,6 +20,12 @@ class PreviewRequest(BaseModel):
     amendment_id: str
 
 
+class TextRequest(BaseModel):
+    """The text a counselor loaded. A blank record states nothing."""
+
+    text: str = Field(min_length=1)
+
+
 class AssignmentRequest(BaseModel):
     """One explicit human decision. A preview never becomes a task without one."""
 

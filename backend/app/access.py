@@ -103,6 +103,26 @@ class Amendment(AmendmentMeta):
     original_text: str
 
 
+class RosterLink(BaseModel):
+    """One explicit edge between two people in the same family.
+
+    Kinship comes from here and never from a name, so the family tree draws
+    only the relationships the roster states.
+    """
+
+    person_id: str
+    relative_person_id: str
+    relationship: str
+
+
+class FamilyRoster(BaseModel):
+    """One family's people and the edges between them."""
+
+    family_id: str
+    people: list[Person]
+    links: list[RosterLink]
+
+
 _DOCUMENT_COLUMNS = (
     "document_id, family_id, person_id, document_type, document_date, "
     "source_location, laboratory_id"
@@ -180,6 +200,26 @@ class FamilyScope:
         if text is None:  # pragma: no cover - the two reads share one connection
             raise RecordNotFound(f"document {document_id} is not in the roster")
         return Document(**meta.model_dump(), original_text=text["original_text"])
+
+    def roster(self) -> FamilyRoster:
+        """Every person in this family, and every edge inside it.
+
+        An edge is listed only when both ends are in the family, so a link
+        that named another roster's person would draw nothing here.
+        """
+        rows = self.connection.execute(
+            "SELECT person_id, relative_person_id, relationship FROM roster_links "
+            "WHERE person_id IN (SELECT person_id FROM people WHERE family_id = ?) "
+            "AND relative_person_id IN "
+            "(SELECT person_id FROM people WHERE family_id = ?) "
+            "ORDER BY person_id, relative_person_id",
+            (self.family_id, self.family_id),
+        ).fetchall()
+        return FamilyRoster(
+            family_id=self.family_id,
+            people=self.people(),
+            links=[RosterLink(**dict(row)) for row in rows],
+        )
 
     def amendment_meta(self) -> list[AmendmentMeta]:
         """List amendments in this family, without loading any text."""

@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 from app import db
 
@@ -190,3 +191,16 @@ def test_check_reports_unusable_database(tmp_path):
     blocker.write_text("blocked")
 
     assert db.check(blocker / "kinrecall.db") is False
+
+
+def test_a_request_connection_can_be_closed_on_another_thread(tmp_path):
+    """FastAPI opens a request's connection in one worker thread and closes it
+    in another, which the default sqlite thread check refuses. The connection
+    is per request, so it is never used by two threads at once."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    connection = db.connect(database_path)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(connection.execute, "SELECT 1").result()
+        pool.submit(connection.close).result()

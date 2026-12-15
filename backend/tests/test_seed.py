@@ -114,6 +114,33 @@ def test_reset_restores_edited_history(tmp_path):
     assert after == before
 
 
+def test_reset_clears_a_recorded_decision(tmp_path):
+    """A task references its family, amendment and person, so a reset that left
+    it behind would fail on the foreign keys it holds."""
+    database_path = tmp_path / "kinrecall.db"
+    db.initialize(database_path)
+
+    with db.connect(database_path) as connection:
+        seed_database(connection)
+        connection.execute(
+            "INSERT INTO review_tasks (task_id, amendment_id, family_id, person_id, "
+            "review_type, reviewer, owner, decision, source_refs, evidence, action, "
+            "recorded_at) VALUES ('A1-F17-P2-review_discharge', 'A1', 'F17', "
+            "'F17-P2', 'review_discharge', 'Dr Ada Chen', 'Inherited heart service', "
+            "'assign', '[]', '[]', 'assigned', '2026-12-15T10:00:00+00:00')"
+        )
+        connection.commit()
+
+    with db.connect(database_path) as connection:
+        counts = seed_database(connection, reset=True)
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM review_tasks"
+        ).fetchone()[0]
+
+    assert counts["people"] == 5
+    assert remaining == 0
+
+
 def test_f71_roster_stays_out_of_f17(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)

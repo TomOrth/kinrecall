@@ -25,6 +25,13 @@ cd frontend
 pnpm install
 ```
 
+Install the browser the end-to-end run drives, once per machine.
+
+```sh
+cd frontend
+pnpm exec playwright install chromium
+```
+
 ## Run both services
 
 Start the API in one terminal.
@@ -82,6 +89,28 @@ uv run python -m app.seed --database /tmp/kinrecall-demo.db
 ```
 
 The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amendments` table with status `staged`. A1 stays out of the `reports` table until an upload step accepts it. F71 holds one lookalike letter that carries the unique string `F71-LEAK-CHECK-4KQ9`, which tests use to prove F71 content stays out of an F17 view.
+
+## Use the workbench
+
+Open <http://localhost:5173> after seeding. The app opens on family F17 with amendment A1 in the preview and Maya selected, so the first thing on screen is why she appeared.
+
+| Pane | What it shows |
+| --- | --- |
+| Amendment | The gate verdict, the old classification beside the new one with the record and date each came from, the amendment text, and the wordings A1 can be replayed with |
+| Family | The roster as an SVG tree, one card per routed relative with its reason and citations, the assignment form, and every recorded decision |
+| Evidence | The selected relative's timeline and one record's verbatim text, with each quote extraction verified highlighted |
+
+A relative appears on the worklist only because the server routed them. The tree marks the parent as the source case, since that person holds R1, the report A1 revises. Selecting a relative redraws the timeline from that relative's own records and the amendment, and opening a citation loads the stored text with the exact span highlighted.
+
+The demo replays the same amendment three ways. `As issued · V17` qualifies. `Same gene · V18` changes one identifier and no relative matches, which the verdict reports as `Different finding` with V18 next to V17. `Formatting correction` reports `Not a downgrade`. Pasting text the offline extractor has no draft for shows `Input not read as a typed event` and the issue behind it.
+
+Two stored records can be replayed too, from `Change this input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
+
+Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it.
+
+The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
+
+The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
 
 ## Data model
 
@@ -202,10 +231,17 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 | Route | Returns |
 | --- | --- |
 | `GET /api/families/{family_id}/people` | People in the family |
+| `GET /api/families/{family_id}/roster` | People plus the explicit edges between them, for the family tree |
 | `GET /api/families/{family_id}/people/{person_id}/documents` | One relative's documents with text, in date order |
 | `GET /api/families/{family_id}/documents` | Document metadata, no text |
 | `GET /api/families/{family_id}/documents/{document_id}` | One document with its verbatim text |
+| `GET /api/families/{family_id}/records/{record_id}/evidence` | One cited record's text, each verified quote's span, and extraction's issues |
+| `GET /api/families/{family_id}/documents/{document_id}/versions` | The recorded wordings a stored record can be replaced with |
+| `PUT /api/families/{family_id}/documents/{document_id}/text` | Store the text a counselor loaded and return the record |
 | `GET /api/families/{family_id}/amendments` | Amendment metadata, no text |
+| `GET /api/families/{family_id}/amendments/{amendment_id}` | One amendment with its verbatim text |
+| `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with |
+| `PUT /api/families/{family_id}/amendments/{amendment_id}/text` | Store the text a counselor pasted and return the amendment |
 | `POST /api/families/{family_id}/previews` | Amendment preview for that family |
 | `GET /api/families/{family_id}/export` | One family's bundle, built from the same scope |
 | `POST /api/families/{family_id}/reviews` | Record one explicit decision and return the task |
@@ -221,22 +257,25 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 | Command | Checks |
 | --- | --- |
 | `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, and the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py` |
-| `cd frontend && pnpm test` | Health render, unavailable API, malformed response |
+| `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
+| `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
+| `cd frontend && pnpm e2e` | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, and read the decision back |
 
 After installation, tests and startup work offline without API keys.
 
 ## Project layout
 
 ```
-backend/app/access.py       FamilyScope: the only reader of stored text
+backend/app/access.py       FamilyScope: the only reader of stored text, and the roster
+backend/app/amendments.py   The pasted amendment text, and the wordings it can be replayed with
 backend/app/config.py       Settings read from KINRECALL_ environment variables
 backend/app/db.py           SQLite connection, schema setup, health probe
 backend/app/domain.py       Pydantic typed events, findings, evidence references and spans
 backend/app/eval_archive.py Eval archive boundary: typed cases and roster validation
 backend/app/eval_benchmark.py  One case per fresh database, predictions and the run command
 backend/app/eval_extraction.py  Deterministic adapter for the eval documents
-backend/app/extraction.py   One document in, one typed event or its issues out
+backend/app/extraction.py   One document in, one typed event or its issues out, and one record's quote spans
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
 backend/app/model.py        Scoped model requests, the recording stub, adapter choice
@@ -249,9 +288,15 @@ backend/app/main.py         App factory, CORS, health and family-scoped routes
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 backend/.env.example        Fireworks adapter settings
 eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py
-frontend/src/api.ts         Typed fetch and response parsing
-frontend/src/App.tsx        Health status view
-frontend/src/App.test.tsx   Vitest suite
+frontend/src/m3-tokens.css  Generated Material 3 tokens: colour, type, shape, state, motion
+frontend/scripts/m3-tokens.mjs  The generator, and the five seeds
+frontend/src/api.ts         Typed fetch, response parsing and the API error
+frontend/src/workbench.ts   Derived view: tree layout, timeline, source case, quote segments
+frontend/src/useWorkbench.ts  One family's server state and one record's evidence
+frontend/src/App.tsx        The workbench shell, the family switch and the selection
+frontend/src/components/    Family tree, amendment pane, worklist, timeline, source, decision history
+frontend/src/test/          The recorded API double the UI tests run against
+frontend/e2e/              Playwright run against the real API
 ```
 
 ## Scope

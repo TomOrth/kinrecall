@@ -13,14 +13,30 @@ from app.access import (
     AmendmentMeta,
     Document,
     DocumentMeta,
+    FamilyRoster,
     FamilyScope,
     Person,
     resolve_scope,
 )
+from app.amendments import (
+    AmendmentVersion,
+    recorded_versions,
+    replace_text,
+)
 from app.config import Settings
+from app.extraction import RecordEvidence, record_evidence
 from app.model import build_extractor
+from app.records import RecordVersion
+from app.records import recorded_versions as document_versions
+from app.records import replace_text as replace_document_text
 from app.review import ReviewPreview, assign_review, preview_amendment
-from app.schemas import AssignmentRequest, FamilyExport, HealthResponse, PreviewRequest
+from app.schemas import (
+    AssignmentRequest,
+    FamilyExport,
+    HealthResponse,
+    PreviewRequest,
+    TextRequest,
+)
 from app.tasks import ReviewTask, list_tasks, read_task
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -78,6 +94,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def list_people(scope: FamilyScope = Depends(family_scope)):
         return scope.people()
 
+    @app.get("/api/families/{family_id}/roster", response_model=FamilyRoster)
+    def family_roster(scope: FamilyScope = Depends(family_scope)):
+        """People and the explicit edges between them, for the family tree."""
+        return scope.roster()
+
     @app.get(
         "/api/families/{family_id}/people/{person_id}/documents",
         response_model=list[Document],
@@ -123,10 +144,90 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get(
+        "/api/families/{family_id}/records/{record_id}/evidence",
+        response_model=RecordEvidence,
+    )
+    def record_source(
+        record_id: str,
+        request: Request,
+        scope: FamilyScope = Depends(family_scope),
+    ):
+        """One cited record's verbatim text and the quotes to highlight."""
+        return record_evidence(
+            scope, record_id, extractor=build_extractor(request.app.state.settings)
+        )
+
+    @app.get(
         "/api/families/{family_id}/amendments", response_model=list[AmendmentMeta]
     )
     def list_amendments(scope: FamilyScope = Depends(family_scope)):
         return scope.amendment_meta()
+
+    @app.get(
+        "/api/families/{family_id}/amendments/{amendment_id}",
+        response_model=Amendment,
+    )
+    def read_amendment(amendment_id: str, scope: FamilyScope = Depends(family_scope)):
+        """One amendment with its verbatim text, for the pane that shows it."""
+        return scope.read_amendment(amendment_id)
+
+    @app.get(
+        "/api/families/{family_id}/amendments/{amendment_id}/versions",
+        response_model=list[AmendmentVersion],
+    )
+    def amendment_versions(
+        amendment_id: str, scope: FamilyScope = Depends(family_scope)
+    ):
+        """The recorded wordings this amendment can be replayed with."""
+        return recorded_versions(
+            scope.connection, family_id=scope.family_id, amendment_id=amendment_id
+        )
+
+    @app.put(
+        "/api/families/{family_id}/amendments/{amendment_id}/text",
+        response_model=Amendment,
+    )
+    def replace_amendment_text(
+        body: TextRequest,
+        amendment_id: str,
+        scope: FamilyScope = Depends(family_scope),
+    ):
+        """Store the amendment text a counselor pasted, then read it back."""
+        return replace_text(
+            scope.connection,
+            family_id=scope.family_id,
+            amendment_id=amendment_id,
+            text=body.text,
+        )
+
+    @app.get(
+        "/api/families/{family_id}/documents/{document_id}/versions",
+        response_model=list[RecordVersion],
+    )
+    def document_versions_route(
+        document_id: str, scope: FamilyScope = Depends(family_scope)
+    ):
+        """The recorded wordings a stored record can be replayed with."""
+        return document_versions(
+            scope.connection, family_id=scope.family_id, record_id=document_id
+        )
+
+    @app.put(
+        "/api/families/{family_id}/documents/{document_id}/text",
+        response_model=Document,
+    )
+    def replace_document(
+        body: TextRequest,
+        document_id: str,
+        scope: FamilyScope = Depends(family_scope),
+    ):
+        """Store the text a counselor loaded, then read the record back."""
+        return replace_document_text(
+            scope.connection,
+            family_id=scope.family_id,
+            record_id=document_id,
+            text=body.text,
+        )
 
     @app.post("/api/families/{family_id}/reviews", response_model=ReviewTask)
     def record_review(

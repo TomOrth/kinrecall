@@ -12,6 +12,11 @@ predictions-*.jsonl
 node_modules/
 dist/
 .vite/
+test-results/
+playwright-report/
+
+# Impeccable live-session state
+.impeccable/
 
 # Local environment and secrets
 .env

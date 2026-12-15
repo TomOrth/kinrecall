@@ -4,7 +4,14 @@ from pathlib import Path
 
 
 def connect(database_path: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
+    """One connection for one caller, safe to use across threadpool threads.
+
+    FastAPI runs a request in a worker thread, and the dependency that closes
+    the connection can run on a different one, so the default thread check
+    would raise on teardown under a real server. The connection is still per
+    request and never shared, so no two threads use it at the same time.
+    """
+    connection = sqlite3.connect(database_path, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
@@ -16,7 +23,7 @@ def open_memory() -> sqlite3.Connection:
     A caller that needs no state to survive a run uses this instead of a file,
     so one run cannot read another run's rows.
     """
-    connection = sqlite3.connect(":memory:")
+    connection = sqlite3.connect(":memory:", check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     apply_schema(connection)

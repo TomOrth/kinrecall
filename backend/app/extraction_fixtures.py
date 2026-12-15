@@ -343,6 +343,7 @@ class FixtureExtractor:
         key = fixture_key(source.record_id, source.text)
         if key not in self.drafts:
             raise UnsupportedFixtureError(
-                f"no recorded draft for {source.record_id} with content hash {key[1]}"
+                f"no recorded draft for {source.record_id} matches this text "
+                f"(content {key[1][:8]})"
             )
         return self.drafts[key]
