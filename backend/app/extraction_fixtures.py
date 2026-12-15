@@ -52,6 +52,11 @@ ORTHOPEDIC_R3 = (
     "As she did not inherit familial finding V17, we have discharged her "
     "from orthopedics."
 )
+#: A discharge that names routine HCM surveillance but states no reason, so
+#: the reliance on the amended finding is not documented.
+UNEXPLAINED_DISCHARGE_R3 = (
+    "We have discharged her from routine HCM surveillance. No reason documented."
+)
 #: A plan the clinic considered and never carried out.
 HYPOTHETICAL_DISCHARGE_R3 = (
     "If the familial finding V17 had been absent, we would have discharged her "
@@ -185,6 +190,10 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
             "As she did not inherit familial finding V17, we have discharged her "
             "from routine HCM surveillance."
         ],
+    ),
+    fixture_key("R3", UNEXPLAINED_DISCHARGE_R3): ExtractionDraft(
+        plan="We have discharged her from routine HCM surveillance",
+        quotes=[UNEXPLAINED_DISCHARGE_R3],
     ),
     fixture_key("R3", ORTHOPEDIC_R3): ExtractionDraft(
         variant_key="V17",

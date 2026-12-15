@@ -93,7 +93,9 @@ the source pane offers them under `Change this input`. Loading `Testing
 declined` turns Maya's card into `Manual review`, because the discharge says
 the finding was absent while the stored result says the test was declined.
 Loading `Orthopedics discharge` turns it into `Request evidence`, because the
-discharge names no HCM plan. Restoring the stored wording restores the route.
+discharge names no HCM plan. Loading `No reason documented` turns it into
+`Request evidence` with the missing reason on the card. Restoring the stored
+wording restores the route.
 
 Those two are the demo's only editable records, and each replacement is a
 recorded draft the offline extractor already holds. A record with no recorded

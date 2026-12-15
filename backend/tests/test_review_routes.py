@@ -18,10 +18,12 @@ import pytest
 from app.access import RecordNotFound
 from app.extraction_fixtures import (
     CONFLICTING_REPORT_AMENDMENT,
+    DECLINED_R2,
     HYPOTHETICAL_DISCHARGE_R3,
     NORMAL_SCAN_R3,
     ORTHOPEDIC_R3,
     RESUMED_SURVEILLANCE_NOTE,
+    UNEXPLAINED_DISCHARGE_R3,
     V18_RESULT_R2,
     WITHDRAWN_RESULT_NOTE,
 )
@@ -54,6 +56,49 @@ def test_a_hypothetical_plan_is_missing_evidence(connection, replace_report):
     assert len(maya) == 1
     assert maya[0].route == "missing_evidence"
     assert {"R3", "A1"}.issubset(set(maya[0].citations))
+
+
+def test_a_discharge_with_no_stated_reason_keeps_the_gap_visible(
+    connection, replace_report
+):
+    """A missing reason is shown as missing, never filled in by the app."""
+    replace_report("R3", UNEXPLAINED_DISCHARGE_R3)
+
+    maya = reviews_for(preview(connection), MAYA)
+
+    assert len(maya) == 1
+    assert maya[0].route == "missing_evidence"
+    assert "no reason tied to the amended finding" in maya[0].reason
+    assert "reliance is not documented" in maya[0].reason
+    assert {"R3", "A1"}.issubset(set(maya[0].citations))
+
+
+def test_no_route_reason_reads_as_a_diagnosis_or_clinical_advice(
+    connection, replace_report
+):
+    """Every reason describes a record. None diagnoses or prescribes care."""
+    scenarios = [
+        ("R2", DECLINED_R2),
+        ("R3", ORTHOPEDIC_R3),
+        ("R3", UNEXPLAINED_DISCHARGE_R3),
+        ("R3", HYPOTHETICAL_DISCHARGE_R3),
+        ("R3", NORMAL_SCAN_R3),
+    ]
+    reasons = [review.reason for review in preview(connection).reviews]
+    for record_id, text in scenarios:
+        replace_report(record_id, text)
+        reasons.extend(review.reason for review in preview(connection).reviews)
+
+    for reason in reasons:
+        lowered = reason.lower()
+        for forbidden in (
+            "diagnos",
+            "risk score",
+            "screening schedule",
+            "recommend",
+            "should",
+        ):
+            assert forbidden not in lowered, (forbidden, reason)
 
 
 def test_a_normal_scan_is_missing_evidence(connection, replace_report):

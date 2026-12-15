@@ -55,7 +55,9 @@ export function AmendmentPane({
       <div className="record-meta">
         <span className="mono">{amendment.amendmentId}</span>
         <span>{amendment.documentDate}</span>
-        <span className="mono">{amendment.laboratoryId ?? "no laboratory"}</span>
+        <span className="mono">
+          {amendment.laboratoryId ?? "laboratory not recorded"}
+        </span>
       </div>
 
       {issues.length > 0 && (

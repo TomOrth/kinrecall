@@ -87,6 +87,19 @@ test("a counselor can verify every link and assign the review", async ({ page })
     page.getByTestId("review-F17-P2-review_discharge").getByTestId("route-label"),
   ).toHaveText("Review prior discharge");
 
+  // A discharge that states no reason keeps the missing reason on the card.
+  await page.getByTestId("review-F17-P2-review_discharge").getByRole("button", { name: "R3", exact: true }).click();
+  await recordVersions.getByRole("button", { name: "No reason documented" }).click();
+  const unexplained = page.getByTestId("review-F17-P2-missing_evidence");
+  await expect(unexplained.getByTestId("route-label")).toHaveText("Request evidence");
+  await expect(unexplained.getByTestId("review-reason")).toContainText(
+    "states no reason tied to the amended finding",
+  );
+  await recordVersions.getByRole("button", { name: "As stored · HCM discharge" }).click();
+  await expect(
+    page.getByTestId("review-F17-P2-review_discharge").getByTestId("route-label"),
+  ).toHaveText("Review prior discharge");
+
   await page.getByRole("button", { name: "F71 · isolation" }).click();
   await expect(page.getByTestId("no-amendment")).toBeVisible();
   await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");

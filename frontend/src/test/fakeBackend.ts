@@ -37,6 +37,8 @@ const TEXTS: Record<string, string> = {
 const DECLINED_R2 = "Targeted familial analysis for V17 was declined by the patient.";
 const ORTHOPEDIC_R3 =
   "As she did not inherit familial finding V17, we have discharged her from orthopedics.";
+const UNEXPLAINED_R3 =
+  "We have discharged her from routine HCM surveillance. No reason documented.";
 
 const RECORD_VERSIONS: Record<string, { version_id: string; label: string; detail: string; text: string }[]> = {
   R2: [
@@ -65,6 +67,12 @@ const RECORD_VERSIONS: Record<string, { version_id: string; label: string; detai
       label: "Orthopedics discharge",
       detail: "The discharge names another service.",
       text: ORTHOPEDIC_R3,
+    },
+    {
+      version_id: "unexplained",
+      label: "No reason documented",
+      detail: "The discharge names routine HCM surveillance but no reason.",
+      text: UNEXPLAINED_R3,
     },
   ],
 };
@@ -163,6 +171,17 @@ const RECORDS: Record<
       ],
     ],
   },
+  "R3-unexplained": {
+    personId: "F17-P2",
+    documentType: "discharge_letter",
+    recordDate: "2020-08-04",
+    quotes: [
+      [
+        "We have discharged her from routine HCM surveillance.",
+        ["plan"],
+      ],
+    ],
+  },
   A1: {
     personId: null,
     documentType: "amendment",
@@ -213,14 +232,14 @@ const ROUTED: Record<string, { route: Route; reason: string; citations: string[]
   "F17-P3": {
     route: "reconcile_active",
     reason:
-      "care already resumed after the discharge, so the review stays open and no " +
-      "resumption request is needed",
+      "care already resumed after the discharge, so no request to resume care is raised",
     citations: ["R4", "R5"],
   },
   "F17-P4": {
     route: "missing_evidence",
     reason:
-      "the record asks for the original report, so the result it describes is not stored",
+      "the record asks for the original report, so the test, its target and any " +
+      "discharge decision are not documented",
     citations: ["R6", "A1"],
   },
 };
@@ -283,7 +302,16 @@ export function createFakeBackend(): FakeBackend {
       return {
         route: "missing_evidence" as Route,
         reason:
-          "the discharge names no HCM plan, so the causal HCM discharge is not documented",
+          "the discharge names no HCM plan, so a discharge from HCM surveillance is not documented",
+        citations: ["R3", "A1"],
+      };
+    }
+    if (state.reports.R3 === UNEXPLAINED_R3) {
+      return {
+        route: "missing_evidence" as Route,
+        reason:
+          "the HCM discharge states no reason tied to the amended finding, so the " +
+          "reliance is not documented",
         citations: ["R3", "A1"],
       };
     }
@@ -385,6 +413,7 @@ export function createFakeBackend(): FakeBackend {
   const recordKey = (recordId: string): string => {
     if (recordId === "R2" && state.reports.R2 === DECLINED_R2) return "R2-declined";
     if (recordId === "R3" && state.reports.R3 === ORTHOPEDIC_R3) return "R3-orthopedics";
+    if (recordId === "R3" && state.reports.R3 === UNEXPLAINED_R3) return "R3-unexplained";
     return recordId;
   };
 

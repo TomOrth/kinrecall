@@ -104,13 +104,13 @@ A relative appears on the worklist only because the server routed them. The tree
 
 The demo replays the same amendment three ways. `As issued · V17` qualifies. `Same gene · V18` changes one identifier and no relative matches, which the verdict reports as `Different finding` with V18 next to V17. `Formatting correction` reports `Not a downgrade`. Pasting text the offline extractor has no draft for shows `Input not read as a typed event` and the issue behind it.
 
-Two stored records can be replayed too, from `Change this input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
+Two stored records can be replayed too, from `Demo input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Loading `No reason documented` for R3 makes it `Request evidence` with the missing reason still on the card. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
 
 Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it.
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
-`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set.
+`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set. `docs/issue-12-walkthrough.md` records the usability walkthrough, the label revisions and the unanswered access and comprehension assumptions.
 
 The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
 

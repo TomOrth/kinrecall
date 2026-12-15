@@ -18,7 +18,11 @@ import sqlite3
 from pydantic import BaseModel
 
 from app.access import Document, resolve_scope
-from app.extraction_fixtures import DECLINED_R2, ORTHOPEDIC_R3
+from app.extraction_fixtures import (
+    DECLINED_R2,
+    ORTHOPEDIC_R3,
+    UNEXPLAINED_DISCHARGE_R3,
+)
 from app.seed_data import DEMO_SEED
 
 #: The stored text of each seeded report, keyed by document ID.
@@ -65,6 +69,12 @@ DOCUMENT_VERSIONS: dict[str, tuple[RecordVersion, ...]] = {
             label="Orthopedics discharge",
             detail="The discharge names another service, so no HCM plan is documented.",
             text=ORTHOPEDIC_R3,
+        ),
+        RecordVersion(
+            version_id="unexplained",
+            label="No reason documented",
+            detail="The discharge names routine HCM surveillance but no reason tied to the finding.",
+            text=UNEXPLAINED_DISCHARGE_R3,
         ),
     ),
 }

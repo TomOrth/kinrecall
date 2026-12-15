@@ -174,6 +174,29 @@ describe("KinRecall workbench", () => {
     );
   });
 
+  it("keeps a missing discharge reason visible and never reads as a diagnosis", async () => {
+    await openWorkbench();
+
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
+    fireEvent.click(within(maya).getByRole("button", { name: "R3" }));
+    const versions = await screen.findByTestId("record-versions");
+    fireEvent.click(
+      within(versions).getByRole("button", { name: "No reason documented" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId("review-F17-P2-missing_evidence")).getByTestId(
+          "route-label",
+        ).textContent,
+      ).toBe("Request evidence");
+    });
+    const card = screen.getByTestId("review-F17-P2-missing_evidence");
+    expect(card.textContent).toContain("states no reason tied to the amended finding");
+    expect(card.textContent).toContain("reliance is not documented");
+    expect(document.body.textContent ?? "").not.toMatch(/diagnos/i);
+  });
+
   it("records an assignment and keeps it after a reload", async () => {
     await openWorkbench();
 
