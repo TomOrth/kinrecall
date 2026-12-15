@@ -39,10 +39,7 @@ _DRAFT_FIELDS = (
 DRAFT_SCHEMA = {
     "type": "object",
     "properties": {
-        **{
-            name: {"type": "string"}
-            for name in _DRAFT_FIELDS
-        },
+        **{name: {"type": "string"} for name in _DRAFT_FIELDS},
         "test_result": {
             "type": "string",
             "enum": ["", "positive", "negative", "not_tested"],
