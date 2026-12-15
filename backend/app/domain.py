@@ -5,6 +5,7 @@ typed event layer that document extraction fills in later. Every clinical
 claim must point back at verbatim evidence in a stored document.
 """
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Literal
 
@@ -33,14 +34,23 @@ AMENDMENT_CLAIM_FIELDS = (
 )
 
 
-def require_evidence(
-    record_id: str, claims: list[str], evidence: list["EvidenceRef"]
-) -> None:
-    """Reject a typed event that asserts a claim without a source reference."""
-    if claims and not evidence:
-        raise ValueError(
-            f"{record_id} asserts {', '.join(claims)} with no evidence reference"
-        )
+def missing_evidence_claims(
+    claims: Sequence[str],
+    evidence: list["EvidenceRef"],
+    claim_evidence: dict[str, list["EvidenceRef"]],
+) -> list[str]:
+    """Name the stated claims with no evidence reference of their own.
+
+    A claim counts as supported only when its entry in `claim_evidence`
+    names references from `evidence`. A pooled list cannot say which
+    excerpt carries which claim.
+    """
+    return [
+        name
+        for name in claims
+        if not claim_evidence.get(name)
+        or any(ref not in evidence for ref in claim_evidence[name])
+    ]
 
 
 class Span(BaseModel):
@@ -94,13 +104,19 @@ class ClinicalEvent(BaseModel):
     uncertainty: str | None = None
     evidence: list[EvidenceRef] = Field(default_factory=list)
 
+    #: The evidence references that state each claim's own value. A claim
+    #: field with no entry was not supported and extraction dropped it.
+    claim_evidence: dict[str, list[EvidenceRef]] = Field(default_factory=dict)
+
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "ClinicalEvent":
-        require_evidence(
-            self.document_id,
-            [name for name in CLAIM_FIELDS if getattr(self, name) is not None],
-            self.evidence,
-        )
+        stated = [name for name in CLAIM_FIELDS if getattr(self, name) is not None]
+        unsupported = missing_evidence_claims(stated, self.evidence, self.claim_evidence)
+        if unsupported:
+            raise ValueError(
+                f"{self.document_id} asserts {', '.join(unsupported)} "
+                "with no evidence reference of its own"
+            )
         return self
 
 
@@ -119,16 +135,20 @@ class AmendmentEvent(BaseModel):
     previous_classification: str | None = None
     revised_classification: str | None = None
     evidence: list[EvidenceRef] = Field(default_factory=list)
+    #: The evidence references that state each claim's own value.
+    claim_evidence: dict[str, list[EvidenceRef]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "AmendmentEvent":
-        require_evidence(
-            self.amendment_id,
-            [
-                name
-                for name in AMENDMENT_CLAIM_FIELDS
-                if getattr(self, name) is not None
-            ],
-            self.evidence,
-        )
+        stated = [
+            name
+            for name in AMENDMENT_CLAIM_FIELDS
+            if getattr(self, name) is not None
+        ]
+        unsupported = missing_evidence_claims(stated, self.evidence, self.claim_evidence)
+        if unsupported:
+            raise ValueError(
+                f"{self.amendment_id} asserts {', '.join(unsupported)} "
+                "with no evidence reference of its own"
+            )
         return self

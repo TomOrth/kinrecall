@@ -20,6 +20,11 @@ def test_event_with_claim_requires_evidence():
 
 
 def test_event_keeps_claim_with_evidence():
+    reference = EvidenceRef(
+        document_id="R2",
+        quote="Targeted familial analysis for V17 was negative.",
+        locator="paragraph 1",
+    )
     event = ClinicalEvent(
         document_id="R2",
         family_id="F17",
@@ -28,17 +33,34 @@ def test_event_keeps_claim_with_evidence():
         event_date=date(2020, 7, 13),
         variant_key="V17",
         test_result="negative",
-        evidence=[
-            EvidenceRef(
-                document_id="R2",
-                quote="Targeted familial analysis for V17 was negative.",
-                locator="paragraph 1",
-            )
-        ],
+        evidence=[reference],
+        claim_evidence={
+            "variant_key": [reference],
+            "test_result": [reference],
+        },
     )
 
     assert event.variant_key == "V17"
-    assert event.evidence[0].document_id == "R2"
+    assert event.claim_evidence["test_result"][0].document_id == "R2"
+
+
+def test_a_claim_evidence_reference_outside_the_pooled_evidence_is_rejected():
+    reference = EvidenceRef(
+        document_id="R2",
+        quote="Targeted familial analysis for V17 was negative.",
+        locator="paragraph 1",
+    )
+    with pytest.raises(ValidationError):
+        ClinicalEvent(
+            document_id="R2",
+            family_id="F17",
+            person_id="F17-P2",
+            document_type="test_result",
+            event_date=date(2020, 7, 13),
+            variant_key="V17",
+            evidence=[],
+            claim_evidence={"variant_key": [reference]},
+        )
 
 
 def test_span_rejects_an_empty_or_reversed_range():
@@ -51,6 +73,12 @@ def test_span_rejects_an_empty_or_reversed_range():
 
 
 def test_amendment_event_keeps_both_classifications_with_evidence():
+    reference = EvidenceRef(
+        document_id="A1",
+        quote="MYBPC3 finding V17 is revised from likely pathogenic",
+        locator="paragraph 1",
+        span=Span(start=33, end=87),
+    )
     event = AmendmentEvent(
         amendment_id="A1",
         family_id="F17",
@@ -59,14 +87,12 @@ def test_amendment_event_keeps_both_classifications_with_evidence():
         variant_key="V17",
         previous_classification="likely pathogenic",
         revised_classification="variant of uncertain significance",
-        evidence=[
-            EvidenceRef(
-                document_id="A1",
-                quote="MYBPC3 finding V17 is revised from likely pathogenic",
-                locator="paragraph 1",
-                span=Span(start=33, end=87),
-            )
-        ],
+        evidence=[reference],
+        claim_evidence={
+            "variant_key": [reference],
+            "previous_classification": [reference],
+            "revised_classification": [reference],
+        },
     )
 
     assert event.previous_classification == "likely pathogenic"

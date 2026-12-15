@@ -66,8 +66,8 @@ FIXTURE_DRAFTS: dict[str, ExtractionDraft] = {
         previous_classification="likely pathogenic",
         revised_classification="variant of uncertain significance",
         quotes=[
-            "MYBPC3 finding V17 is revised from likely pathogenic to a variant of "
-            "uncertain significance."
+            "Amendment to R1. For family F17, MYBPC3 finding V17 is revised "
+            "from likely pathogenic to a variant of uncertain significance."
         ],
     ),
 }

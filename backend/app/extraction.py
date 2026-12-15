@@ -10,6 +10,15 @@ verified quote keeps the character span the app highlights, so a counselor
 opens the exact words rather than a summary. A quote the text does not
 contain is rejected and surfaced; it never becomes evidence.
 
+A quote must also state the claim it supports. After quote verification, each
+claim field is matched against the surviving quotes for its own value: a
+variant identifier as a whole token, a classification as a terminology term,
+a test result outside a negation, and every other field as a substring. A
+claim no quote states is dropped from the event and reported as
+`unsupported_claim`. The check is deterministic, so it proves which words
+occur, never that the document means what the claim says; the limits are
+documented in `docs/claim-evidence.md`.
+
 This module reads the database and never writes to it, so extraction cannot
 assign a review or create a task. The adapters live in `app.fireworks` and
 `app.extraction_fixtures`; `app.model.build_extractor` picks one.
@@ -37,6 +46,7 @@ RecordType = DocumentType | Literal["amendment"]
 #: What a counselor can be shown instead of a silent decision.
 IssueCode = Literal[
     "unverified_quote",  # the source does not contain the quote
+    "unsupported_claim",  # no surviving quote states the claim's value
     "missing_field",  # the document does not state a field its type must state
     "invalid_response",  # the adapter could not return a usable draft
     "ambiguous",  # two readings the document leaves open
@@ -198,6 +208,113 @@ def verify_quotes(
     return references, issues
 
 
+#: The words a test result is stated with. A negated occurrence, such as
+#: "not negative", supports nothing.
+TEST_RESULT_TERMS: dict[str, tuple[str, ...]] = {
+    "positive": ("positive",),
+    "negative": ("negative",),
+    "not_tested": ("not tested", "not performed", "declined"),
+}
+
+#: The classification terms a document may state. A claimed term is checked
+#: against the longest one at its match, so "pathogenic" inside a quote that
+#: says "likely pathogenic" supports nothing.
+CLASSIFICATION_TERMS = (
+    "variant of uncertain significance",
+    "likely pathogenic",
+    "likely benign",
+    "pathogenic",
+    "benign",
+)
+
+_NEGATORS = ("not ", "no ", "n't ")
+
+#: Fields whose value is an identifier and must match a whole token, so V1
+#: never matches inside V17 and R1 never matches inside R10.
+TOKEN_FIELDS = ("variant_key", "names_report_id")
+
+
+def _contains_token(quote: str, value: str) -> bool:
+    start = 0
+    while (index := quote.find(value, start)) >= 0:
+        end = index + len(value)
+        before, after = quote[index - 1 : index], quote[end : end + 1]
+        if not before.isalnum() and not after.isalnum():
+            return True
+        start = index + 1
+    return False
+
+
+def _states_classification(quote: str, value: str) -> bool:
+    start = 0
+    while (index := quote.find(value, start)) >= 0:
+        covered = any(
+            len(term) > len(value)
+            and term != value
+            and term.endswith(value)
+            and quote[:index].endswith(term[: -len(value)])
+            for term in CLASSIFICATION_TERMS
+        )
+        if not covered:
+            return True
+        start = index + 1
+    return False
+
+
+def _states_test_result(quote: str, value: str) -> bool:
+    for term in TEST_RESULT_TERMS[value]:
+        start = 0
+        while (index := quote.find(term, start)) >= 0:
+            window = quote[max(0, index - 4) : index].lower()
+            if not window.endswith(_NEGATORS):
+                return True
+            start = index + 1
+    return False
+
+
+def _claim_support(quote: str, field: str, value: str) -> bool:
+    """Whether one quote states one claim's value."""
+    if field in TOKEN_FIELDS:
+        return _contains_token(quote, value)
+    if field == "test_result":
+        return _states_test_result(quote, value)
+    if field.endswith("classification"):
+        return _states_classification(quote, value)
+    return value in quote
+
+
+def verify_claims(
+    source: ExtractionInput,
+    draft: ExtractionDraft,
+    references: list[EvidenceRef],
+    fields: list[str],
+) -> tuple[list[ExtractionIssue], dict[str, list[EvidenceRef]]]:
+    """Bind each claim to the references whose quote states its value.
+
+    Returns the issues for the claims no reference states, and the
+    claim-to-evidence map for the claims that survived.
+    """
+    issues: list[ExtractionIssue] = []
+    claim_evidence: dict[str, list[EvidenceRef]] = {}
+    for field in fields:
+        value = getattr(draft, field)
+        supported = [
+            ref for ref in references if _claim_support(ref.quote, field, value)
+        ]
+        if supported:
+            claim_evidence[field] = supported
+            continue
+        issues.append(
+            ExtractionIssue(
+                code="unsupported_claim",
+                record_id=source.record_id,
+                field=field,
+                detail=f'no surviving quote states {field} "{value}"',
+            )
+        )
+    return issues, claim_evidence
+
+
 def extract_report(
     scope: FamilyScope, document_id: str, *, extractor: Extractor
 ) -> ReportExtraction:
@@ -212,7 +329,22 @@ def extract_report(
     issues += _missing_fields(source, REQUIRED_FIELDS[document.document_type], draft)
     issues += _ambiguity(source, draft)
 
-    if draft.claim_fields() and not references:
+    claim_fields = draft.claim_fields()
+    claim_evidence: dict[str, list[EvidenceRef]] = {}
+    if claim_fields and references:
+        claim_issues, claim_evidence = verify_claims(
+            source, draft, references, claim_fields
+        )
+        issues += claim_issues
+        # The pipeline owns the draft past the adapter boundary. Dropping an
+        # unsupported claim here is what keeps it out of the event below.
+        draft = draft.model_copy(
+            update={
+                field: None for field in claim_fields if field not in claim_evidence
+            }
+        )
+
+    if claim_fields and not references:
         return ReportExtraction(
             document_id=document_id,
             event=None,
@@ -222,6 +354,23 @@ def extract_report(
                     code="unverified_quote",
                     record_id=document_id,
                     detail="no quote survived verification, so no claim was kept",
+                ),
+            ],
+        )
+
+    if claim_fields and not draft.claim_fields():
+        return ReportExtraction(
+            document_id=document_id,
+            event=None,
+            issues=[
+                *issues,
+                ExtractionIssue(
+                    code="unsupported_claim",
+                    record_id=document_id,
+                    detail=(
+                        "no claim was supported by a surviving quote, "
+                        "so no claim was kept"
+                    ),
                 ),
             ],
         )
@@ -241,6 +390,7 @@ def extract_report(
             stated_reason=draft.stated_reason,
             uncertainty=draft.uncertainty,
             evidence=references,
+            claim_evidence=claim_evidence,
         ),
         issues=issues,
     )
@@ -278,7 +428,35 @@ def extract_amendment(
             )
         )
 
-    if draft.amendment_claim_fields() and not references:
+    if references and draft.names_report_id is not None and not any(
+        _contains_token(ref.quote, draft.names_report_id) for ref in references
+    ):
+        issues.append(
+            ExtractionIssue(
+                code="unsupported_claim",
+                record_id=amendment_id,
+                field="names_report_id",
+                detail=(
+                    f'no surviving quote states names_report_id '
+                    f'"{draft.names_report_id}"'
+                ),
+            )
+        )
+
+    claim_fields = draft.amendment_claim_fields()
+    claim_evidence: dict[str, list[EvidenceRef]] = {}
+    if claim_fields and references:
+        claim_issues, claim_evidence = verify_claims(
+            source, draft, references, claim_fields
+        )
+        issues += claim_issues
+        draft = draft.model_copy(
+            update={
+                field: None for field in claim_fields if field not in claim_evidence
+            }
+        )
+
+    if claim_fields and not references:
         return AmendmentExtraction(
             amendment_id=amendment_id,
             event=None,
@@ -288,6 +466,23 @@ def extract_amendment(
                     code="unverified_quote",
                     record_id=amendment_id,
                     detail="no quote survived verification, so no claim was kept",
+                ),
+            ],
+        )
+
+    if claim_fields and not draft.amendment_claim_fields():
+        return AmendmentExtraction(
+            amendment_id=amendment_id,
+            event=None,
+            issues=[
+                *issues,
+                ExtractionIssue(
+                    code="unsupported_claim",
+                    record_id=amendment_id,
+                    detail=(
+                        "no claim was supported by a surviving quote, "
+                        "so no claim was kept"
+                    ),
                 ),
             ],
         )
@@ -303,6 +498,7 @@ def extract_amendment(
             previous_classification=draft.previous_classification,
             revised_classification=draft.revised_classification,
             evidence=references,
+            claim_evidence=claim_evidence,
         ),
         issues=issues,
     )

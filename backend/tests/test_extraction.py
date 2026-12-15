@@ -217,6 +217,122 @@ def test_a1_extracts_the_report_reference_and_both_classifications(
     assert event.evidence[0].document_id == "A1"
 
 
+def test_a_variant_the_document_does_not_name_is_dropped(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=F17)
+    wrong_variant = ExtractionDraft(
+        variant_key="V18",
+        test_result="negative",
+        quotes=[R2_TEXT],
+    )
+
+    result = extract_report(scope, R2, extractor=drafts(R2=wrong_variant))
+
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "variant_key")
+    ]
+    assert result.event.variant_key is None, "a claim no quote states is not kept"
+    assert result.event.test_result == "negative", "the supported claim survives"
+    assert result.event.claim_evidence["test_result"][0].quote == R2_TEXT
+
+
+def test_an_unrelated_quotation_supports_no_claim(connection: sqlite3.Connection):
+    scope = resolve_scope(connection, family_id=F17)
+    unrelated = ExtractionDraft(
+        variant_key="V18",
+        test_result="positive",
+        quotes=["Targeted familial analysis"],
+    )
+
+    result = extract_report(scope, R2, extractor=drafts(R2=unrelated))
+
+    assert result.event is None, "one verbatim quote cannot carry two wrong claims"
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "variant_key"),
+        ("unsupported_claim", "test_result"),
+        ("unsupported_claim", None),
+    ]
+
+
+def test_an_inverted_test_result_is_flagged_and_the_supported_claim_kept(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=F17)
+    inverted = ExtractionDraft(
+        variant_key="V17",
+        test_result="positive",
+        quotes=[R2_TEXT],
+    )
+
+    result = extract_report(scope, R2, extractor=drafts(R2=inverted))
+
+    assert result.event.variant_key == "V17"
+    assert result.event.test_result is None
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "test_result")
+    ]
+
+
+def test_a_negated_term_does_not_support_the_claim(
+    connection: sqlite3.Connection, replace_report
+):
+    text = "Targeted familial analysis for V17 was not negative."
+    replace_report(R2, text)
+    scope = resolve_scope(connection, family_id=F17)
+    negated = ExtractionDraft(
+        variant_key="V17",
+        test_result="negative",
+        quotes=[text],
+    )
+
+    result = extract_report(scope, R2, extractor=drafts(R2=negated))
+
+    assert result.event.variant_key == "V17"
+    assert result.event.test_result is None, "a negated term supports nothing"
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "test_result")
+    ]
+
+
+def test_a_claim_never_borrows_support_from_a_longer_identifier(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=F17)
+    partial_id = ExtractionDraft(
+        variant_key="V1",
+        test_result="negative",
+        quotes=[R2_TEXT],
+    )
+
+    result = extract_report(scope, R2, extractor=drafts(R2=partial_id))
+
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "variant_key")
+    ]
+    assert result.event.variant_key is None
+
+
+def test_a_classification_does_not_borrow_support_from_a_longer_term(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=F17)
+    r1_quote = "Our finding V17 in MYBPC3 is classified as likely pathogenic."
+    shorter_term = ExtractionDraft(
+        variant_key="V17",
+        classification="pathogenic",
+        quotes=[r1_quote],
+    )
+
+    result = extract_report(scope, "R1", extractor=drafts(R1=shorter_term))
+
+    assert [(issue.code, issue.field) for issue in result.issues] == [
+        ("unsupported_claim", "classification")
+    ]
+    assert result.event.classification is None
+    assert result.event.variant_key == "V17"
+
+
 def test_a_report_reference_the_letter_changes_is_surfaced(
     connection: sqlite3.Connection,
 ):
@@ -236,8 +352,9 @@ def test_a_report_reference_the_letter_changes_is_surfaced(
 
     assert result.event.names_report_id == "R1", "the stored record names the report"
     assert [(issue.code, issue.field) for issue in result.issues] == [
-        ("ambiguous", "names_report_id")
-    ]
+        ("ambiguous", "names_report_id"),
+        ("unsupported_claim", "names_report_id"),
+    ], "the quote does not state R9, so the reference needs a human too"
 
 
 def test_every_seeded_record_extracts_without_an_issue(connection: sqlite3.Connection):
