@@ -337,8 +337,8 @@ def _care_resumed(chain: RelativeChain, context: RouteContext) -> Verdict | None
         if discharge.event_date < latest.event_date:
             return (
                 "reconcile_active",
-                "care already resumed after the discharge, so the review stays open "
-                "and no resumption request is needed",
+                "care already resumed after the discharge, so no request to "
+                "resume care is raised",
                 _citations([discharge, latest]),
             )
     return None
@@ -363,8 +363,8 @@ def _care_continues(chain: RelativeChain, context: RouteContext) -> Verdict | No
     ]
     return (
         "reconcile_active",
-        "the record documents ongoing HCM surveillance, so the review stays "
-        "open and no resumption request is needed",
+        "the record documents ongoing HCM surveillance, so no request to "
+        "resume care is raised",
         _citations(results + [latest]),
     )
 
@@ -398,8 +398,8 @@ def _unsupported_claim(chain: RelativeChain, context: RouteContext) -> Verdict |
     if requests:
         return (
             "missing_evidence",
-            "the record asks for the original report, so the result it describes "
-            "is not stored",
+            "the record asks for the original report, so the test, its target "
+            "and any discharge decision are not documented",
             _citations(requests + results) + [context.amendment_id],
         )
 
@@ -421,8 +421,8 @@ def _unsupported_claim(chain: RelativeChain, context: RouteContext) -> Verdict |
     if unrelated:
         return (
             "missing_evidence",
-            "the discharge names no HCM plan, so the causal HCM discharge is not "
-            "documented",
+            "the discharge names no HCM plan, so a discharge from HCM "
+            "surveillance is not documented",
             _citations(unrelated + results) + [context.amendment_id],
         )
     unexplained = [event for event in discharges if not event.relies_on_finding]

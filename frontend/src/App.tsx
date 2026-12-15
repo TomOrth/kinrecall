@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { fetchHealth, type Person, type PersonReview } from "./api";
 import { AmendmentPane } from "./components/AmendmentPane";
 import { ChangeBand } from "./components/ChangeBand";
+import { EvaluationView } from "./components/EvaluationView";
 import { EvidencePane } from "./components/EvidencePane";
 import { FamilyTree } from "./components/FamilyTree";
 import { ReviewHistory } from "./components/ReviewHistory";
@@ -33,6 +34,7 @@ type HealthState =
   | { kind: "unavailable" };
 
 export default function App() {
+  const [view, setView] = useState<"workbench" | "evaluation">("workbench");
   const [familyId, setFamilyId] = useState<string>(FAMILIES[0].id);
   const [health, setHealth] = useState<HealthState>({ kind: "checking" });
   const [selection, setSelection] = useState<Selection>({
@@ -107,19 +109,39 @@ export default function App() {
           <h1>KinRecall</h1>
           <p>Amendment worklist for an HCM clinic</p>
         </div>
-        <nav className="families" aria-label="Family">
-          {FAMILIES.map((family) => (
-            <button
-              key={family.id}
-              type="button"
-              className="family-button"
-              aria-pressed={familyId === family.id}
-              onClick={() => setFamilyId(family.id)}
-            >
-              {family.label}
-            </button>
-          ))}
+        <nav className="view-switch" aria-label="View">
+          <button
+            type="button"
+            className="family-button"
+            aria-pressed={view === "workbench"}
+            onClick={() => setView("workbench")}
+          >
+            Workbench
+          </button>
+          <button
+            type="button"
+            className="family-button"
+            aria-pressed={view === "evaluation"}
+            onClick={() => setView("evaluation")}
+          >
+            Evaluation
+          </button>
         </nav>
+        {view === "workbench" && (
+          <nav className="families" aria-label="Family">
+            {FAMILIES.map((family) => (
+              <button
+                key={family.id}
+                type="button"
+                className="family-button"
+                aria-pressed={familyId === family.id}
+                onClick={() => setFamilyId(family.id)}
+              >
+                {family.label}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="health" aria-live="polite">
           <span className="section-label">API</span>
           <span data-testid="health-status">
@@ -148,7 +170,9 @@ export default function App() {
         </p>
       )}
 
-      {workbench.error !== null && (
+      {view === "evaluation" && <EvaluationView />}
+
+      {view === "workbench" && workbench.error !== null && (
         <p className="banner banner--error" data-testid="action-error">
           {workbench.error}
           <button type="button" className="link" onClick={workbench.dismissError}>
@@ -157,19 +181,19 @@ export default function App() {
         </p>
       )}
 
-      {workbench.state.kind === "loading" && (
+      {view === "workbench" && workbench.state.kind === "loading" && (
         <p className="banner" data-testid="loading">
           Loading the {familyId} roster
         </p>
       )}
 
-      {workbench.state.kind === "unavailable" && (
+      {view === "workbench" && workbench.state.kind === "unavailable" && (
         <p className="banner banner--error" data-testid="workbench-unavailable">
           {workbench.state.message}
         </p>
       )}
 
-      {ready !== null && (
+      {view === "workbench" && ready !== null && (
         <Workbench
           workbench={ready}
           selection={selection}

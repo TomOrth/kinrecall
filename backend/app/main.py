@@ -24,6 +24,7 @@ from app.amendments import (
     replace_text,
 )
 from app.config import Settings
+from app.eval_report import EvaluationReport, read_report
 from app.extraction import RecordEvidence, record_evidence
 from app.model import build_extractor
 from app.records import RecordVersion
@@ -89,6 +90,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=503,
             content=HealthResponse(status="degraded", database="error").model_dump(),
         )
+
+    @app.get("/api/eval/report", response_model=EvaluationReport)
+    def evaluation_report(request: Request):
+        """The stored compact comparison report the evaluation view reads."""
+        path = request.app.state.settings.eval_report_path
+        if not path.is_file():
+            return JSONResponse(
+                status_code=404,
+                content={
+                    "code": "not_found",
+                    "detail": (
+                        f"No evaluation report at {path.name}. Run "
+                        "`cd backend && uv run python -m app.eval_compare`."
+                    ),
+                },
+            )
+        try:
+            return read_report(path)
+        except (OSError, ValueError) as error:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "code": "invalid_report",
+                    "detail": f"The evaluation report could not be read: {error}",
+                },
+            )
 
     @app.get("/api/families/{family_id}/people", response_model=list[Person])
     def list_people(scope: FamilyScope = Depends(family_scope)):

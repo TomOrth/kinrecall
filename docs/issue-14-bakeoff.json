@@ -1,0 +1,203 @@
+{
+  "model_name": "accounts/fireworks/models/inkling-2-mini",
+  "split": "dev",
+  "runs": 11,
+  "decisions": 33,
+  "decision_rule": "Pick the variant with the highest dev routes correct. Break ties by highest prior-discharge recall, then fewest false positives, then fewest total tokens, then lowest median latency. Reject any variant with a call error or out-of-scope citation. Adopt only if the winner beats the control (15/33 routes correct, 0 TP, 3 FP, 8 FN); otherwise keep the control.",
+  "variants": [
+    {
+      "variant": "control",
+      "prompt_variant": "control",
+      "reasoning_effort": "low",
+      "result": {
+        "method": "control",
+        "split": "dev",
+        "available": true,
+        "unavailable_reason": null,
+        "decisions": 33,
+        "correct": 15,
+        "tp": 0,
+        "fp": 3,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "errors": 0,
+        "error_details": [],
+        "flags": [],
+        "latency_samples": 11,
+        "latency_median_ms": {
+          "value": 3104.2435,
+          "reason": null
+        },
+        "latency_max_ms": {
+          "value": 6247.414666,
+          "reason": null
+        },
+        "prompt_tokens": {
+          "value": 7696.0,
+          "reason": null
+        },
+        "completion_tokens": {
+          "value": 15792.0,
+          "reason": null
+        },
+        "total_tokens": {
+          "value": 23488.0,
+          "reason": null
+        },
+        "cost_usd": {
+          "value": null,
+          "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+        }
+      }
+    },
+    {
+      "variant": "grouped",
+      "prompt_variant": "grouped",
+      "reasoning_effort": "low",
+      "result": {
+        "method": "grouped",
+        "split": "dev",
+        "available": true,
+        "unavailable_reason": null,
+        "decisions": 33,
+        "correct": 32,
+        "tp": 8,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.889,
+        "recall": 1.0,
+        "errors": 0,
+        "error_details": [],
+        "flags": [],
+        "latency_samples": 11,
+        "latency_median_ms": {
+          "value": 2324.861042,
+          "reason": null
+        },
+        "latency_max_ms": {
+          "value": 3238.93525,
+          "reason": null
+        },
+        "prompt_tokens": {
+          "value": 9799.0,
+          "reason": null
+        },
+        "completion_tokens": {
+          "value": 11029.0,
+          "reason": null
+        },
+        "total_tokens": {
+          "value": 20828.0,
+          "reason": null
+        },
+        "cost_usd": {
+          "value": null,
+          "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+        }
+      }
+    },
+    {
+      "variant": "control-default",
+      "prompt_variant": "control",
+      "reasoning_effort": null,
+      "result": {
+        "method": "control-default",
+        "split": "dev",
+        "available": true,
+        "unavailable_reason": null,
+        "decisions": 33,
+        "correct": 11,
+        "tp": 0,
+        "fp": 2,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "errors": 6,
+        "error_details": [
+          "K212: ReadTimeout: The read operation timed out",
+          "K216: ReadTimeout: The read operation timed out",
+          "K210: ReadTimeout: The read operation timed out",
+          "K213: ReadTimeout: The read operation timed out",
+          "K356: ReadTimeout: The read operation timed out",
+          "K211: ReadTimeout: The read operation timed out"
+        ],
+        "flags": [],
+        "latency_samples": 11,
+        "latency_median_ms": {
+          "value": 60001.741959,
+          "reason": null
+        },
+        "latency_max_ms": {
+          "value": 60132.313792,
+          "reason": null
+        },
+        "prompt_tokens": {
+          "value": null,
+          "reason": "token usage missing from 6 of 11 calls"
+        },
+        "completion_tokens": {
+          "value": null,
+          "reason": "token usage missing from 6 of 11 calls"
+        },
+        "total_tokens": {
+          "value": null,
+          "reason": "token usage missing from 6 of 11 calls"
+        },
+        "cost_usd": {
+          "value": null,
+          "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+        }
+      }
+    },
+    {
+      "variant": "grouped-default",
+      "prompt_variant": "grouped",
+      "reasoning_effort": null,
+      "result": {
+        "method": "grouped-default",
+        "split": "dev",
+        "available": true,
+        "unavailable_reason": null,
+        "decisions": 33,
+        "correct": 32,
+        "tp": 8,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.889,
+        "recall": 1.0,
+        "errors": 0,
+        "error_details": [],
+        "flags": [],
+        "latency_samples": 11,
+        "latency_median_ms": {
+          "value": 8771.132125,
+          "reason": null
+        },
+        "latency_max_ms": {
+          "value": 17315.693375,
+          "reason": null
+        },
+        "prompt_tokens": {
+          "value": 9799.0,
+          "reason": null
+        },
+        "completion_tokens": {
+          "value": 49149.0,
+          "reason": null
+        },
+        "total_tokens": {
+          "value": 58948.0,
+          "reason": null
+        },
+        "cost_usd": {
+          "value": null,
+          "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+        }
+      }
+    }
+  ],
+  "chosen_variant": "grouped",
+  "adopted": true,
+  "note": "Dev only. Answers were loaded after all variant calls finished. No challenge, unseen or fresh case was scored."
+}

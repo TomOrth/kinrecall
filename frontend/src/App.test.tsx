@@ -174,6 +174,29 @@ describe("KinRecall workbench", () => {
     );
   });
 
+  it("keeps a missing discharge reason visible and never reads as a diagnosis", async () => {
+    await openWorkbench();
+
+    const maya = screen.getByTestId("review-F17-P2-review_discharge");
+    fireEvent.click(within(maya).getByRole("button", { name: "R3" }));
+    const versions = await screen.findByTestId("record-versions");
+    fireEvent.click(
+      within(versions).getByRole("button", { name: "No reason documented" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId("review-F17-P2-missing_evidence")).getByTestId(
+          "route-label",
+        ).textContent,
+      ).toBe("Request evidence");
+    });
+    const card = screen.getByTestId("review-F17-P2-missing_evidence");
+    expect(card.textContent).toContain("states no reason tied to the amended finding");
+    expect(card.textContent).toContain("reliance is not documented");
+    expect(document.body.textContent ?? "").not.toMatch(/diagnos/i);
+  });
+
   it("records an assignment and keeps it after a reload", async () => {
     await openWorkbench();
 
@@ -299,5 +322,54 @@ describe("KinRecall workbench", () => {
     render(<App />);
 
     expect(await screen.findByTestId("api-unavailable")).toBeTruthy();
+  });
+
+  it("opens the compact evaluation view and marks unavailable measures", async () => {
+    await openWorkbench();
+
+    fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
+
+    await screen.findByTestId("results-challenge");
+    expect(screen.getByTestId("eval-model").textContent).toContain("test-model");
+    expect(
+      screen.getByTestId("split-flag-challenge-reused_after_tuning").textContent,
+    ).toContain("reused after tuning");
+    expect(screen.getByTestId("result-row-model-challenge").textContent).toContain(
+      "9/18",
+    );
+    expect(screen.getByTestId("latency-model-challenge").textContent).toContain(
+      "4.4 s",
+    );
+    expect(screen.getByTestId("tokens-model-challenge").textContent).toContain(
+      "14,712",
+    );
+    expect(screen.getByTestId("cost-model-challenge").textContent).toContain(
+      "unavailable",
+    );
+    expect(screen.getByTestId("cost-model-challenge").textContent).not.toContain(
+      "$0",
+    );
+    expect(screen.getByTestId("tokens-kinrecall-challenge").textContent).toContain(
+      "unavailable",
+    );
+    expect(screen.getByTestId("errors-model-challenge").textContent).toBe("1");
+  });
+
+  it("shows paired changes and opens an inspectable failure", async () => {
+    await openWorkbench();
+
+    fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
+    const pair = await screen.findByTestId("pair-K219-K359");
+    expect(within(pair).getAllByText("K219").length).toBeGreaterThan(0);
+    expect(within(pair).getAllByText("review_discharge").length).toBeGreaterThan(0);
+
+    const failure = screen.getByTestId("failure-challenge-K219-P125");
+    fireEvent.click(failure.querySelector("summary") as HTMLElement);
+
+    await waitFor(() => {
+      expect(failure.textContent).toContain("MYBPC3 MOCK-3109 was not detected");
+    });
+    expect(failure.textContent).toContain("invalid_response: reply repeats a person");
+    expect(failure.textContent).toContain("We revise report D74929");
   });
 });

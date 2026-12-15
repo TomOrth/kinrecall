@@ -115,7 +115,7 @@ export function EvidencePane({
                   state.evidence.personId}
             </span>
             <span className="mono">
-              {state.evidence.laboratoryId ?? "no laboratory"}
+              {state.evidence.laboratoryId ?? "laboratory not recorded"}
             </span>
           </div>
 

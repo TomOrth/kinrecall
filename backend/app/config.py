@@ -5,6 +5,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -15,6 +16,15 @@ class Settings(BaseSettings):
     extraction_adapter: Literal["auto", "fixture", "fireworks"] = "auto"
     fireworks_api_key: str | None = None
     fireworks_model: str = "accounts/fireworks/models/gpt-oss-120b"
+    #: Optional reasoning effort sent to the single model call comparator.
+    fireworks_reasoning_effort: str | None = "low"
+    #: Prompt layout for the single model call comparator, chosen on dev.
+    fireworks_prompt_variant: Literal["control", "grouped"] = "grouped"
+    #: Optional published Fireworks prices, so the eval can report cost. Unset
+    #: means cost is marked unavailable rather than guessed.
+    fireworks_input_usd_per_mtok: float | None = None
+    fireworks_output_usd_per_mtok: float | None = None
+    eval_report_path: Path = Path("docs/eval-report.json")
 
     @field_validator("database_path")
     @classmethod
@@ -22,3 +32,10 @@ class Settings(BaseSettings):
         if value.is_absolute():
             return value
         return (BACKEND_DIR / value).resolve()
+
+    @field_validator("eval_report_path")
+    @classmethod
+    def resolve_eval_report_path(cls, value: Path) -> Path:
+        if value.is_absolute():
+            return value
+        return (REPO_DIR / value).resolve()
