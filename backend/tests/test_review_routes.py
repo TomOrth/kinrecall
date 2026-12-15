@@ -13,10 +13,15 @@ record claims nothing.
 
 from datetime import date
 
+import pytest
+
+from app.access import RecordNotFound
 from app.extraction_fixtures import (
+    CONFLICTING_REPORT_AMENDMENT,
     HYPOTHETICAL_DISCHARGE_R3,
     NORMAL_SCAN_R3,
     ORTHOPEDIC_R3,
+    RESUMED_SURVEILLANCE_NOTE,
     V18_RESULT_R2,
     WITHDRAWN_RESULT_NOTE,
 )
@@ -130,6 +135,22 @@ def test_a_siblings_result_never_backs_this_relative(connection, move_report):
     assert eli[0].citations == ["R4", "R5"]
 
 
+def test_a_later_discharge_supersedes_an_earlier_resumption(
+    connection, redate_report
+):
+    """Historical surveillance cannot outrank a discharge that followed it."""
+    redate_report("R5", date(2020, 1, 5))
+
+    eli = reviews_for(preview(connection), ELI)
+
+    assert len(eli) == 1
+    assert eli[0].route == "review_discharge", (
+        "the later discharge is what the record now says, so care does not "
+        "continue on an earlier resumption"
+    )
+    assert {"R4", "A1"}.issubset(set(eli[0].citations))
+
+
 def test_a_discharge_without_the_later_note_is_a_discharge_review(
     connection, drop_reports
 ):
@@ -167,6 +188,63 @@ def test_a_relative_whose_record_claims_nothing_is_not_on_the_worklist(
     drop_reports("R2", "R3", "R4", "R5", "R6")
 
     assert preview(connection).reviews == []
+
+
+def test_the_source_patient_is_never_routed(connection, add_report):
+    """A plan on the source case's own record does not make it a relative."""
+    add_report(
+        document_id="R8",
+        family_id=FAMILY_F17,
+        person_id=PARENT,
+        document_type="clinic_note",
+        document_date=date(2025, 4, 9),
+        text=RESUMED_SURVEILLANCE_NOTE,
+    )
+
+    current = preview(connection)
+
+    assert reviews_for(current, PARENT) == []
+    assert PARENT not in {review.person_id for review in current.reviews}
+
+
+def test_the_source_patient_cannot_be_assigned_a_review(
+    connection, add_report
+):
+    """The assignment path enforces the same exclusion as the routing path."""
+    add_report(
+        document_id="R8",
+        family_id=FAMILY_F17,
+        person_id=PARENT,
+        document_type="clinic_note",
+        document_date=date(2025, 4, 9),
+        text=RESUMED_SURVEILLANCE_NOTE,
+    )
+
+    with pytest.raises(RecordNotFound):
+        assign_review(
+            connection,
+            amendment_id=AMENDMENT_A1,
+            person_id=PARENT,
+            review_type="reconcile_active",
+            owner="counselor.demo",
+            reviewer="counselor.demo",
+        )
+    assert connection.execute(
+        "SELECT COUNT(*) FROM review_tasks"
+    ).fetchone()[0] == 0
+
+
+def test_a_conflicting_report_reference_lists_no_relatives(
+    connection, replace_amendment
+):
+    """A gate that cannot show the report match opens no worklist."""
+    replace_amendment(AMENDMENT_A1, CONFLICTING_REPORT_AMENDMENT)
+
+    current = preview(connection)
+
+    assert current.gate is not None
+    assert current.gate.reason == "conflicting_identity"
+    assert current.reviews == []
 
 
 def test_every_route_states_a_reason_and_cites_stored_sources(connection):
@@ -216,6 +294,7 @@ CONTEXT = RouteContext(
     amendment_date=date(2026, 12, 14),
     finding="MOCK-1",
     source_report_id="R1",
+    source_person_id="P1",
 )
 
 

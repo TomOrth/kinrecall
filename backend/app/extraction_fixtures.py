@@ -85,6 +85,24 @@ PRIOR_CLASSIFICATION_AMENDMENT = (
     "pathogenic to a variant of uncertain significance. This replaces the "
     "classification issued 2019-03-05."
 )
+#: A revision whose letter names a different report than the stored row does.
+#: The row names R1 and the letter names R99, so extraction reports the
+#: conflict instead of writing one over the other.
+CONFLICTING_REPORT_AMENDMENT = _SEED_TEXTS["A1"].replace(
+    "Amendment to R1", "Amendment to R99"
+)
+#: A revision whose stored row names R1 and whose letter never states which
+#: report it revises. The reference rests on metadata alone, so no quote can
+#: prove the match.
+UNREFERENCED_REPORT_AMENDMENT = (
+    "For family F17, MYBPC3 finding V17 is revised from likely pathogenic to a "
+    "variant of uncertain significance. This replaces the classification issued "
+    "2019-03-05."
+)
+#: A clinic note stating that HCM surveillance resumed. The seeded R5 carries
+#: this wording; `fixture_key("R8", RESUMED_SURVEILLANCE_NOTE)` lets a test
+#: file the same note under another record ID.
+RESUMED_SURVEILLANCE_NOTE = _SEED_TEXTS["R5"]
 #: R1 without the sentence about further findings, so the report is silent.
 SILENT_R1 = "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic."
 #: R1 whose copy leaves the question of a second finding open.
@@ -202,6 +220,13 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
             "heart service."
         ],
     ),
+    fixture_key("R8", RESUMED_SURVEILLANCE_NOTE): ExtractionDraft(
+        plan="resumed regular HCM surveillance with our inherited heart service",
+        quotes=[
+            "He has since resumed regular HCM surveillance with our inherited "
+            "heart service."
+        ],
+    ),
     fixture_key("R6", _SEED_TEXTS["R6"]): ExtractionDraft(
         plan="We have requested the original report.",
         uncertainty="Family recalls a normal test elsewhere.",
@@ -262,6 +287,26 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
             "Amendment to R1.",
             "MYBPC3 finding V17 is revised from pathogenic to a variant of "
             "uncertain significance.",
+        ],
+    ),
+    fixture_key("A1", CONFLICTING_REPORT_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R99",
+        previous_classification="likely pathogenic",
+        revised_classification="variant of uncertain significance",
+        quotes=[
+            "Amendment to R99. For family F17, MYBPC3 finding V17 is revised "
+            "from likely pathogenic to a variant of uncertain significance."
+        ],
+    ),
+    fixture_key("A1", UNREFERENCED_REPORT_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R1",
+        previous_classification="likely pathogenic",
+        revised_classification="variant of uncertain significance",
+        quotes=[
+            "For family F17, MYBPC3 finding V17 is revised from likely "
+            "pathogenic to a variant of uncertain significance."
         ],
     ),
     fixture_key("R1", SILENT_R1): ExtractionDraft(

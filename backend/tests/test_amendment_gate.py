@@ -22,10 +22,12 @@ from app.domain import is_trigger_downgrade, normalize_term
 from app.extraction_fixtures import (
     AMBIGUOUS_R1,
     BENIGN_SECOND_R1,
+    CONFLICTING_REPORT_AMENDMENT,
     DATABASE_UPDATE_AMENDMENT,
     HYPOTHETICAL_AMENDMENT,
     PRIOR_CLASSIFICATION_AMENDMENT,
     SILENT_R1,
+    UNREFERENCED_REPORT_AMENDMENT,
     FixtureExtractor,
 )
 from app.review import gate_amendment
@@ -110,6 +112,35 @@ def test_an_unreadable_amendment_is_an_incomplete_extraction(
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "incomplete_extraction"
+
+
+def test_a_letter_naming_another_report_cannot_qualify(
+    connection, replace_amendment
+):
+    """Extraction and the stored row disagree, so no match can be shown."""
+    replace_amendment(AMENDMENT_A1, CONFLICTING_REPORT_AMENDMENT)
+
+    verdict = gate(connection)
+
+    assert verdict.status == "outside_trigger", (
+        "a letter that names R99 must not be matched against the stored R1"
+    )
+    assert verdict.reason == "conflicting_identity"
+    assert "R99" in (verdict.detail or "")
+    assert "R1" in (verdict.detail or "")
+
+
+def test_a_report_reference_no_quote_states_cannot_qualify(
+    connection, replace_amendment
+):
+    """The reference rests on metadata alone, so the match is unproven."""
+    replace_amendment(AMENDMENT_A1, UNREFERENCED_REPORT_AMENDMENT)
+
+    verdict = gate(connection)
+
+    assert verdict.status == "outside_trigger"
+    assert verdict.reason == "unsupported_evidence"
+    assert "names_report_id" in (verdict.detail or "")
 
 
 # --- agreement the gate requires --------------------------------------------
