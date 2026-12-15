@@ -3,6 +3,7 @@ import type { TimelineEntry } from "../workbench";
 
 type Props = {
   person: Person | null;
+  people: Map<string, Person>;
   entries: TimelineEntry[];
   selectedRecordId: string | null;
   onOpenRecord: (recordId: string) => void;
@@ -17,6 +18,7 @@ type Props = {
  */
 export function Timeline({
   person,
+  people,
   entries,
   selectedRecordId,
   onOpenRecord,
@@ -53,7 +55,16 @@ export function Timeline({
               onClick={() => onOpenRecord(entry.recordId)}
             >
               <span className="timeline__date">{entry.recordDate}</span>
-              <span className="timeline__label">{entry.label}</span>
+              <span className="timeline__label">
+                {entry.label}
+                {entry.ownerId !== null &&
+                  entry.ownerId !== person?.personId && (
+                    <span className="timeline__owner">
+                      {" "}
+                      · {people.get(entry.ownerId)?.displayName ?? entry.ownerId}
+                    </span>
+                  )}
+              </span>
               <span className="timeline__id mono">{entry.recordId}</span>
               {entry.cited && <span className="timeline__flag">cited</span>}
             </button>

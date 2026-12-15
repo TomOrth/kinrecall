@@ -303,6 +303,7 @@ function Workbench({
       <div className="column column--evidence">
         <Timeline
           person={selectedPerson}
+          people={people}
           entries={entries}
           selectedRecordId={selection.recordId}
           onOpenRecord={onOpenRecord}

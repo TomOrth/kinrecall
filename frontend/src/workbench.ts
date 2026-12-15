@@ -62,6 +62,8 @@ export type TimelineEntry = {
   label: string;
   cited: boolean;
   isAmendment: boolean;
+  /** Who the record belongs to, so a cited report from the source case reads as such. */
+  ownerId: string | null;
 };
 
 /** What a counselor reads next to each route. Never clinical advice. */
@@ -195,7 +197,13 @@ export function treeLayout(
   };
 }
 
-/** One relative's records in date order, then the amendment under review. */
+/**
+ * One relative's records in date order, then the amendment under review.
+ *
+ * A cited record from another person is listed too, because a route can cite
+ * the source case's report. Leaving it out would break the chronology the
+ * route rests on, which is the one thing a counselor checks first.
+ */
 export function timelineFor(
   documents: DocumentMeta[],
   personId: string | null,
@@ -204,7 +212,10 @@ export function timelineFor(
 ): TimelineEntry[] {
   const cited = new Set(review?.citations ?? []);
   const entries: TimelineEntry[] = documents
-    .filter((document) => document.personId === personId)
+    .filter(
+      (document) =>
+        document.personId === personId || cited.has(document.documentId),
+    )
     .sort((a, b) => a.documentDate.localeCompare(b.documentDate))
     .map((document) => ({
       recordId: document.documentId,
@@ -213,6 +224,7 @@ export function timelineFor(
       label: DOCUMENT_TYPE_LABELS[document.documentType] ?? document.documentType,
       cited: cited.has(document.documentId),
       isAmendment: false,
+      ownerId: document.personId,
     }));
   if (amendment !== null) {
     entries.push({
@@ -222,6 +234,7 @@ export function timelineFor(
       label: `Amendment ${amendment.amendmentId}`,
       cited: cited.has(amendment.amendmentId),
       isAmendment: true,
+      ownerId: null,
     });
   }
   return entries;

@@ -21,6 +21,10 @@ Three columns, because a counselor works one question at a time.
 A family switch changes every read. `F71` has one person and no amendment, so
 its panes say so instead of borrowing anything from `F17`.
 
+The timeline lists the selected relative's own records and any record the
+route cited from someone else, which is how the source case's report appears
+in the chronology it anchors. A record the route did not read stays out.
+
 ## The data shape
 
 One piece of state has one owner.
@@ -101,8 +105,8 @@ hide work a counselor already did.
 
 | Check | Result |
 | --- | --- |
-| `cd backend && uv run pytest` | 267 passed, including 14 new API tests in `tests/test_workbench_api.py` |
-| `cd frontend && pnpm test` | 36 passed, over the parsers, the derived layout and the rendered flow |
+| `cd backend && uv run pytest` | 268 passed, including 14 new API tests in `tests/test_workbench_api.py` |
+| `cd frontend && pnpm test` | 38 passed, over the parsers, the derived layout and the rendered flow |
 | `cd frontend && pnpm build` | TypeScript and production build pass |
 | `cd frontend && pnpm e2e` | One Playwright run against a seeded API and a real browser |
 

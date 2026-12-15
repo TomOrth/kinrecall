@@ -166,17 +166,31 @@ describe("timeline", () => {
   it("lists the relative's records in date order, then the amendment", () => {
     const entries = timelineFor(documents, "F17-P2", amendment, maya);
 
-    expect(entries.map((entry) => entry.recordId)).toEqual(["R2", "R3", "A1"]);
-    expect(entries.map((entry) => entry.cited)).toEqual([true, true, true]);
+    expect(entries.map((entry) => entry.recordId)).toEqual([
+      "R1",
+      "R2",
+      "R3",
+      "A1",
+    ]);
+    expect(entries.map((entry) => entry.cited)).toEqual([true, true, true, true]);
     expect(entries.at(-1)?.isAmendment).toBe(true);
   });
 
-  it("marks a record the route did not read as uncited", () => {
+  it("names the owner of a cited record that belongs to someone else", () => {
+    const entries = timelineFor(documents, "F17-P2", amendment, maya);
+
+    expect(entries[0].ownerId).toBe("F17-P1");
+    expect(entries[1].ownerId).toBe("F17-P2");
+    expect(entries.at(-1)?.ownerId).toBeNull();
+  });
+
+  it("leaves out a record from another person that the route did not cite", () => {
     const entries = timelineFor(documents, "F17-P2", amendment, {
       ...maya,
       citations: ["R2"],
     });
 
+    expect(entries.map((entry) => entry.recordId)).toEqual(["R2", "R3", "A1"]);
     expect(entries.map((entry) => entry.cited)).toEqual([true, false, false]);
   });
 });

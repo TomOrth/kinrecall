@@ -62,12 +62,23 @@ export function Worklist({
         <p className="empty">No amendment is under review in this family.</p>
       )}
 
-      {preview !== null && preview.gate?.status === "outside_trigger" && (
-        <p className="empty" data-testid="no-match">
-          No relative is on the worklist for this input. The gate stopped before
-          any relative's record was read.
-        </p>
-      )}
+      {preview !== null &&
+        preview.gate?.status === "outside_trigger" &&
+        reviews.length === 0 && (
+          <p className="empty" data-testid="no-match">
+            No relative is on the worklist for this input. The gate stopped
+            before any relative's record was read.
+          </p>
+        )}
+
+      {preview !== null &&
+        preview.gate?.status === "outside_trigger" &&
+        reviews.length > 0 && (
+          <p className="empty" data-testid="kept-assignments">
+            The gate stopped for this input. The review below was assigned
+            under an earlier one and stays open.
+          </p>
+        )}
 
       {preview !== null && preview.gate === null && (
         <p className="empty" data-testid="no-gate">

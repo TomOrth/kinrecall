@@ -794,6 +794,10 @@ code {
   font-size: 0.82rem;
 }
 
+.timeline__owner {
+  color: var(--muted);
+}
+
 .timeline__id {
   color: var(--muted);
   font-size: 0.7rem;

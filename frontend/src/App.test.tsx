@@ -182,6 +182,8 @@ describe("KinRecall workbench", () => {
         "outside_trigger",
       );
     });
+    expect(screen.getByTestId("kept-assignments")).toBeTruthy();
+    expect(screen.getByTestId("worklist-count").textContent).toBe("1 relative");
     const kept = screen.getByTestId("review-F17-P2");
     expect(within(kept).getByTestId("review-reason").textContent).toContain(
       "stays open",
