@@ -10,6 +10,13 @@ Case numbering follows the brief's test table.
 
 from datetime import date
 
+from app.extraction_fixtures import (
+    DECLINED_R2,
+    FORMAT_ONLY_AMENDMENT,
+    ORTHOPEDIC_R3,
+    TWO_FINDING_R1,
+    V18_AMENDMENT,
+)
 from app.review import assign_review, preview_amendment
 from app.seed_data import F71_LEAKAGE_MARKER
 
@@ -19,23 +26,6 @@ PARENT = "F17-P1"
 MAYA = "F17-P2"
 ELI = "F17-P3"
 JO = "F17-P4"
-
-V18_AMENDMENT = (
-    "Amendment to R1. For family F17, MYBPC3 finding V18 is revised from likely "
-    "pathogenic to a variant of uncertain significance. This replaces the "
-    "classification issued 2019-03-05."
-)
-
-FORMAT_ONLY_AMENDMENT = (
-    "Amendment to R1. For family F17, MYBPC3 finding V17 is classified as likely "
-    "pathogenic. This corrects the date format of the report issued 2019-03-05. "
-    "No change to the classification."
-)
-
-TWO_FINDING_R1 = (
-    "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic. "
-    "A second finding V22 in MYH7 is also classified as likely pathogenic."
-)
 
 
 def reviews_for(preview, person_id):
@@ -129,11 +119,7 @@ def test_case_05_jo_alone_requests_the_original_evidence(connection, drop_report
 
 
 def test_case_06_an_unrelated_discharge_flags_the_missing_hcm_plan(connection, replace_report):
-    replace_report(
-        "R3",
-        "As she did not inherit familial finding V17, we have discharged her "
-        "from orthopedics.",
-    )
+    replace_report("R3", ORTHOPEDIC_R3)
     preview = preview_amendment(connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17)
 
     maya = reviews_for(preview, MAYA)
@@ -147,7 +133,7 @@ def test_case_06_an_unrelated_discharge_flags_the_missing_hcm_plan(connection, r
 def test_case_07_a_declined_test_against_a_discharge_needs_manual_review(
     connection, replace_report
 ):
-    replace_report("R2", "Targeted familial analysis for V17 was declined by the patient.")
+    replace_report("R2", DECLINED_R2)
     preview = preview_amendment(connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17)
 
     maya = reviews_for(preview, MAYA)

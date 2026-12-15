@@ -18,7 +18,14 @@ from app.extraction import (
     extract_amendment,
     extract_report,
 )
-from app.extraction_fixtures import FixtureExtractor
+from app.extraction_fixtures import (
+    DECLINED_R2,
+    FORMAT_ONLY_AMENDMENT,
+    ORTHOPEDIC_R3,
+    TWO_FINDING_R1,
+    FixtureExtractor,
+    fixture_key,
+)
 
 F17 = "F17"
 MAYA = "F17-P2"
@@ -26,9 +33,12 @@ R2 = "R2"
 R2_TEXT = "Targeted familial analysis for V17 was negative."
 
 
-def drafts(**overrides: ExtractionDraft) -> FixtureExtractor:
-    """A fixture adapter whose draft for a named record is replaced."""
-    return FixtureExtractor({**FixtureExtractor().drafts, **overrides})
+def drafts(*, text: str = R2_TEXT, **overrides: ExtractionDraft) -> FixtureExtractor:
+    """Replace one recorded draft for exact document content."""
+    ((record_id, draft),) = overrides.items()
+    return FixtureExtractor(
+        {**FixtureExtractor().drafts, fixture_key(record_id, text): draft}
+    )
 
 
 def table_counts(connection: sqlite3.Connection) -> dict[str, int]:
@@ -168,7 +178,13 @@ def test_an_ambiguous_reading_is_surfaced_not_decided(connection: sqlite3.Connec
         ambiguity=["the recalled test is not identified by name or target"],
     )
 
-    result = extract_report(scope, "R6", extractor=drafts(**{"R6": recalled}))
+    result = extract_report(
+        scope,
+        "R6",
+        extractor=drafts(
+            text=scope.read_document("R6").original_text, **{"R6": recalled}
+        ),
+    )
 
     assert result.event.uncertainty == "Family recalls a normal test elsewhere."
     assert [(issue.code, issue.detail) for issue in result.issues] == [
@@ -286,7 +302,7 @@ def test_a_negated_term_does_not_support_the_claim(
         quotes=[text],
     )
 
-    result = extract_report(scope, R2, extractor=drafts(R2=negated))
+    result = extract_report(scope, R2, extractor=drafts(text=text, R2=negated))
 
     assert result.event.variant_key == "V17"
     assert result.event.test_result is None, "a negated term supports nothing"
@@ -324,7 +340,13 @@ def test_a_classification_does_not_borrow_support_from_a_longer_term(
         quotes=[r1_quote],
     )
 
-    result = extract_report(scope, "R1", extractor=drafts(R1=shorter_term))
+    result = extract_report(
+        scope,
+        "R1",
+        extractor=drafts(
+            text=scope.read_document("R1").original_text, R1=shorter_term
+        ),
+    )
 
     assert [(issue.code, issue.field) for issue in result.issues] == [
         ("unsupported_claim", "classification")
@@ -348,7 +370,13 @@ def test_a_report_reference_the_letter_changes_is_surfaced(
         ],
     )
 
-    result = extract_amendment(scope, "A1", extractor=drafts(A1=retargeted))
+    result = extract_amendment(
+        scope,
+        "A1",
+        extractor=drafts(
+            text=scope.read_amendment("A1").original_text, A1=retargeted
+        ),
+    )
 
     assert result.event.names_report_id == "R1", "the stored record names the report"
     assert [(issue.code, issue.field) for issue in result.issues] == [
@@ -381,3 +409,75 @@ def test_a_fixture_for_another_family_works_in_its_own_scope(
 
     assert result.event.family_id == "F71"
     assert result.event.person_id == "F71-P1"
+
+
+def test_fixture_versions_follow_amendment_content(
+    connection: sqlite3.Connection, replace_amendment
+):
+    scope = resolve_scope(connection, family_id=F17)
+    extractor = FixtureExtractor()
+    original_text = scope.read_amendment("A1").original_text
+
+    original = extract_amendment(scope, "A1", extractor=extractor)
+    replace_amendment("A1", original_text.replace("V17", "V18"))
+    changed = extract_amendment(scope, "A1", extractor=extractor)
+    replace_amendment("A1", original_text)
+    restored = extract_amendment(scope, "A1", extractor=extractor)
+
+    assert original.event.variant_key == "V17"
+    assert changed.issues == []
+    assert changed.event.variant_key == "V18"
+    assert restored.issues == []
+    assert restored.event.variant_key == "V17"
+
+
+def test_unknown_fixture_content_is_an_explicit_issue(
+    connection: sqlite3.Connection, replace_report
+):
+    replace_report(R2, "Targeted familial analysis for V18 was negative.")
+    scope = resolve_scope(connection, family_id=F17)
+
+    result = extract_report(scope, R2, extractor=FixtureExtractor())
+
+    assert result.event is None
+    assert [(issue.code, issue.record_id) for issue in result.issues] == [
+        ("unsupported_fixture", R2)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("document_id", "text", "field", "expected"),
+    [
+        ("R1", TWO_FINDING_R1, "variant_key", "V17"),
+        (R2, DECLINED_R2, "test_result", "not_tested"),
+        ("R3", ORTHOPEDIC_R3, "plan", "discharged her from orthopedics"),
+    ],
+)
+def test_modified_regression_reports_have_recorded_drafts(
+    connection: sqlite3.Connection,
+    replace_report,
+    document_id: str,
+    text: str,
+    field: str,
+    expected: str,
+):
+    replace_report(document_id, text)
+    scope = resolve_scope(connection, family_id=F17)
+
+    result = extract_report(scope, document_id, extractor=FixtureExtractor())
+
+    assert result.issues == []
+    assert getattr(result.event, field) == expected
+
+
+def test_format_only_amendment_has_its_own_recorded_draft(
+    connection: sqlite3.Connection, replace_amendment
+):
+    replace_amendment("A1", FORMAT_ONLY_AMENDMENT)
+    scope = resolve_scope(connection, family_id=F17)
+
+    result = extract_amendment(scope, "A1", extractor=FixtureExtractor())
+
+    assert result.issues == []
+    assert result.event.previous_classification == "likely pathogenic"
+    assert result.event.revised_classification == "likely pathogenic"
