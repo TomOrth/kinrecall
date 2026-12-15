@@ -245,7 +245,7 @@ def _contradicted_record(
                     _citations([discharge] + other_finding),
                 )
             continue
-        if not any(event.event_date < discharge.event_date for event in results):
+        if not any(event.event_date <= discharge.event_date for event in results):
             return (
                 "manual_review",
                 "the stored result is dated after the discharge that rests on it, "

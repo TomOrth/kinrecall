@@ -10,6 +10,19 @@ def connect(database_path: Path) -> sqlite3.Connection:
     return connection
 
 
+def open_memory() -> sqlite3.Connection:
+    """One connection to an empty in-memory database with this schema.
+
+    A caller that needs no state to survive a run uses this instead of a file,
+    so one run cannot read another run's rows.
+    """
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    apply_schema(connection)
+    return connection
+
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS families (
@@ -95,18 +108,23 @@ ADDED_COLUMNS = (
 def initialize(database_path: Path) -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(database_path)) as connection, connection:
-        connection.execute(
-            "CREATE TABLE IF NOT EXISTS app_meta ("
-            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-        )
-        for statement in SCHEMA_STATEMENTS:
-            connection.execute(statement)
-        _add_missing_columns(connection)
-        connection.execute(
-            "INSERT INTO app_meta (key, value) VALUES ('schema_version', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (SCHEMA_VERSION,),
-        )
+        apply_schema(connection)
+
+
+def apply_schema(connection: sqlite3.Connection) -> None:
+    """Create or upgrade the schema on one open connection."""
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS app_meta ("
+        "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    )
+    for statement in SCHEMA_STATEMENTS:
+        connection.execute(statement)
+    _add_missing_columns(connection)
+    connection.execute(
+        "INSERT INTO app_meta (key, value) VALUES ('schema_version', ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (SCHEMA_VERSION,),
+    )
 
 
 def _add_missing_columns(connection: sqlite3.Connection) -> None:

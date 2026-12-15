@@ -95,6 +95,20 @@ def sentences(text: str) -> list[str]:
     return [sentence for sentence in SENTENCE_BOUNDARY.split(text.strip()) if sentence]
 
 
+def quotes_for(text: str, *values: str | None) -> list[str]:
+    """The sentences, plus the exact span each claim was read from.
+
+    A stated reason can span two sentences, and a withdrawal can span the whole
+    note. The verifier binds a claim to one quote, so the adapter supplies the
+    span it read as a quote of its own.
+    """
+    quotes = sentences(text)
+    for value in values:
+        if value and value in text and value not in quotes:
+            quotes.append(value)
+    return quotes
+
+
 def variant_key(text: str) -> str | None:
     """The one variant key the text names, or None."""
     match = GENE_VARIANT.search(text)
@@ -277,20 +291,26 @@ def record_draft(text: str) -> ExtractionDraft:
     """One relative's note: its result, its plan and the reason for the plan."""
     if reports_another_persons_result(text):
         # The note describes a sibling's test and says this patient has none.
+        note_plan, note_uncertainty = plan(text), uncertainty(text)
         return ExtractionDraft(
             variant_key=variant_key(text),
             test_result="not_tested",
-            plan=plan(text),
-            uncertainty=uncertainty(text),
-            quotes=sentences(text),
+            plan=note_plan,
+            uncertainty=note_uncertainty,
+            quotes=quotes_for(text, note_plan, note_uncertainty),
         )
+    note_plan, reason, note_uncertainty = (
+        plan(text),
+        stated_reason(text),
+        uncertainty(text),
+    )
     return ExtractionDraft(
         variant_key=variant_key(text),
         test_result=test_result(text),
-        plan=plan(text),
-        stated_reason=stated_reason(text),
-        uncertainty=uncertainty(text),
-        quotes=sentences(text),
+        plan=note_plan,
+        stated_reason=reason,
+        uncertainty=note_uncertainty,
+        quotes=quotes_for(text, note_plan, reason, note_uncertainty),
     )
 
 
