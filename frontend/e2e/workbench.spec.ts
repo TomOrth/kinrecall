@@ -105,3 +105,32 @@ test("a counselor can verify every link and assign the review", async ({ page })
   await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");
   await expect(page.getByTestId("review-F17-P2-review_discharge")).toHaveCount(0);
 });
+
+test("the evaluation view shows methods, provenance and an inspectable failure", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Evaluation" }).click();
+
+  const challenge = page.getByTestId("results-challenge");
+  await expect(challenge).toBeVisible();
+  await expect(
+    page.getByTestId("split-flag-challenge-reused_after_tuning"),
+  ).toContainText("reused after tuning");
+  await expect(
+    page.getByTestId("split-flag-fresh-repeat_run_not_fresh_holdout"),
+  ).toContainText("not a fresh holdout");
+  await expect(
+    page.getByTestId("split-flag-unseen-3-fresh_at_pr2_freeze"),
+  ).toContainText("fresh at PR 2 freeze");
+  await expect(page.getByTestId("eval-model")).toContainText("inkling-2-mini");
+  await expect(page.getByTestId("cost-model-challenge")).toContainText("unavailable");
+  await expect(page.getByTestId("tokens-kinrecall-challenge")).toContainText(
+    "unavailable",
+  );
+  await expect(page.getByTestId("pair-K219-K359")).toBeVisible();
+
+  const failure = page.getByTestId("failure-challenge-K221-P178");
+  await failure.locator("summary").click();
+  await expect(failure).toContainText("the basis for stopping family HCM follow-up");
+});

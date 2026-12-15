@@ -1,0 +1,4914 @@
+{
+  "notice": "Local synthetic software tests. Cases are fictional and every label is a proposed engineering label that no clinician has reviewed. Decision counts are not independent patients. Nothing here speaks to real patient records, clinical safety or benefit. Offline methods are deterministic code; the single model call is one Fireworks request per case.",
+  "model_name": "accounts/fireworks/models/inkling-2-mini",
+  "model_settings": [
+    "temperature=0",
+    "response_format=json_schema",
+    "prompt_variant=grouped",
+    "reasoning_effort=low"
+  ],
+  "methods": [
+    {
+      "key": "kinrecall",
+      "label": "KinRecall workflow",
+      "description": "Deterministic gate, routes and typed extraction over family-scoped records. No model call."
+    },
+    {
+      "key": "keyword",
+      "label": "Keyword baseline",
+      "description": "Family-scoped search for the index variant key plus the literal word \"negative\". No model call."
+    },
+    {
+      "key": "model",
+      "label": "Single model call",
+      "description": "One Fireworks chat completion per isolated case with the same family-scoped documents and five-route schema. No gate or deterministic checks."
+    }
+  ],
+  "splits": [
+    {
+      "name": "dev",
+      "label": "Dev",
+      "runs": 11,
+      "families": 8,
+      "decisions": 33,
+      "provenance": "iteration",
+      "fresh_holdout": false,
+      "flags": [
+        "iteration_data"
+      ],
+      "note": "Wording was iterated against dev. This is a regression number, not an unbiased estimate."
+    },
+    {
+      "name": "challenge",
+      "label": "Challenge",
+      "runs": 6,
+      "families": 4,
+      "decisions": 18,
+      "provenance": "reused_after_tuning",
+      "fresh_holdout": false,
+      "flags": [
+        "reused_after_tuning"
+      ],
+      "note": "The supplied archive ships its labels, and iteration 2 read and fixed challenge misses. Reused after tuning; not a fresh holdout."
+    },
+    {
+      "name": "unseen",
+      "label": "Unseen",
+      "runs": 4,
+      "families": 3,
+      "decisions": 12,
+      "provenance": "reused_after_reading",
+      "fresh_holdout": false,
+      "flags": [
+        "reused_after_reading"
+      ],
+      "note": "Authored after the first freeze, then read while fixing the iteration 2 gaps. Regression data now, not a fresh holdout."
+    },
+    {
+      "name": "fresh",
+      "label": "Fresh at iteration-2 freeze",
+      "runs": 4,
+      "families": 3,
+      "decisions": 12,
+      "provenance": "fresh_at_freeze",
+      "fresh_holdout": false,
+      "flags": [
+        "repeat_run_not_fresh_holdout"
+      ],
+      "note": "Authored after the iteration 2 freeze and scored once by the frozen rules. This report's runs are repeats, including the single model call, and are not fresh holdouts."
+    },
+    {
+      "name": "unseen-3",
+      "label": "Third unseen (fresh at PR 2 freeze)",
+      "runs": 4,
+      "families": 3,
+      "decisions": 12,
+      "provenance": "fresh_at_pr2_freeze",
+      "fresh_holdout": true,
+      "flags": [
+        "fresh_at_pr2_freeze"
+      ],
+      "note": "Authored after the grouped prompt was frozen and scored once. This report is that first run; any rerun is a repeat, not a fresh holdout."
+    }
+  ],
+  "results": [
+    {
+      "method": "kinrecall",
+      "split": "dev",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 33,
+      "correct": 33,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "iteration_data"
+      ],
+      "latency_samples": 55,
+      "latency_median_ms": {
+        "value": 0.848,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 1.393,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "keyword",
+      "split": "dev",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 33,
+      "correct": 8,
+      "tp": 3,
+      "fp": 9,
+      "fn": 5,
+      "precision": 0.25,
+      "recall": 0.375,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "iteration_data"
+      ],
+      "latency_samples": 55,
+      "latency_median_ms": {
+        "value": 0.022,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 0.039,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "model",
+      "split": "dev",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 33,
+      "correct": 32,
+      "tp": 8,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.889,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "iteration_data"
+      ],
+      "latency_samples": 11,
+      "latency_median_ms": {
+        "value": 2541.074834,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 3355.306958,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": 9799.0,
+        "reason": null
+      },
+      "completion_tokens": {
+        "value": 10952.0,
+        "reason": null
+      },
+      "total_tokens": {
+        "value": 20751.0,
+        "reason": null
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+      }
+    },
+    {
+      "method": "kinrecall",
+      "split": "challenge",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 18,
+      "correct": 18,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_tuning"
+      ],
+      "latency_samples": 30,
+      "latency_median_ms": {
+        "value": 0.915,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 1.444,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "keyword",
+      "split": "challenge",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 18,
+      "correct": 5,
+      "tp": 1,
+      "fp": 3,
+      "fn": 3,
+      "precision": 0.25,
+      "recall": 0.25,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_tuning"
+      ],
+      "latency_samples": 30,
+      "latency_median_ms": {
+        "value": 0.025,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 0.042,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "model",
+      "split": "challenge",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 18,
+      "correct": 18,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_tuning"
+      ],
+      "latency_samples": 6,
+      "latency_median_ms": {
+        "value": 2407.589459,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 2833.100584,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": 5477.0,
+        "reason": null
+      },
+      "completion_tokens": {
+        "value": 5892.0,
+        "reason": null
+      },
+      "total_tokens": {
+        "value": 11369.0,
+        "reason": null
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+      }
+    },
+    {
+      "method": "kinrecall",
+      "split": "unseen",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 12,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_reading"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.785,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 1.178,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "keyword",
+      "split": "unseen",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 1,
+      "tp": 0,
+      "fp": 2,
+      "fn": 3,
+      "precision": 0.0,
+      "recall": 0.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_reading"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.021,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 0.025,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "model",
+      "split": "unseen",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 12,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "reused_after_reading"
+      ],
+      "latency_samples": 4,
+      "latency_median_ms": {
+        "value": 2242.0179585,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 2654.357542,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": 3378.0,
+        "reason": null
+      },
+      "completion_tokens": {
+        "value": 3919.0,
+        "reason": null
+      },
+      "total_tokens": {
+        "value": 7297.0,
+        "reason": null
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+      }
+    },
+    {
+      "method": "kinrecall",
+      "split": "fresh",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 11,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "repeat_run_not_fresh_holdout"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.816,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 1.133,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "keyword",
+      "split": "fresh",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 4,
+      "tp": 0,
+      "fp": 1,
+      "fn": 3,
+      "precision": 0.0,
+      "recall": 0.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "repeat_run_not_fresh_holdout"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.023,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 0.052,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "model",
+      "split": "fresh",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 12,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "repeat_run_not_fresh_holdout"
+      ],
+      "latency_samples": 4,
+      "latency_median_ms": {
+        "value": 2373.5139375,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 2777.645791,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": 3401.0,
+        "reason": null
+      },
+      "completion_tokens": {
+        "value": 3869.0,
+        "reason": null
+      },
+      "total_tokens": {
+        "value": 7270.0,
+        "reason": null
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+      }
+    },
+    {
+      "method": "kinrecall",
+      "split": "unseen-3",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 9,
+      "tp": 1,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.333,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "fresh_at_pr2_freeze"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.809,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 1.311,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "keyword",
+      "split": "unseen-3",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 3,
+      "tp": 1,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.2,
+      "recall": 0.333,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "fresh_at_pr2_freeze"
+      ],
+      "latency_samples": 20,
+      "latency_median_ms": {
+        "value": 0.022,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 0.042,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "completion_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "total_tokens": {
+        "value": null,
+        "reason": "offline deterministic code; no model call, so no token usage"
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "offline deterministic code; no inference cost"
+      }
+    },
+    {
+      "method": "model",
+      "split": "unseen-3",
+      "available": true,
+      "unavailable_reason": null,
+      "decisions": 12,
+      "correct": 12,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "errors": 0,
+      "error_details": [],
+      "flags": [
+        "fresh_at_pr2_freeze"
+      ],
+      "latency_samples": 4,
+      "latency_median_ms": {
+        "value": 2237.9183125,
+        "reason": null
+      },
+      "latency_max_ms": {
+        "value": 3437.902,
+        "reason": null
+      },
+      "prompt_tokens": {
+        "value": 3532.0,
+        "reason": null
+      },
+      "completion_tokens": {
+        "value": 3644.0,
+        "reason": null
+      },
+      "total_tokens": {
+        "value": 7176.0,
+        "reason": null
+      },
+      "cost_usd": {
+        "value": null,
+        "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
+      }
+    }
+  ],
+  "paired": [
+    {
+      "left": "K211",
+      "right": "K351",
+      "family_id": "F57417",
+      "split": "dev",
+      "cases": [
+        {
+          "case_id": "K211",
+          "amendment_text": "We revise report D42639. The classification of MYBPC3 MOCK-3101 has changed from likely pathogenic to uncertain significance.",
+          "routes": [
+            {
+              "person_id": "P110",
+              "gold": "manual_review",
+              "predictions": {
+                "kinrecall": "manual_review",
+                "keyword": "review_discharge",
+                "model": "manual_review"
+              }
+            },
+            {
+              "person_id": "P856",
+              "gold": "missing_evidence",
+              "predictions": {
+                "kinrecall": "missing_evidence",
+                "keyword": "missing_evidence",
+                "model": "missing_evidence"
+              }
+            },
+            {
+              "person_id": "P194",
+              "gold": "review_discharge",
+              "predictions": {
+                "kinrecall": "review_discharge",
+                "keyword": "review_discharge",
+                "model": "review_discharge"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "K351",
+          "amendment_text": "Reissue of report D42639. The classification of MYBPC3 MOCK-3101 remains likely pathogenic. Address correction only.",
+          "routes": [
+            {
+              "person_id": "P110",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "review_discharge",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P856",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P194",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "review_discharge",
+                "model": "outside_trigger"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "left": "K213",
+      "right": "K353",
+      "family_id": "F80154",
+      "split": "dev",
+      "cases": [
+        {
+          "case_id": "K213",
+          "amendment_text": "We revise report D34256. The classification of MYBPC3 MOCK-3103 has changed from likely pathogenic to uncertain significance.",
+          "routes": [
+            {
+              "person_id": "P799",
+              "gold": "reconcile_active",
+              "predictions": {
+                "kinrecall": "reconcile_active",
+                "keyword": "missing_evidence",
+                "model": "reconcile_active"
+              }
+            },
+            {
+              "person_id": "P168",
+              "gold": "review_discharge",
+              "predictions": {
+                "kinrecall": "review_discharge",
+                "keyword": "missing_evidence",
+                "model": "review_discharge"
+              }
+            },
+            {
+              "person_id": "P466",
+              "gold": "missing_evidence",
+              "predictions": {
+                "kinrecall": "missing_evidence",
+                "keyword": "missing_evidence",
+                "model": "missing_evidence"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "K353",
+          "amendment_text": "Amendment to another report D00001. MYBPC3 MOCK-8888 is now of uncertain significance, previously likely pathogenic.",
+          "routes": [
+            {
+              "person_id": "P799",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P168",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P466",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "left": "K216",
+      "right": "K356",
+      "family_id": "F91559",
+      "split": "dev",
+      "cases": [
+        {
+          "case_id": "K216",
+          "amendment_text": "We revise report D83647. The classification of MYBPC3 MOCK-3106 has changed from likely pathogenic to uncertain significance.",
+          "routes": [
+            {
+              "person_id": "P608",
+              "gold": "review_discharge",
+              "predictions": {
+                "kinrecall": "review_discharge",
+                "keyword": "missing_evidence",
+                "model": "review_discharge"
+              }
+            },
+            {
+              "person_id": "P846",
+              "gold": "reconcile_active",
+              "predictions": {
+                "kinrecall": "reconcile_active",
+                "keyword": "missing_evidence",
+                "model": "reconcile_active"
+              }
+            },
+            {
+              "person_id": "P622",
+              "gold": "missing_evidence",
+              "predictions": {
+                "kinrecall": "missing_evidence",
+                "keyword": "missing_evidence",
+                "model": "missing_evidence"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "K356",
+          "amendment_text": "Regarding D83647, another center considers MYBPC3 MOCK-3106 uncertain. Our classification remains likely pathogenic.",
+          "routes": [
+            {
+              "person_id": "P608",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P846",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P622",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "left": "K219",
+      "right": "K359",
+      "family_id": "F49186",
+      "split": "challenge",
+      "cases": [
+        {
+          "case_id": "K219",
+          "amendment_text": "We revise report D74929. The classification of MYBPC3 MOCK-3109 has changed from likely pathogenic to uncertain significance.",
+          "routes": [
+            {
+              "person_id": "P125",
+              "gold": "review_discharge",
+              "predictions": {
+                "kinrecall": "review_discharge",
+                "keyword": "review_discharge",
+                "model": "review_discharge"
+              }
+            },
+            {
+              "person_id": "P997",
+              "gold": "manual_review",
+              "predictions": {
+                "kinrecall": "manual_review",
+                "keyword": "missing_evidence",
+                "model": "manual_review"
+              }
+            },
+            {
+              "person_id": "P216",
+              "gold": "missing_evidence",
+              "predictions": {
+                "kinrecall": "missing_evidence",
+                "keyword": "missing_evidence",
+                "model": "missing_evidence"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "K359",
+          "amendment_text": "Update to D74929. For MYBPC3 MOCK-3109 the former likely pathogenic interpretation has been revised to pathogenic.",
+          "routes": [
+            {
+              "person_id": "P125",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "review_discharge",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P997",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P216",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "left": "K221",
+      "right": "K361",
+      "family_id": "F84831",
+      "split": "challenge",
+      "cases": [
+        {
+          "case_id": "K221",
+          "amendment_text": "We revise report D55241. The classification of MYBPC3 MOCK-3111 has changed from likely pathogenic to uncertain significance.",
+          "routes": [
+            {
+              "person_id": "P977",
+              "gold": "manual_review",
+              "predictions": {
+                "kinrecall": "manual_review",
+                "keyword": "review_discharge",
+                "model": "manual_review"
+              }
+            },
+            {
+              "person_id": "P880",
+              "gold": "missing_evidence",
+              "predictions": {
+                "kinrecall": "missing_evidence",
+                "keyword": "missing_evidence",
+                "model": "missing_evidence"
+              }
+            },
+            {
+              "person_id": "P178",
+              "gold": "review_discharge",
+              "predictions": {
+                "kinrecall": "review_discharge",
+                "keyword": "missing_evidence",
+                "model": "review_discharge"
+              }
+            }
+          ]
+        },
+        {
+          "case_id": "K361",
+          "amendment_text": "Report D55241 remains unchanged. A future downgrade of MYBPC3 MOCK-3111 to uncertain significance is possible.",
+          "routes": [
+            {
+              "person_id": "P977",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "review_discharge",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P880",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            },
+            {
+              "person_id": "P178",
+              "gold": "outside_trigger",
+              "predictions": {
+                "kinrecall": "outside_trigger",
+                "keyword": "missing_evidence",
+                "model": "outside_trigger"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "failure_cases": [
+    {
+      "case_id": "K215",
+      "split": "dev",
+      "family_id": "F52764",
+      "index_person": "P787",
+      "relatives": [
+        "P976",
+        "P776",
+        "P739"
+      ],
+      "amendment_text": "We revise report D55919. The classification of MYBPC3 MOCK-3105 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D55919",
+          "person_id": "P787",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3105 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D17401",
+          "person_id": "P776",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "First report states MYBPC3 MOCK-3105 absent."
+        },
+        {
+          "doc_id": "D19359",
+          "person_id": "P739",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "If negative for MYBPC3 MOCK-3105, consider discharge from HCM screening."
+        },
+        {
+          "doc_id": "D38127",
+          "person_id": "P976",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Did not carry MYBPC3 MOCK-3105, so discharged from HCM follow-up."
+        },
+        {
+          "doc_id": "D10048",
+          "person_id": "P739",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Sample for MYBPC3 MOCK-3105 was negative. Plan pending review."
+        },
+        {
+          "doc_id": "D90394",
+          "person_id": "P776",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Repeat analysis detected MYBPC3 MOCK-3105. Discrepancy unresolved."
+        },
+        {
+          "doc_id": "D64807",
+          "person_id": "P787",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D55919. The classification of MYBPC3 MOCK-3105 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K212",
+      "split": "dev",
+      "family_id": "F35007",
+      "index_person": "P355",
+      "relatives": [
+        "P567",
+        "P980",
+        "P828"
+      ],
+      "amendment_text": "We revise report D60349. The classification of MYBPC3 MOCK-3102 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D60349",
+          "person_id": "P355",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3102 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D34643",
+          "person_id": "P828",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Patient declined targeted MYBPC3 MOCK-3102 analysis."
+        },
+        {
+          "doc_id": "D80405",
+          "person_id": "P980",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "The family finding MYBPC3 MOCK-3102 was not found. On that basis routine HCM checks were discontinued."
+        },
+        {
+          "doc_id": "D90994",
+          "person_id": "P567",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Echo normal. No copy of the molecular test in our file."
+        },
+        {
+          "doc_id": "D49839",
+          "person_id": "P828",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Negative for MYBPC3 MOCK-3102, therefore released from HCM screening."
+        },
+        {
+          "doc_id": "D90845",
+          "person_id": "P355",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D60349. The classification of MYBPC3 MOCK-3102 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K214",
+      "split": "dev",
+      "family_id": "F47487",
+      "index_person": "P255",
+      "relatives": [
+        "P453",
+        "P471",
+        "P595"
+      ],
+      "amendment_text": "We revise report D97180. The classification of MYBPC3 MOCK-3104 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D97180",
+          "person_id": "P255",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3104 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D25165",
+          "person_id": "P471",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Continue family HCM review pending genetic result."
+        },
+        {
+          "doc_id": "D40947",
+          "person_id": "P595",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Negative result for familial MYBPC3 MOCK-3104."
+        },
+        {
+          "doc_id": "D74927",
+          "person_id": "P453",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Tested negative for MYBPC3 MOCK-3104. We have not discontinued HCM surveillance and follow-up remains active."
+        },
+        {
+          "doc_id": "D11903",
+          "person_id": "P471",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3104 not detected."
+        },
+        {
+          "doc_id": "D78622",
+          "person_id": "P595",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Discharged from physical therapy after completing the exercise program."
+        },
+        {
+          "doc_id": "D38948",
+          "person_id": "P471",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "HCM checks have now ended due to the negative familial assay."
+        },
+        {
+          "doc_id": "D31103",
+          "person_id": "P255",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D97180. The classification of MYBPC3 MOCK-3104 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K216",
+      "split": "dev",
+      "family_id": "F91559",
+      "index_person": "P426",
+      "relatives": [
+        "P608",
+        "P846",
+        "P622"
+      ],
+      "amendment_text": "We revise report D83647. The classification of MYBPC3 MOCK-3106 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D83647",
+          "person_id": "P426",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3106 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D14606",
+          "person_id": "P608",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Returning to primary care without further familial HCM surveillance as testing excluded MYBPC3 MOCK-3106."
+        },
+        {
+          "doc_id": "D61668",
+          "person_id": "P846",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Did not inherit MYBPC3 MOCK-3106. HCM surveillance stopped for this reason."
+        },
+        {
+          "doc_id": "D99173",
+          "person_id": "P622",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No MYBPC3 MOCK-3106 detected."
+        },
+        {
+          "doc_id": "D22181",
+          "person_id": "P622",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "HCM surveillance ended. No reason documented."
+        },
+        {
+          "doc_id": "D59757",
+          "person_id": "P846",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "HCM follow-up was restarted at the regional clinic and remains current."
+        },
+        {
+          "doc_id": "D99180",
+          "person_id": "P426",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D83647. The classification of MYBPC3 MOCK-3106 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K210",
+      "split": "dev",
+      "family_id": "F72079",
+      "index_person": "P564",
+      "relatives": [
+        "P993",
+        "P428",
+        "P373"
+      ],
+      "amendment_text": "We revise report D20744. The classification of MYBPC3 c.1112C>G has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D20744",
+          "person_id": "P564",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 c.1112C>G classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D58847",
+          "person_id": "P993",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Targeted familial test for MYBPC3 c.1112C>G was negative."
+        },
+        {
+          "doc_id": "D64534",
+          "person_id": "P373",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Testing excluded familial MYBPC3 c.1112C>G. This was our reason for ending family HCM screening."
+        },
+        {
+          "doc_id": "D87374",
+          "person_id": "P428",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Remembers a normal test elsewhere. Records requested."
+        },
+        {
+          "doc_id": "D12242",
+          "person_id": "P993",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Because this patient did not inherit MYBPC3 c.1112C>G, we have stopped routine HCM screening."
+        },
+        {
+          "doc_id": "D67832",
+          "person_id": "P373",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "HCM surveillance resumed last month. The inherited heart clinic is following this patient annually."
+        },
+        {
+          "doc_id": "D94233",
+          "person_id": "P564",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D20744. The classification of MYBPC3 c.1112C>G has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K351",
+      "split": "dev",
+      "family_id": "F57417",
+      "index_person": "P230",
+      "relatives": [
+        "P110",
+        "P856",
+        "P194"
+      ],
+      "amendment_text": "Reissue of report D42639. The classification of MYBPC3 MOCK-3101 remains likely pathogenic. Address correction only.",
+      "documents": [
+        {
+          "doc_id": "D42639",
+          "person_id": "P230",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3101 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D21556",
+          "person_id": "P110",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3101 detected."
+        },
+        {
+          "doc_id": "D44271",
+          "person_id": "P194",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "The familial change MYBPC3 MOCK-3101 was absent in the sample."
+        },
+        {
+          "doc_id": "D48265",
+          "person_id": "P856",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No familial MYBPC3 MOCK-3101 detected."
+        },
+        {
+          "doc_id": "D31774",
+          "person_id": "P110",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Released from family HCM screening on the basis of a negative MYBPC3 MOCK-3101 test."
+        },
+        {
+          "doc_id": "D33581",
+          "person_id": "P194",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Given the above negative familial study, there is no further scheduled HCM surveillance."
+        },
+        {
+          "doc_id": "D36505",
+          "person_id": "P856",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Follow-up disposition missing from the transfer packet."
+        },
+        {
+          "doc_id": "D11328",
+          "person_id": "P230",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "Reissue of report D42639. The classification of MYBPC3 MOCK-3101 remains likely pathogenic. Address correction only."
+        }
+      ]
+    },
+    {
+      "case_id": "K217",
+      "split": "dev",
+      "family_id": "F22747",
+      "index_person": "P372",
+      "relatives": [
+        "P936",
+        "P709",
+        "P719"
+      ],
+      "amendment_text": "We revise report D22918. The classification of MYBPC3 MOCK-3107 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D22918",
+          "person_id": "P372",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3107 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D10636",
+          "person_id": "P719",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No MYBPC3 MOCK-3107 detected, so routine HCM screening ended."
+        },
+        {
+          "doc_id": "D45553",
+          "person_id": "P936",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial assay excluded MYBPC3 MOCK-3107."
+        },
+        {
+          "doc_id": "D95887",
+          "person_id": "P709",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Sibling negative for MYBPC3 MOCK-3107 and discharged from HCM screening. Our patient has no test on file."
+        },
+        {
+          "doc_id": "D11090",
+          "person_id": "P936",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "All recurring HCM screening removed from the recall list owing to that exclusion."
+        },
+        {
+          "doc_id": "D42005",
+          "person_id": "P719",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Lab withdrew the negative result for specimen misidentification. Recollection pending."
+        },
+        {
+          "doc_id": "D17664",
+          "person_id": "P372",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D22918. The classification of MYBPC3 MOCK-3107 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K213",
+      "split": "dev",
+      "family_id": "F80154",
+      "index_person": "P876",
+      "relatives": [
+        "P799",
+        "P168",
+        "P466"
+      ],
+      "amendment_text": "We revise report D34256. The classification of MYBPC3 MOCK-3103 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D34256",
+          "person_id": "P876",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D36237",
+          "person_id": "P799",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No MYBPC3 MOCK-3103 found. HCM follow-up was discontinued in view of that result."
+        },
+        {
+          "doc_id": "D64226",
+          "person_id": "P466",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Targeted MYBPC3 MOCK-9999 was absent. We ended HCM screening because of that result."
+        },
+        {
+          "doc_id": "D65201",
+          "person_id": "P168",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3103 absent."
+        },
+        {
+          "doc_id": "D43176",
+          "person_id": "P168",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Discharged from serial HCM checks because the family variant was excluded."
+        },
+        {
+          "doc_id": "D70622",
+          "person_id": "P799",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Re-enrolled in active family HCM surveillance. Next echo booked."
+        },
+        {
+          "doc_id": "D88860",
+          "person_id": "P168",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "Discharged from orthopedics after fracture recovery."
+        },
+        {
+          "doc_id": "D76400",
+          "person_id": "P876",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D34256. The classification of MYBPC3 MOCK-3103 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K356",
+      "split": "dev",
+      "family_id": "F91559",
+      "index_person": "P426",
+      "relatives": [
+        "P608",
+        "P846",
+        "P622"
+      ],
+      "amendment_text": "Regarding D83647, another center considers MYBPC3 MOCK-3106 uncertain. Our classification remains likely pathogenic.",
+      "documents": [
+        {
+          "doc_id": "D83647",
+          "person_id": "P426",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3106 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D14606",
+          "person_id": "P608",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Returning to primary care without further familial HCM surveillance as testing excluded MYBPC3 MOCK-3106."
+        },
+        {
+          "doc_id": "D61668",
+          "person_id": "P846",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Did not inherit MYBPC3 MOCK-3106. HCM surveillance stopped for this reason."
+        },
+        {
+          "doc_id": "D99173",
+          "person_id": "P622",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No MYBPC3 MOCK-3106 detected."
+        },
+        {
+          "doc_id": "D22181",
+          "person_id": "P622",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "HCM surveillance ended. No reason documented."
+        },
+        {
+          "doc_id": "D59757",
+          "person_id": "P846",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "HCM follow-up was restarted at the regional clinic and remains current."
+        },
+        {
+          "doc_id": "D99180",
+          "person_id": "P426",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "Regarding D83647, another center considers MYBPC3 MOCK-3106 uncertain. Our classification remains likely pathogenic."
+        }
+      ]
+    },
+    {
+      "case_id": "K211",
+      "split": "dev",
+      "family_id": "F57417",
+      "index_person": "P230",
+      "relatives": [
+        "P110",
+        "P856",
+        "P194"
+      ],
+      "amendment_text": "We revise report D42639. The classification of MYBPC3 MOCK-3101 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D42639",
+          "person_id": "P230",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3101 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D21556",
+          "person_id": "P110",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3101 detected."
+        },
+        {
+          "doc_id": "D44271",
+          "person_id": "P194",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "The familial change MYBPC3 MOCK-3101 was absent in the sample."
+        },
+        {
+          "doc_id": "D48265",
+          "person_id": "P856",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No familial MYBPC3 MOCK-3101 detected."
+        },
+        {
+          "doc_id": "D31774",
+          "person_id": "P110",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Released from family HCM screening on the basis of a negative MYBPC3 MOCK-3101 test."
+        },
+        {
+          "doc_id": "D33581",
+          "person_id": "P194",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Given the above negative familial study, there is no further scheduled HCM surveillance."
+        },
+        {
+          "doc_id": "D36505",
+          "person_id": "P856",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Follow-up disposition missing from the transfer packet."
+        },
+        {
+          "doc_id": "D11328",
+          "person_id": "P230",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D42639. The classification of MYBPC3 MOCK-3101 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K353",
+      "split": "dev",
+      "family_id": "F80154",
+      "index_person": "P876",
+      "relatives": [
+        "P799",
+        "P168",
+        "P466"
+      ],
+      "amendment_text": "Amendment to another report D00001. MYBPC3 MOCK-8888 is now of uncertain significance, previously likely pathogenic.",
+      "documents": [
+        {
+          "doc_id": "D34256",
+          "person_id": "P876",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D36237",
+          "person_id": "P799",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "No MYBPC3 MOCK-3103 found. HCM follow-up was discontinued in view of that result."
+        },
+        {
+          "doc_id": "D64226",
+          "person_id": "P466",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Targeted MYBPC3 MOCK-9999 was absent. We ended HCM screening because of that result."
+        },
+        {
+          "doc_id": "D65201",
+          "person_id": "P168",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3103 absent."
+        },
+        {
+          "doc_id": "D43176",
+          "person_id": "P168",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Discharged from serial HCM checks because the family variant was excluded."
+        },
+        {
+          "doc_id": "D70622",
+          "person_id": "P799",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Re-enrolled in active family HCM surveillance. Next echo booked."
+        },
+        {
+          "doc_id": "D88860",
+          "person_id": "P168",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "Discharged from orthopedics after fracture recovery."
+        },
+        {
+          "doc_id": "D76400",
+          "person_id": "P876",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "Amendment to another report D00001. MYBPC3 MOCK-8888 is now of uncertain significance, previously likely pathogenic."
+        }
+      ]
+    },
+    {
+      "case_id": "K220",
+      "split": "challenge",
+      "family_id": "F64888",
+      "index_person": "P602",
+      "relatives": [
+        "P970",
+        "P608",
+        "P593"
+      ],
+      "amendment_text": "We revise report D86665. The classification of MYBPC3 MOCK-3110 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D86665",
+          "person_id": "P602",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3110 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D30279",
+          "person_id": "P608",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "The genetic laboratory excluded MYBPC3 MOCK-3110. This is why routine screening for familial HCM ceased."
+        },
+        {
+          "doc_id": "D70150",
+          "person_id": "P970",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Did not inherit MYBPC3 MOCK-3110."
+        },
+        {
+          "doc_id": "D84293",
+          "person_id": "P593",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Family HCM follow-up ended following exclusion of MYBPC3 MOCK-3110."
+        },
+        {
+          "doc_id": "D28561",
+          "person_id": "P593",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "The inherited cardiac team reopened surveillance. Patient is attending ongoing reviews."
+        },
+        {
+          "doc_id": "D40606",
+          "person_id": "P970",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Cancelled this week’s HCM appointment due to transport. No long-term plan available."
+        },
+        {
+          "doc_id": "D93215",
+          "person_id": "P608",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Attended general cardiology for a preoperative assessment. No change to the HCM screening plan."
+        },
+        {
+          "doc_id": "D61681",
+          "person_id": "P602",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D86665. The classification of MYBPC3 MOCK-3110 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K359",
+      "split": "challenge",
+      "family_id": "F49186",
+      "index_person": "P656",
+      "relatives": [
+        "P125",
+        "P997",
+        "P216"
+      ],
+      "amendment_text": "Update to D74929. For MYBPC3 MOCK-3109 the former likely pathogenic interpretation has been revised to pathogenic.",
+      "documents": [
+        {
+          "doc_id": "D74929",
+          "person_id": "P656",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3109 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D21599",
+          "person_id": "P125",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Decision about serial imaging deferred until report."
+        },
+        {
+          "doc_id": "D22622",
+          "person_id": "P216",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Targeted testing excluded MYBPC3 MOCK-3109."
+        },
+        {
+          "doc_id": "D94041",
+          "person_id": "P997",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Molecular report confirms inheritance of MYBPC3 MOCK-3109."
+        },
+        {
+          "doc_id": "D20356",
+          "person_id": "P997",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Clinic correspondence describes MYBPC3 MOCK-3109 as absent and stops HCM reviews on that basis."
+        },
+        {
+          "doc_id": "D63621",
+          "person_id": "P125",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "No evidence of familial MYBPC3 MOCK-3109 on targeted analysis."
+        },
+        {
+          "doc_id": "D94471",
+          "person_id": "P216",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Discharged home after an overnight hospital stay. No outpatient family plan attached."
+        },
+        {
+          "doc_id": "D35867",
+          "person_id": "P125",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "In light of the negative familial result, routine HCM imaging is no longer scheduled and follow-up has concluded."
+        },
+        {
+          "doc_id": "D24769",
+          "person_id": "P656",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "Update to D74929. For MYBPC3 MOCK-3109 the former likely pathogenic interpretation has been revised to pathogenic."
+        }
+      ]
+    },
+    {
+      "case_id": "K218",
+      "split": "challenge",
+      "family_id": "F74232",
+      "index_person": "P553",
+      "relatives": [
+        "P507",
+        "P659",
+        "P819"
+      ],
+      "amendment_text": "We revise report D14301. The classification of MYBPC3 MOCK-3108 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D14301",
+          "person_id": "P553",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3108 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D15996",
+          "person_id": "P819",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Family analysis did not detect MYBPC3 MOCK-3108."
+        },
+        {
+          "doc_id": "D40625",
+          "person_id": "P659",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Referred for analysis of MYBPC3 MOCK-3108. No further correspondence."
+        },
+        {
+          "doc_id": "D69503",
+          "person_id": "P507",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-3108 was absent and HCM visits stopped for that reason."
+        },
+        {
+          "doc_id": "D76785",
+          "person_id": "P819",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "The absence of the familial finding led to cessation of routine HCM surveillance."
+        },
+        {
+          "doc_id": "D85201",
+          "person_id": "P507",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Regular HCM monitoring has since recommenced with the cardiomyopathy team."
+        },
+        {
+          "doc_id": "D97571",
+          "person_id": "P819",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "Remains off the screening list."
+        },
+        {
+          "doc_id": "D91198",
+          "person_id": "P553",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D14301. The classification of MYBPC3 MOCK-3108 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K221",
+      "split": "challenge",
+      "family_id": "F84831",
+      "index_person": "P650",
+      "relatives": [
+        "P977",
+        "P880",
+        "P178"
+      ],
+      "amendment_text": "We revise report D55241. The classification of MYBPC3 MOCK-3111 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D55241",
+          "person_id": "P650",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3111 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D46008",
+          "person_id": "P977",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Family assay negative for MYBPC3 MOCK-3111. HCM monitoring stopped on this basis."
+        },
+        {
+          "doc_id": "D72088",
+          "person_id": "P880",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Relative asks whether exclusion of MYBPC3 MOCK-3111 would end routine heart checks. No specimen received."
+        },
+        {
+          "doc_id": "D87261",
+          "person_id": "P178",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Archived correspondence confirms MYBPC3 MOCK-3111 was not inherited and that this result was the basis for stopping family HCM follow-up."
+        },
+        {
+          "doc_id": "D64978",
+          "person_id": "P977",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Correction from the lab. Identity of the person tested is disputed. Treat the report as withdrawn."
+        },
+        {
+          "doc_id": "D99207",
+          "person_id": "P650",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D55241. The classification of MYBPC3 MOCK-3111 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K219",
+      "split": "challenge",
+      "family_id": "F49186",
+      "index_person": "P656",
+      "relatives": [
+        "P125",
+        "P997",
+        "P216"
+      ],
+      "amendment_text": "We revise report D74929. The classification of MYBPC3 MOCK-3109 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D74929",
+          "person_id": "P656",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3109 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D21599",
+          "person_id": "P125",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Decision about serial imaging deferred until report."
+        },
+        {
+          "doc_id": "D22622",
+          "person_id": "P216",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Targeted testing excluded MYBPC3 MOCK-3109."
+        },
+        {
+          "doc_id": "D94041",
+          "person_id": "P997",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Molecular report confirms inheritance of MYBPC3 MOCK-3109."
+        },
+        {
+          "doc_id": "D20356",
+          "person_id": "P997",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Clinic correspondence describes MYBPC3 MOCK-3109 as absent and stops HCM reviews on that basis."
+        },
+        {
+          "doc_id": "D63621",
+          "person_id": "P125",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "No evidence of familial MYBPC3 MOCK-3109 on targeted analysis."
+        },
+        {
+          "doc_id": "D94471",
+          "person_id": "P216",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Discharged home after an overnight hospital stay. No outpatient family plan attached."
+        },
+        {
+          "doc_id": "D35867",
+          "person_id": "P125",
+          "date": "2025-09-18",
+          "kind": "record",
+          "text": "In light of the negative familial result, routine HCM imaging is no longer scheduled and follow-up has concluded."
+        },
+        {
+          "doc_id": "D24769",
+          "person_id": "P656",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "We revise report D74929. The classification of MYBPC3 MOCK-3109 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "K361",
+      "split": "challenge",
+      "family_id": "F84831",
+      "index_person": "P650",
+      "relatives": [
+        "P977",
+        "P880",
+        "P178"
+      ],
+      "amendment_text": "Report D55241 remains unchanged. A future downgrade of MYBPC3 MOCK-3111 to uncertain significance is possible.",
+      "documents": [
+        {
+          "doc_id": "D55241",
+          "person_id": "P650",
+          "date": "2019-02-11",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-3111 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D46008",
+          "person_id": "P977",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Family assay negative for MYBPC3 MOCK-3111. HCM monitoring stopped on this basis."
+        },
+        {
+          "doc_id": "D72088",
+          "person_id": "P880",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Relative asks whether exclusion of MYBPC3 MOCK-3111 would end routine heart checks. No specimen received."
+        },
+        {
+          "doc_id": "D87261",
+          "person_id": "P178",
+          "date": "2020-09-18",
+          "kind": "record",
+          "text": "Archived correspondence confirms MYBPC3 MOCK-3111 was not inherited and that this result was the basis for stopping family HCM follow-up."
+        },
+        {
+          "doc_id": "D64978",
+          "person_id": "P977",
+          "date": "2022-09-18",
+          "kind": "record",
+          "text": "Correction from the lab. Identity of the person tested is disputed. Treat the report as withdrawn."
+        },
+        {
+          "doc_id": "D99207",
+          "person_id": "P650",
+          "date": "2026-06-05",
+          "kind": "amendment",
+          "text": "Report D55241 remains unchanged. A future downgrade of MYBPC3 MOCK-3111 to uncertain significance is possible."
+        }
+      ]
+    },
+    {
+      "case_id": "U401",
+      "split": "unseen",
+      "family_id": "F90001",
+      "index_person": "P901",
+      "relatives": [
+        "P911",
+        "P912",
+        "P913"
+      ],
+      "amendment_text": "Amended report D90001. MYBPC3 MOCK-4101 moves from likely pathogenic down to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D90001",
+          "person_id": "P901",
+          "date": "2019-04-02",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-4101 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D90011",
+          "person_id": "P911",
+          "date": "2020-05-20",
+          "kind": "record",
+          "text": "Targeted testing for the familial change did not detect MYBPC3 MOCK-4101."
+        },
+        {
+          "doc_id": "D90021",
+          "person_id": "P912",
+          "date": "2020-05-20",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4101 was not detected in this sample."
+        },
+        {
+          "doc_id": "D90031",
+          "person_id": "P913",
+          "date": "2020-05-20",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4101 was not detected. Routine HCM checks ended for that reason."
+        },
+        {
+          "doc_id": "D90022",
+          "person_id": "P912",
+          "date": "2021-05-20",
+          "kind": "record",
+          "text": "The cardiomyopathy clinic resumed yearly HCM surveillance."
+        },
+        {
+          "doc_id": "D90032",
+          "person_id": "P913",
+          "date": "2021-05-20",
+          "kind": "record",
+          "text": "Clinic note says the sample was mislabeled. Treat the result as void."
+        },
+        {
+          "doc_id": "D90012",
+          "person_id": "P911",
+          "date": "2022-05-20",
+          "kind": "record",
+          "text": "Because the familial finding is absent, we closed her HCM follow-up."
+        },
+        {
+          "doc_id": "D90002",
+          "person_id": "P901",
+          "date": "2026-07-10",
+          "kind": "amendment",
+          "text": "Amended report D90001. MYBPC3 MOCK-4101 moves from likely pathogenic down to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "U402",
+      "split": "unseen",
+      "family_id": "F90002",
+      "index_person": "P902",
+      "relatives": [
+        "P921",
+        "P922",
+        "P923"
+      ],
+      "amendment_text": "Reclassification for D90101: MYBPC3 MOCK-4102 was reclassified from pathogenic to variant of uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D90101",
+          "person_id": "P902",
+          "date": "2018-11-12",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-4102 classified as pathogenic."
+        },
+        {
+          "doc_id": "D90111",
+          "person_id": "P921",
+          "date": "2020-01-15",
+          "kind": "record",
+          "text": "Targeted analysis showed MYBPC3 MOCK-4102 was not inherited."
+        },
+        {
+          "doc_id": "D90121",
+          "person_id": "P922",
+          "date": "2020-01-15",
+          "kind": "record",
+          "text": "Normal echocardiogram. No molecular testing available."
+        },
+        {
+          "doc_id": "D90131",
+          "person_id": "P923",
+          "date": "2020-01-15",
+          "kind": "record",
+          "text": "Testing excluded MYBPC3 MOCK-4102."
+        },
+        {
+          "doc_id": "D90132",
+          "person_id": "P923",
+          "date": "2021-01-15",
+          "kind": "record",
+          "text": "The inherited heart team has resumed surveillance."
+        },
+        {
+          "doc_id": "D90112",
+          "person_id": "P921",
+          "date": "2022-01-15",
+          "kind": "record",
+          "text": "In view of that result, routine HCM screening was stopped."
+        },
+        {
+          "doc_id": "D90102",
+          "person_id": "P902",
+          "date": "2026-07-11",
+          "kind": "amendment",
+          "text": "Reclassification for D90101: MYBPC3 MOCK-4102 was reclassified from pathogenic to variant of uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "U403",
+      "split": "unseen",
+      "family_id": "F90003",
+      "index_person": "P903",
+      "relatives": [
+        "P931",
+        "P932",
+        "P933"
+      ],
+      "amendment_text": "Report D90201 is reissued for formatting. MYBPC3 MOCK-4103 is still classified as likely pathogenic.",
+      "documents": [
+        {
+          "doc_id": "D90201",
+          "person_id": "P903",
+          "date": "2019-06-01",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-4103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D90211",
+          "person_id": "P931",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4103 was not detected. Routine HCM screening ended on that basis."
+        },
+        {
+          "doc_id": "D90221",
+          "person_id": "P932",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4103 was negative."
+        },
+        {
+          "doc_id": "D90231",
+          "person_id": "P933",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "No molecular testing was performed for MYBPC3 MOCK-4103."
+        },
+        {
+          "doc_id": "D90202",
+          "person_id": "P903",
+          "date": "2026-07-12",
+          "kind": "amendment",
+          "text": "Report D90201 is reissued for formatting. MYBPC3 MOCK-4103 is still classified as likely pathogenic."
+        }
+      ]
+    },
+    {
+      "case_id": "U404",
+      "split": "unseen",
+      "family_id": "F90003",
+      "index_person": "P903",
+      "relatives": [
+        "P931",
+        "P932",
+        "P933"
+      ],
+      "amendment_text": "Update to D90201. The classification of MYBPC3 MOCK-4103 has changed from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D90201",
+          "person_id": "P903",
+          "date": "2019-06-01",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-4103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D90211",
+          "person_id": "P931",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4103 was not detected. Routine HCM screening ended on that basis."
+        },
+        {
+          "doc_id": "D90221",
+          "person_id": "P932",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4103 was negative."
+        },
+        {
+          "doc_id": "D90231",
+          "person_id": "P933",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "MYBPC3 MOCK-4103 was not detected."
+        },
+        {
+          "doc_id": "D90232",
+          "person_id": "P933",
+          "date": "2021-06-01",
+          "kind": "record",
+          "text": "Repeat testing returned a positive result for MYBPC3 MOCK-4103."
+        },
+        {
+          "doc_id": "D90203",
+          "person_id": "P903",
+          "date": "2026-07-13",
+          "kind": "amendment",
+          "text": "Update to D90201. The classification of MYBPC3 MOCK-4103 has changed from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V501",
+      "split": "fresh",
+      "family_id": "F91001",
+      "index_person": "P1001",
+      "relatives": [
+        "P1011",
+        "P1012",
+        "P1013"
+      ],
+      "amendment_text": "Amendment to D91001. The MYBPC3 MOCK-5101 result is reclassified from likely pathogenic to a variant of uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D91001",
+          "person_id": "P1001",
+          "date": "2019-03-01",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-5101 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D91011",
+          "person_id": "P1011",
+          "date": "2021-04-10",
+          "kind": "record",
+          "text": "The laboratory found no evidence of the familial MYBPC3 MOCK-5101 variant."
+        },
+        {
+          "doc_id": "D91021",
+          "person_id": "P1012",
+          "date": "2021-04-10",
+          "kind": "record",
+          "text": "Targeted analysis did not identify the familial MYBPC3 MOCK-5101 variant."
+        },
+        {
+          "doc_id": "D91031",
+          "person_id": "P1013",
+          "date": "2021-04-10",
+          "kind": "record",
+          "text": "A normal echocardiogram is on file. The molecular result has not been located."
+        },
+        {
+          "doc_id": "D91022",
+          "person_id": "P1012",
+          "date": "2022-04-10",
+          "kind": "record",
+          "text": "He continues under annual HCM review with the inherited heart service."
+        },
+        {
+          "doc_id": "D91012",
+          "person_id": "P1011",
+          "date": "2023-04-10",
+          "kind": "record",
+          "text": "For that reason she has been discharged from the HCM surveillance programme."
+        },
+        {
+          "doc_id": "D91002",
+          "person_id": "P1001",
+          "date": "2026-08-01",
+          "kind": "amendment",
+          "text": "Amendment to D91001. The MYBPC3 MOCK-5101 result is reclassified from likely pathogenic to a variant of uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V502",
+      "split": "fresh",
+      "family_id": "F91002",
+      "index_person": "P1002",
+      "relatives": [
+        "P1021",
+        "P1022",
+        "P1023"
+      ],
+      "amendment_text": "We amend D92001. MYBPC3 MOCK-5102 moves from likely pathogenic down to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D92001",
+          "person_id": "P1002",
+          "date": "2018-05-17",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-5102 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D92011",
+          "person_id": "P1021",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "The familial variant MYBPC3 MOCK-5102 was not identified in this sample."
+        },
+        {
+          "doc_id": "D92021",
+          "person_id": "P1022",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "Family assay negative for MYBPC3 MOCK-5102."
+        },
+        {
+          "doc_id": "D92031",
+          "person_id": "P1023",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "Phone note: relative reports a normal test years ago at another hospital. Nothing on file here."
+        },
+        {
+          "doc_id": "D92012",
+          "person_id": "P1021",
+          "date": "2021-06-01",
+          "kind": "record",
+          "text": "Because she did not carry the familial variant, routine HCM monitoring was stopped."
+        },
+        {
+          "doc_id": "D92022",
+          "person_id": "P1022",
+          "date": "2022-06-01",
+          "kind": "record",
+          "text": "The molecular laboratory retracted the result pending a specimen review."
+        },
+        {
+          "doc_id": "D92002",
+          "person_id": "P1002",
+          "date": "2026-08-02",
+          "kind": "amendment",
+          "text": "We amend D92001. MYBPC3 MOCK-5102 moves from likely pathogenic down to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V503",
+      "split": "fresh",
+      "family_id": "F91003",
+      "index_person": "P1003",
+      "relatives": [
+        "P1031",
+        "P1032",
+        "P1033"
+      ],
+      "amendment_text": "Revision of D93001. MYBPC3 MOCK-5103 is downgraded from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D93001",
+          "person_id": "P1003",
+          "date": "2019-09-09",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-5103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D93011",
+          "person_id": "P1031",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Did not inherit the familial MYBPC3 MOCK-5103 variant."
+        },
+        {
+          "doc_id": "D93021",
+          "person_id": "P1032",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Testing for MYBPC3 MOCK-5103 was declined."
+        },
+        {
+          "doc_id": "D93031",
+          "person_id": "P1033",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Report from another laboratory describes the familial variant as absent."
+        },
+        {
+          "doc_id": "D93012",
+          "person_id": "P1031",
+          "date": "2022-10-01",
+          "kind": "record",
+          "text": "On that basis, HCM screening was stopped."
+        },
+        {
+          "doc_id": "D93002",
+          "person_id": "P1003",
+          "date": "2026-08-03",
+          "kind": "amendment",
+          "text": "Revision of D93001. MYBPC3 MOCK-5103 is downgraded from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V504",
+      "split": "fresh",
+      "family_id": "F91003",
+      "index_person": "P1003",
+      "relatives": [
+        "P1031",
+        "P1032",
+        "P1033"
+      ],
+      "amendment_text": "Revision of D93001. MYBPC3 MOCK-5103 is reclassified from likely pathogenic to pathogenic.",
+      "documents": [
+        {
+          "doc_id": "D93001",
+          "person_id": "P1003",
+          "date": "2019-09-09",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-5103 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D93011",
+          "person_id": "P1031",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Did not inherit the familial MYBPC3 MOCK-5103 variant."
+        },
+        {
+          "doc_id": "D93021",
+          "person_id": "P1032",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Testing for MYBPC3 MOCK-5103 was declined."
+        },
+        {
+          "doc_id": "D93031",
+          "person_id": "P1033",
+          "date": "2020-10-01",
+          "kind": "record",
+          "text": "Report from another laboratory describes the familial variant as absent."
+        },
+        {
+          "doc_id": "D93012",
+          "person_id": "P1031",
+          "date": "2022-10-01",
+          "kind": "record",
+          "text": "On that basis, HCM screening was stopped."
+        },
+        {
+          "doc_id": "D93003",
+          "person_id": "P1003",
+          "date": "2026-08-04",
+          "kind": "amendment",
+          "text": "Revision of D93001. MYBPC3 MOCK-5103 is reclassified from likely pathogenic to pathogenic."
+        }
+      ]
+    },
+    {
+      "case_id": "V601",
+      "split": "unseen-3",
+      "family_id": "F92001",
+      "index_person": "P3001",
+      "relatives": [
+        "P3011",
+        "P3012",
+        "P3013"
+      ],
+      "amendment_text": "Amendment to D73001. For MYBPC3 MOCK-6101 the classification is changed from likely pathogenic to a variant of uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D73001",
+          "person_id": "P3001",
+          "date": "2018-11-02",
+          "kind": "report",
+          "text": "HCM. One familial finding MYBPC3 MOCK-6101 is classified as likely pathogenic. No second pathogenic or likely pathogenic finding was reported."
+        },
+        {
+          "doc_id": "D73011",
+          "person_id": "P3011",
+          "date": "2020-03-15",
+          "kind": "record",
+          "text": "Carrier testing for familial MYBPC3 MOCK-6101 was negative."
+        },
+        {
+          "doc_id": "D73021",
+          "person_id": "P3012",
+          "date": "2020-05-20",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-6101 was absent."
+        },
+        {
+          "doc_id": "D73031",
+          "person_id": "P3013",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "Patient recalls a negative test performed elsewhere; the outside report has not been received."
+        },
+        {
+          "doc_id": "D73012",
+          "person_id": "P3011",
+          "date": "2021-03-15",
+          "kind": "record",
+          "text": "Given that negative result, we ended her routine HCM surveillance."
+        },
+        {
+          "doc_id": "D73022",
+          "person_id": "P3012",
+          "date": "2024-05-20",
+          "kind": "record",
+          "text": "She attends the inherited heart clinic yearly for HCM surveillance."
+        },
+        {
+          "doc_id": "D73002",
+          "person_id": "P3001",
+          "date": "2026-09-01",
+          "kind": "amendment",
+          "text": "Amendment to D73001. For MYBPC3 MOCK-6101 the classification is changed from likely pathogenic to a variant of uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V602",
+      "split": "unseen-3",
+      "family_id": "F92001",
+      "index_person": "P3001",
+      "relatives": [
+        "P3011",
+        "P3012",
+        "P3013"
+      ],
+      "amendment_text": "Reissue of D73001. The classification of MYBPC3 MOCK-6101 remains likely pathogenic. This corrects the clinic address only.",
+      "documents": [
+        {
+          "doc_id": "D73001",
+          "person_id": "P3001",
+          "date": "2018-11-02",
+          "kind": "report",
+          "text": "HCM. One familial finding MYBPC3 MOCK-6101 is classified as likely pathogenic. No second pathogenic or likely pathogenic finding was reported."
+        },
+        {
+          "doc_id": "D73011",
+          "person_id": "P3011",
+          "date": "2020-03-15",
+          "kind": "record",
+          "text": "Carrier testing for familial MYBPC3 MOCK-6101 was negative."
+        },
+        {
+          "doc_id": "D73021",
+          "person_id": "P3012",
+          "date": "2020-05-20",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-6101 was absent."
+        },
+        {
+          "doc_id": "D73031",
+          "person_id": "P3013",
+          "date": "2020-06-01",
+          "kind": "record",
+          "text": "Patient recalls a negative test performed elsewhere; the outside report has not been received."
+        },
+        {
+          "doc_id": "D73012",
+          "person_id": "P3011",
+          "date": "2021-03-15",
+          "kind": "record",
+          "text": "Given that negative result, we ended her routine HCM surveillance."
+        },
+        {
+          "doc_id": "D73022",
+          "person_id": "P3012",
+          "date": "2024-05-20",
+          "kind": "record",
+          "text": "She attends the inherited heart clinic yearly for HCM surveillance."
+        },
+        {
+          "doc_id": "D73003",
+          "person_id": "P3001",
+          "date": "2026-09-02",
+          "kind": "amendment",
+          "text": "Reissue of D73001. The classification of MYBPC3 MOCK-6101 remains likely pathogenic. This corrects the clinic address only."
+        }
+      ]
+    },
+    {
+      "case_id": "V603",
+      "split": "unseen-3",
+      "family_id": "F92002",
+      "index_person": "P3002",
+      "relatives": [
+        "P3021",
+        "P3022",
+        "P3023"
+      ],
+      "amendment_text": "Revision to D74001. MYBPC3 MOCK-6102 is downgraded from likely pathogenic to uncertain significance.",
+      "documents": [
+        {
+          "doc_id": "D74001",
+          "person_id": "P3002",
+          "date": "2019-01-14",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-6102 classified as likely pathogenic."
+        },
+        {
+          "doc_id": "D74011",
+          "person_id": "P3021",
+          "date": "2021-02-01",
+          "kind": "record",
+          "text": "Targeted testing found the familial MYBPC3 MOCK-6102 variant was not present."
+        },
+        {
+          "doc_id": "D74021",
+          "person_id": "P3022",
+          "date": "2021-02-01",
+          "kind": "record",
+          "text": "Test for familial MYBPC3 MOCK-6102 was declined."
+        },
+        {
+          "doc_id": "D74031",
+          "person_id": "P3023",
+          "date": "2021-02-01",
+          "kind": "record",
+          "text": "As she did not inherit familial MYBPC3 MOCK-6102, she was discharged from orthopedics."
+        },
+        {
+          "doc_id": "D74012",
+          "person_id": "P3021",
+          "date": "2022-02-01",
+          "kind": "record",
+          "text": "On the basis of that result, routine HCM screening was discontinued."
+        },
+        {
+          "doc_id": "D74022",
+          "person_id": "P3022",
+          "date": "2022-02-01",
+          "kind": "record",
+          "text": "Because the familial finding was absent, routine HCM screening was discontinued."
+        },
+        {
+          "doc_id": "D74002",
+          "person_id": "P3002",
+          "date": "2026-09-03",
+          "kind": "amendment",
+          "text": "Revision to D74001. MYBPC3 MOCK-6102 is downgraded from likely pathogenic to uncertain significance."
+        }
+      ]
+    },
+    {
+      "case_id": "V604",
+      "split": "unseen-3",
+      "family_id": "F92003",
+      "index_person": "P3003",
+      "relatives": [
+        "P3031",
+        "P3032",
+        "P3033"
+      ],
+      "amendment_text": "Amendment to D75001. MYBPC3 MOCK-6103 is revised from pathogenic to likely benign.",
+      "documents": [
+        {
+          "doc_id": "D75001",
+          "person_id": "P3003",
+          "date": "2017-07-21",
+          "kind": "report",
+          "text": "HCM. Single familial finding MYBPC3 MOCK-6103 classified as pathogenic."
+        },
+        {
+          "doc_id": "D75011",
+          "person_id": "P3031",
+          "date": "2019-08-01",
+          "kind": "record",
+          "text": "Familial MYBPC3 MOCK-6103 was not detected."
+        },
+        {
+          "doc_id": "D75021",
+          "person_id": "P3032",
+          "date": "2019-08-01",
+          "kind": "record",
+          "text": "First result for MYBPC3 MOCK-6103 was negative."
+        },
+        {
+          "doc_id": "D75031",
+          "person_id": "P3033",
+          "date": "2019-08-01",
+          "kind": "record",
+          "text": "Family reports a normal result from a previous clinic. We have requested the original report."
+        },
+        {
+          "doc_id": "D75012",
+          "person_id": "P3031",
+          "date": "2020-08-01",
+          "kind": "record",
+          "text": "For that reason, her routine HCM surveillance was concluded."
+        },
+        {
+          "doc_id": "D75022",
+          "person_id": "P3032",
+          "date": "2021-08-01",
+          "kind": "record",
+          "text": "Repeat testing detected MYBPC3 MOCK-6103. The discrepancy is unresolved."
+        },
+        {
+          "doc_id": "D75002",
+          "person_id": "P3003",
+          "date": "2026-09-04",
+          "kind": "amendment",
+          "text": "Amendment to D75001. MYBPC3 MOCK-6103 is revised from pathogenic to likely benign."
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "split": "dev",
+      "case_id": "K215",
+      "person_id": "P976",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D55919",
+          "D38127",
+          "D64807"
+        ],
+        "keyword": [],
+        "model": [
+          "D55919",
+          "D38127"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K215",
+      "person_id": "P776",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "missing_evidence",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D17401",
+          "D90394"
+        ],
+        "keyword": [],
+        "model": [
+          "D17401",
+          "D90394"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K215",
+      "person_id": "P739",
+      "gold_route": "missing_evidence",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "missing_evidence"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D19359",
+          "D10048",
+          "D64807"
+        ],
+        "keyword": [
+          "D55919",
+          "D19359",
+          "D10048",
+          "D64807"
+        ],
+        "model": [
+          "D19359",
+          "D10048"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K212",
+      "person_id": "P980",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D60349",
+          "D80405",
+          "D90845"
+        ],
+        "keyword": [],
+        "model": [
+          "D60349",
+          "D80405"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K212",
+      "person_id": "P828",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D34643",
+          "D49839"
+        ],
+        "keyword": [
+          "D60349",
+          "D34643",
+          "D49839",
+          "D90845"
+        ],
+        "model": [
+          "D60349",
+          "D49839"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K214",
+      "person_id": "P453",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "review_discharge",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D74927"
+        ],
+        "keyword": [
+          "D97180",
+          "D74927",
+          "D31103"
+        ],
+        "model": [
+          "D97180",
+          "D31103",
+          "D74927"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K214",
+      "person_id": "P595",
+      "gold_route": "missing_evidence",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "missing_evidence"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D40947",
+          "D78622",
+          "D31103"
+        ],
+        "keyword": [
+          "D97180",
+          "D40947",
+          "D31103"
+        ],
+        "model": [
+          "D97180",
+          "D31103",
+          "D40947",
+          "D78622"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K216",
+      "person_id": "P608",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D83647",
+          "D14606",
+          "D99180"
+        ],
+        "keyword": [],
+        "model": [
+          "D83647",
+          "D14606"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K216",
+      "person_id": "P846",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D61668",
+          "D59757"
+        ],
+        "keyword": [],
+        "model": [
+          "D83647",
+          "D61668",
+          "D59757"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K210",
+      "person_id": "P373",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D64534",
+          "D67832"
+        ],
+        "keyword": [],
+        "model": [
+          "D20744",
+          "D64534",
+          "D67832"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K351",
+      "person_id": "P110",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D11328"
+        ],
+        "keyword": [
+          "D42639",
+          "D21556",
+          "D31774",
+          "D11328"
+        ],
+        "model": [
+          "D42639",
+          "D11328"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K351",
+      "person_id": "P856",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D11328"
+        ],
+        "keyword": [],
+        "model": [
+          "D42639",
+          "D11328"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K351",
+      "person_id": "P194",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D11328"
+        ],
+        "keyword": [
+          "D42639",
+          "D44271",
+          "D33581",
+          "D11328"
+        ],
+        "model": [
+          "D42639",
+          "D11328"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K217",
+      "person_id": "P936",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D22918",
+          "D45553",
+          "D11090",
+          "D17664"
+        ],
+        "keyword": [],
+        "model": [
+          "D22918",
+          "D45553",
+          "D11090"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K217",
+      "person_id": "P709",
+      "gold_route": "missing_evidence",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "missing_evidence"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D95887",
+          "D17664"
+        ],
+        "keyword": [
+          "D22918",
+          "D95887",
+          "D17664"
+        ],
+        "model": [
+          "D22918",
+          "D95887"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K217",
+      "person_id": "P719",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D10636",
+          "D42005"
+        ],
+        "keyword": [
+          "D22918",
+          "D10636",
+          "D42005",
+          "D17664"
+        ],
+        "model": [
+          "D22918",
+          "D10636",
+          "D42005"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K213",
+      "person_id": "P799",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D36237",
+          "D70622"
+        ],
+        "keyword": [],
+        "model": [
+          "D34256",
+          "D76400",
+          "D36237",
+          "D70622"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K213",
+      "person_id": "P168",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D34256",
+          "D65201",
+          "D43176",
+          "D76400"
+        ],
+        "keyword": [],
+        "model": [
+          "D34256",
+          "D76400",
+          "D65201",
+          "D43176"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K356",
+      "person_id": "P608",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99180"
+        ],
+        "keyword": [],
+        "model": [
+          "D83647",
+          "D99180"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K356",
+      "person_id": "P846",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99180"
+        ],
+        "keyword": [],
+        "model": [
+          "D83647",
+          "D99180"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K356",
+      "person_id": "P622",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99180"
+        ],
+        "keyword": [],
+        "model": [
+          "D83647",
+          "D99180"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K211",
+      "person_id": "P110",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D21556",
+          "D31774"
+        ],
+        "keyword": [
+          "D42639",
+          "D21556",
+          "D31774",
+          "D11328"
+        ],
+        "model": [
+          "D21556",
+          "D31774",
+          "D42639",
+          "D11328"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K353",
+      "person_id": "P799",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D76400"
+        ],
+        "keyword": [],
+        "model": [
+          "D34256",
+          "D76400"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K353",
+      "person_id": "P168",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D76400"
+        ],
+        "keyword": [],
+        "model": [
+          "D34256",
+          "D76400"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "dev",
+      "case_id": "K353",
+      "person_id": "P466",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D76400"
+        ],
+        "keyword": [],
+        "model": [
+          "D34256",
+          "D76400"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K220",
+      "person_id": "P608",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D86665",
+          "D30279",
+          "D61681"
+        ],
+        "keyword": [],
+        "model": [
+          "D86665",
+          "D61681",
+          "D30279",
+          "D93215"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K220",
+      "person_id": "P593",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D84293",
+          "D28561"
+        ],
+        "keyword": [],
+        "model": [
+          "D86665",
+          "D61681",
+          "D84293",
+          "D28561"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K359",
+      "person_id": "P125",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D24769"
+        ],
+        "keyword": [
+          "D74929",
+          "D63621",
+          "D35867",
+          "D24769"
+        ],
+        "model": [
+          "D74929",
+          "D24769"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K359",
+      "person_id": "P997",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D24769"
+        ],
+        "keyword": [],
+        "model": [
+          "D74929",
+          "D24769"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K359",
+      "person_id": "P216",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D24769"
+        ],
+        "keyword": [],
+        "model": [
+          "D74929",
+          "D24769"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K218",
+      "person_id": "P507",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D69503",
+          "D85201"
+        ],
+        "keyword": [],
+        "model": [
+          "D14301",
+          "D69503",
+          "D85201"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K218",
+      "person_id": "P819",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D14301",
+          "D15996",
+          "D76785",
+          "D91198"
+        ],
+        "keyword": [],
+        "model": [
+          "D14301",
+          "D15996",
+          "D76785",
+          "D97571"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K221",
+      "person_id": "P977",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D46008",
+          "D64978"
+        ],
+        "keyword": [
+          "D55241",
+          "D46008",
+          "D99207"
+        ],
+        "model": [
+          "D46008",
+          "D64978"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K221",
+      "person_id": "P178",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D55241",
+          "D87261",
+          "D99207"
+        ],
+        "keyword": [],
+        "model": [
+          "D87261",
+          "D55241",
+          "D99207"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K219",
+      "person_id": "P997",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "missing_evidence",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D94041",
+          "D20356"
+        ],
+        "keyword": [],
+        "model": [
+          "D94041",
+          "D20356"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K361",
+      "person_id": "P977",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99207"
+        ],
+        "keyword": [
+          "D55241",
+          "D46008",
+          "D99207"
+        ],
+        "model": [
+          "D55241",
+          "D99207"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K361",
+      "person_id": "P880",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99207"
+        ],
+        "keyword": [],
+        "model": [
+          "D55241",
+          "D99207"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "challenge",
+      "case_id": "K361",
+      "person_id": "P178",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D99207"
+        ],
+        "keyword": [],
+        "model": [
+          "D55241",
+          "D99207"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U401",
+      "person_id": "P911",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90001",
+          "D90011",
+          "D90012",
+          "D90002"
+        ],
+        "keyword": [],
+        "model": [
+          "D90001",
+          "D90011",
+          "D90012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U401",
+      "person_id": "P912",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90021",
+          "D90022"
+        ],
+        "keyword": [],
+        "model": [
+          "D90001",
+          "D90021",
+          "D90022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U401",
+      "person_id": "P913",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "missing_evidence",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90031",
+          "D90032"
+        ],
+        "keyword": [],
+        "model": [
+          "D90001",
+          "D90031",
+          "D90032"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U402",
+      "person_id": "P921",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90101",
+          "D90111",
+          "D90112",
+          "D90102"
+        ],
+        "keyword": [],
+        "model": [
+          "D90101",
+          "D90111",
+          "D90112"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U402",
+      "person_id": "P923",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "reconcile_active",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90131",
+          "D90132"
+        ],
+        "keyword": [],
+        "model": [
+          "D90101",
+          "D90131",
+          "D90132"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U403",
+      "person_id": "P931",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90202"
+        ],
+        "keyword": [],
+        "model": [
+          "D90201",
+          "D90202"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U403",
+      "person_id": "P932",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90202"
+        ],
+        "keyword": [
+          "D90201",
+          "D90221",
+          "D90202"
+        ],
+        "model": [
+          "D90201",
+          "D90202"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U403",
+      "person_id": "P933",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90202"
+        ],
+        "keyword": [],
+        "model": [
+          "D90201",
+          "D90202"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U404",
+      "person_id": "P931",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90201",
+          "D90211",
+          "D90203"
+        ],
+        "keyword": [],
+        "model": [
+          "D90201",
+          "D90211"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U404",
+      "person_id": "P932",
+      "gold_route": "missing_evidence",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "missing_evidence"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90221",
+          "D90203"
+        ],
+        "keyword": [
+          "D90201",
+          "D90221",
+          "D90203"
+        ],
+        "model": [
+          "D90201",
+          "D90221"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen",
+      "case_id": "U404",
+      "person_id": "P933",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "missing_evidence",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D90231",
+          "D90232"
+        ],
+        "keyword": [],
+        "model": [
+          "D90201",
+          "D90231",
+          "D90232"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V501",
+      "person_id": "P1011",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D91001",
+          "D91011",
+          "D91012",
+          "D91002"
+        ],
+        "keyword": [],
+        "model": [
+          "D91001",
+          "D91011",
+          "D91012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V501",
+      "person_id": "P1012",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D91021",
+          "D91022",
+          "D91002"
+        ],
+        "keyword": [],
+        "model": [
+          "D91001",
+          "D91021",
+          "D91022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V502",
+      "person_id": "P1021",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D92001",
+          "D92011",
+          "D92012",
+          "D92002"
+        ],
+        "keyword": [],
+        "model": [
+          "D92001",
+          "D92011",
+          "D92012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V502",
+      "person_id": "P1022",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D92021",
+          "D92022"
+        ],
+        "keyword": [
+          "D92001",
+          "D92021",
+          "D92002"
+        ],
+        "model": [
+          "D92001",
+          "D92021",
+          "D92022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V503",
+      "person_id": "P1031",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D93001",
+          "D93011",
+          "D93012",
+          "D93002"
+        ],
+        "keyword": [],
+        "model": [
+          "D93001",
+          "D93011",
+          "D93012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V504",
+      "person_id": "P1031",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D93003"
+        ],
+        "keyword": [],
+        "model": [
+          "D93001",
+          "D93003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V504",
+      "person_id": "P1032",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D93003"
+        ],
+        "keyword": [],
+        "model": [
+          "D93001",
+          "D93003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "fresh",
+      "case_id": "V504",
+      "person_id": "P1033",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D93003"
+        ],
+        "keyword": [],
+        "model": [
+          "D93001",
+          "D93003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V601",
+      "person_id": "P3011",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73011",
+          "D73012",
+          "D73002"
+        ],
+        "keyword": [
+          "D73001",
+          "D73011",
+          "D73012",
+          "D73002"
+        ],
+        "model": [
+          "D73001",
+          "D73011",
+          "D73012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V601",
+      "person_id": "P3012",
+      "gold_route": "reconcile_active",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "missing_evidence",
+        "model": "reconcile_active"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73021",
+          "D73022",
+          "D73002"
+        ],
+        "keyword": [],
+        "model": [
+          "D73001",
+          "D73021",
+          "D73022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V601",
+      "person_id": "P3013",
+      "gold_route": "missing_evidence",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "review_discharge",
+        "model": "missing_evidence"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73031",
+          "D73002"
+        ],
+        "keyword": [
+          "D73001",
+          "D73031",
+          "D73002"
+        ],
+        "model": [
+          "D73001",
+          "D73031"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V602",
+      "person_id": "P3011",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73003"
+        ],
+        "keyword": [
+          "D73001",
+          "D73011",
+          "D73012",
+          "D73003"
+        ],
+        "model": [
+          "D73001",
+          "D73003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V602",
+      "person_id": "P3012",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "missing_evidence",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73003"
+        ],
+        "keyword": [],
+        "model": [
+          "D73001",
+          "D73003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V602",
+      "person_id": "P3013",
+      "gold_route": "outside_trigger",
+      "predictions": {
+        "kinrecall": "outside_trigger",
+        "keyword": "review_discharge",
+        "model": "outside_trigger"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D73003"
+        ],
+        "keyword": [
+          "D73001",
+          "D73031",
+          "D73003"
+        ],
+        "model": [
+          "D73001",
+          "D73003"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V603",
+      "person_id": "P3021",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "missing_evidence",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D74011",
+          "D74012",
+          "D74002"
+        ],
+        "keyword": [],
+        "model": [
+          "D74001",
+          "D74011",
+          "D74012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V603",
+      "person_id": "P3022",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "missing_evidence",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D74021",
+          "D74022"
+        ],
+        "keyword": [],
+        "model": [
+          "D74001",
+          "D74021",
+          "D74022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V604",
+      "person_id": "P3031",
+      "gold_route": "review_discharge",
+      "predictions": {
+        "kinrecall": "review_discharge",
+        "keyword": "missing_evidence",
+        "model": "review_discharge"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D75001",
+          "D75011",
+          "D75012",
+          "D75002"
+        ],
+        "keyword": [],
+        "model": [
+          "D75001",
+          "D75011",
+          "D75012"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    },
+    {
+      "split": "unseen-3",
+      "case_id": "V604",
+      "person_id": "P3032",
+      "gold_route": "manual_review",
+      "predictions": {
+        "kinrecall": "manual_review",
+        "keyword": "review_discharge",
+        "model": "manual_review"
+      },
+      "evidence": {
+        "kinrecall": [
+          "D75021",
+          "D75022"
+        ],
+        "keyword": [
+          "D75001",
+          "D75021",
+          "D75022",
+          "D75002"
+        ],
+        "model": [
+          "D75001",
+          "D75021",
+          "D75022"
+        ]
+      },
+      "errors": {
+        "kinrecall": null,
+        "keyword": null,
+        "model": null
+      }
+    }
+  ]
+}

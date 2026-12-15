@@ -280,6 +280,193 @@ export type FakeBackend = {
   state: { amendmentText: string; tasks: Task[] };
 };
 
+const EVAL_REPORT = {
+  notice: "Local synthetic software tests. Cases are fictional.",
+  model_name: "accounts/fireworks/models/test-model",
+  model_settings: ["temperature=0", "reasoning_effort=low"],
+  methods: [
+    { key: "kinrecall", label: "KinRecall workflow", description: "Deterministic rules." },
+    { key: "keyword", label: "Keyword baseline", description: 'Variant plus "negative".' },
+    { key: "model", label: "Single model call", description: "One Fireworks call per case." },
+  ],
+  splits: [
+    {
+      name: "challenge",
+      label: "Challenge",
+      runs: 6,
+      families: 4,
+      decisions: 18,
+      provenance: "reused_after_tuning",
+      fresh_holdout: false,
+      flags: ["reused_after_tuning"],
+      note: "Reused after tuning; not a fresh holdout.",
+    },
+  ],
+  results: [
+    {
+      method: "kinrecall",
+      split: "challenge",
+      available: true,
+      unavailable_reason: null,
+      decisions: 18,
+      correct: 18,
+      tp: 4,
+      fp: 0,
+      fn: 0,
+      precision: 1.0,
+      recall: 1.0,
+      errors: 0,
+      error_details: [],
+      flags: ["reused_after_tuning"],
+      latency_samples: 30,
+      latency_median_ms: { value: 0.879, reason: null },
+      latency_max_ms: { value: 1.258, reason: null },
+      prompt_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      completion_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      total_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      cost_usd: { value: null, reason: "offline deterministic code; no inference cost" },
+    },
+    {
+      method: "keyword",
+      split: "challenge",
+      available: true,
+      unavailable_reason: null,
+      decisions: 18,
+      correct: 5,
+      tp: 1,
+      fp: 3,
+      fn: 3,
+      precision: 0.25,
+      recall: 0.25,
+      errors: 0,
+      error_details: [],
+      flags: ["reused_after_tuning"],
+      latency_samples: 30,
+      latency_median_ms: { value: 0.025, reason: null },
+      latency_max_ms: { value: 0.033, reason: null },
+      prompt_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      completion_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      total_tokens: { value: null, reason: "offline deterministic code; no model call" },
+      cost_usd: { value: null, reason: "offline deterministic code; no inference cost" },
+    },
+    {
+      method: "model",
+      split: "challenge",
+      available: true,
+      unavailable_reason: null,
+      decisions: 18,
+      correct: 9,
+      tp: 0,
+      fp: 1,
+      fn: 4,
+      precision: 0.0,
+      recall: 0.0,
+      errors: 1,
+      error_details: ["K221: invalid_response: reply repeats a person"],
+      flags: ["reused_after_tuning"],
+      latency_samples: 6,
+      latency_median_ms: { value: 4432.6, reason: null },
+      latency_max_ms: { value: 5585.3, reason: null },
+      prompt_tokens: { value: 3000, reason: null },
+      completion_tokens: { value: 11712, reason: null },
+      total_tokens: { value: 14712, reason: null },
+      cost_usd: {
+        value: null,
+        reason: "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK",
+      },
+    },
+  ],
+  paired: [
+    {
+      left: "K219",
+      right: "K359",
+      family_id: "F49186",
+      split: "challenge",
+      cases: [
+        {
+          case_id: "K219",
+          amendment_text: "We revise report D74929.",
+          routes: [
+            {
+              person_id: "P125",
+              gold: "review_discharge",
+              predictions: {
+                kinrecall: "review_discharge",
+                keyword: "review_discharge",
+                model: "missing_evidence",
+              },
+            },
+          ],
+        },
+        {
+          case_id: "K359",
+          amendment_text: "Update to D74929.",
+          routes: [
+            {
+              person_id: "P125",
+              gold: "outside_trigger",
+              predictions: {
+                kinrecall: "outside_trigger",
+                keyword: "review_discharge",
+                model: "missing_evidence",
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  failure_cases: [
+    {
+      case_id: "K219",
+      split: "challenge",
+      family_id: "F49186",
+      index_person: "P100",
+      relatives: ["P125"],
+      amendment_text: "We revise report D74929. The classification of MYBPC3 MOCK-3109 has changed from likely pathogenic to uncertain significance.",
+      documents: [
+        {
+          doc_id: "D74929",
+          person_id: "P100",
+          date: "2019-01-01",
+          kind: "report",
+          text: "Single familial finding MYBPC3 MOCK-3109 classified as likely pathogenic.",
+        },
+        {
+          doc_id: "D90001",
+          person_id: "P125",
+          date: "2020-01-01",
+          kind: "record",
+          text: "MYBPC3 MOCK-3109 was not detected. Routine HCM screening ended on that basis.",
+        },
+      ],
+    },
+  ],
+  failures: [
+    {
+      split: "challenge",
+      case_id: "K219",
+      person_id: "P125",
+      gold_route: "review_discharge",
+      predictions: {
+        kinrecall: "review_discharge",
+        keyword: "review_discharge",
+        model: "missing_evidence",
+      },
+      evidence: {
+        kinrecall: ["D74929", "D90001"],
+        keyword: ["D90001"],
+        model: ["D74929"],
+      },
+      errors: {
+        kinrecall: null,
+        keyword: null,
+        model: "invalid_response: reply repeats a person",
+      },
+    },
+  ],
+};
+
 export function createFakeBackend(): FakeBackend {
   const state = {
     amendmentText: AS_ISSUED,
@@ -456,6 +643,9 @@ export function createFakeBackend(): FakeBackend {
     const body = typeof init?.body === "string" ? init.body : null;
     calls.push({ method, path, body });
 
+    if (path === "/api/eval/report") {
+      return json(EVAL_REPORT);
+    }
     if (path === "/api/health") {
       return json({
         status: "ok",

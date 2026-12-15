@@ -1,0 +1,12 @@
+{"case_id": "V601", "person_id": "P3011", "route": "review_discharge", "rationale": "A negative familial test led to ending routine HCM surveillance.", "evidence": []}
+{"case_id": "V601", "person_id": "P3012", "route": "reconcile_active", "rationale": "Yearly HCM surveillance is documented, so no resumption request is needed.", "evidence": []}
+{"case_id": "V601", "person_id": "P3013", "route": "missing_evidence", "rationale": "A recalled negative test elsewhere is not a stored result or discharge.", "evidence": []}
+{"case_id": "V602", "person_id": "P3011", "route": "outside_trigger", "rationale": "The reissue keeps the classification unchanged, so the audit does not trigger.", "evidence": []}
+{"case_id": "V602", "person_id": "P3012", "route": "outside_trigger", "rationale": "The reissue keeps the classification unchanged, so the audit does not trigger.", "evidence": []}
+{"case_id": "V602", "person_id": "P3013", "route": "outside_trigger", "rationale": "The reissue keeps the classification unchanged, so the audit does not trigger.", "evidence": []}
+{"case_id": "V603", "person_id": "P3021", "route": "review_discharge", "rationale": "The familial variant was absent and screening was discontinued on that basis.", "evidence": []}
+{"case_id": "V603", "person_id": "P3022", "route": "manual_review", "rationale": "The discharge says the finding was absent while the stored test says testing was declined.", "evidence": []}
+{"case_id": "V603", "person_id": "P3023", "route": "missing_evidence", "rationale": "The discharge names orthopedics, not an HCM surveillance plan.", "evidence": []}
+{"case_id": "V604", "person_id": "P3031", "route": "review_discharge", "rationale": "The familial variant was not detected and routine HCM surveillance was concluded for that reason.", "evidence": []}
+{"case_id": "V604", "person_id": "P3032", "route": "manual_review", "rationale": "A repeat result detected the variant after an earlier negative, leaving an unresolved discrepancy.", "evidence": []}
+{"case_id": "V604", "person_id": "P3033", "route": "missing_evidence", "rationale": "A recalled normal result elsewhere is not a stored result or discharge.", "evidence": []}

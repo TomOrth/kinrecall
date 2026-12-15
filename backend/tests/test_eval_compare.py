@@ -15,6 +15,7 @@ from app.eval_compare import (
 ROOT = Path(__file__).resolve().parents[2]
 UNSEEN_DIR = ROOT / "eval-unseen"
 FRESH_DIR = ROOT / "eval-unseen-2"
+UNSEEN3_DIR = ROOT / "eval-unseen-3"
 
 
 def make_case(case_id: str = "T1", family: str = "FT1", base: int = 1) -> EvalCase:
@@ -140,14 +141,161 @@ def test_fresh_split_loads_four_new_runs():
     assert len({case.case_id for case in cases}) == 4
 
 
+def test_unseen3_split_loads_four_new_runs_over_three_families():
+    cases = load_split(UNSEEN3_DIR, "dev")
+
+    assert len(cases) == 4
+    assert sum(len(case.relatives) for case in cases) == 12
+    assert {case.family_id for case in cases} == {"F92001", "F92002", "F92003"}
+    assert len({case.case_id for case in cases}) == 4
+
+
 def test_unseen_families_do_not_overlap_the_supplied_archive():
-    splits = load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR)
+    splits = load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR)
     supplied = {
         case.family_id for case in splits["dev"].cases + splits["challenge"].cases
     }
     unseen = {case.family_id for case in splits["unseen"].cases}
     fresh = {case.family_id for case in splits["fresh"].cases}
+    unseen3 = {case.family_id for case in splits["unseen-3"].cases}
 
     assert not supplied & unseen
     assert not supplied & fresh
+    assert not supplied & unseen3
     assert not unseen & fresh
+    assert not unseen & unseen3
+    assert not fresh & unseen3
+
+
+def test_unavailable_model_row_marks_every_measure_explicitly():
+    from app.eval_compare import _unavailable_result
+
+    result = _unavailable_result("model", "dev", "no key")
+
+    assert result.available is False
+    assert result.unavailable_reason == "no key"
+    for measure in (
+        result.latency_median_ms,
+        result.latency_max_ms,
+        result.prompt_tokens,
+        result.completion_tokens,
+        result.total_tokens,
+        result.cost_usd,
+    ):
+        assert measure.value is None
+        assert measure.reason == "no key"
+
+
+def test_model_row_counts_errors_and_marks_unconfigured_cost_unavailable():
+    from app.eval_compare import _model_result
+    from app.eval_model import ModelCallResult
+    from app.eval_benchmark import Prediction
+
+    case = make_case()
+    answers = {
+        ("T1", "P1"): {"route": "review_discharge"},
+        ("T1", "P2"): {"route": "missing_evidence"},
+    }
+    predictions = [
+        Prediction(case_id="T1", person_id="P1", route="missing_evidence", evidence=[]),
+        Prediction(case_id="T1", person_id="P2", route="missing_evidence", evidence=[]),
+    ]
+    calls = [
+        ModelCallResult(
+            predictions=tuple(predictions),
+            error="invalid_response: bad reply",
+            latency_ms=12.5,
+            prompt_tokens=100,
+            completion_tokens=20,
+            total_tokens=120,
+        )
+    ]
+
+    result = _model_result("dev", (case,), predictions, answers, calls, None, ())
+
+    assert result.available is True
+    assert result.correct == 1
+    assert result.errors == 1
+    assert "invalid_response" in result.error_details[0]
+    assert result.prompt_tokens.value == 100
+    assert result.total_tokens.value == 120
+    assert result.cost_usd.value is None
+    assert "price" in (result.cost_usd.reason or "")
+    assert result.latency_median_ms.value == 12.5
+
+
+def test_split_info_flags_challenge_reuse_and_fresh_repeats():
+    from app.eval_compare import split_info
+
+    infos = {info.name: info for info in split_info(load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR))}
+
+    assert infos["dev"].provenance == "iteration"
+    assert infos["challenge"].provenance == "reused_after_tuning"
+    assert "reused_after_tuning" in infos["challenge"].flags
+    assert infos["challenge"].fresh_holdout is False
+    assert "reused_after_reading" in infos["unseen"].flags
+    assert "repeat_run_not_fresh_holdout" in infos["fresh"].flags
+    assert infos["fresh"].fresh_holdout is False
+    assert "scored once" in infos["fresh"].note
+    assert infos["unseen-3"].fresh_holdout is True
+    assert "fresh_at_pr2_freeze" in infos["unseen-3"].flags
+    rerun = {info.name: info for info in split_info(load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR), rerun=True)}
+    assert rerun["unseen-3"].fresh_holdout is False
+    assert "repeat_run_not_fresh_holdout" in rerun["unseen-3"].flags
+
+
+def test_failures_carry_the_case_documents_for_inspection():
+    from app.eval_compare import build_failures, load_splits
+    from app.eval_benchmark import Prediction
+
+    loaded = load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR)
+    case = make_case()
+    splits = {
+        name: type(data)(name, data.eval_dir, data.scorer_split, data.file_prefix, ())
+        for name, data in loaded.items()
+    }
+    splits["dev"] = type(loaded["dev"])(
+        "dev", loaded["dev"].eval_dir, "dev", "dev", (case,)
+    )
+    answers = {
+        "dev": {
+            ("T1", "P1"): {"route": "review_discharge"},
+            ("T1", "P2"): {"route": "missing_evidence"},
+        },
+        "challenge": {},
+        "unseen": {},
+        "fresh": {},
+        "unseen-3": {},
+    }
+    predictions = {
+        "dev": {
+            "kinrecall": [
+                Prediction(case_id="T1", person_id="P1", route="missing_evidence", evidence=[]),
+                Prediction(case_id="T1", person_id="P2", route="missing_evidence", evidence=[]),
+            ],
+            "keyword": [
+                Prediction(case_id="T1", person_id="P1", route="review_discharge", evidence=["D11"]),
+                Prediction(case_id="T1", person_id="P2", route="missing_evidence", evidence=[]),
+            ],
+            "model": [],
+        },
+        "challenge": {"kinrecall": [], "keyword": [], "model": []},
+        "unseen": {"kinrecall": [], "keyword": [], "model": []},
+        "fresh": {"kinrecall": [], "keyword": [], "model": []},
+        "unseen-3": {"kinrecall": [], "keyword": [], "model": []},
+    }
+
+    failure_cases, failures = build_failures(
+        splits, predictions, answers, {"dev": {"T1": "call failed"}}
+    )
+
+    assert [failure.person_id for failure in failures] == ["P1", "P2"]
+    failure = failures[0]
+    assert failure.predictions["kinrecall"] == "missing_evidence"
+    assert failure.predictions["keyword"] == "review_discharge"
+    assert failure.predictions["model"] is None
+    assert failure.errors["model"] == "call failed"
+    assert len(failure_cases) == 1
+    assert failure_cases[0].case_id == "T1"
+    assert failure_cases[0].amendment_text.startswith("We revise report")
+    assert [doc.doc_id for doc in failure_cases[0].documents] == ["D11", "D13", "D14", "D12"]
