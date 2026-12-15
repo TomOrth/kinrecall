@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: "jsdom",
+      // The browser suite in `e2e/` belongs to Playwright, not to vitest.
+      include: ["src/**/*.test.{ts,tsx}"],
     },
   };
 });

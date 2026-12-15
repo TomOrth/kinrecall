@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * The counselor's flow, in a real browser against the real API.
+ *
+ * It answers issue #10's acceptance criteria in order: why Maya appeared, what
+ * Eli's and Jo's records show instead, that a different variant removes the
+ * match, and that an assignment survives a reload.
+ */
+test("a counselor can verify every link and assign the review", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByText("Synthetic demo data.")).toBeVisible();
+
+  const tree = page.getByTestId("family-tree");
+  await expect(tree.getByRole("button", { name: "Parent, Source case" })).toBeVisible();
+  await expect(tree.getByRole("button", { name: "Maya, Review discharge" })).toBeVisible();
+
+  await expect(page.getByTestId("gate-verdict")).toHaveAttribute(
+    "data-status",
+    "qualifies",
+  );
+  const wording = page.getByTestId("wording");
+  await expect(wording).toContainText("likely pathogenic");
+  await expect(wording).toContainText("variant of uncertain significance");
+
+  const maya = page.getByTestId("review-F17-P2");
+  await expect(maya.getByTestId("route-label")).toHaveText("Review prior discharge");
+  for (const citation of ["R1", "R2", "R3", "A1"]) {
+    await expect(maya.getByRole("button", { name: citation, exact: true })).toBeVisible();
+  }
+
+  await expect(page.getByTestId("review-F17-P3").getByTestId("route-label")).toHaveText(
+    "Reconcile existing care",
+  );
+  await expect(page.getByTestId("review-F17-P4").getByTestId("route-label")).toHaveText(
+    "Request evidence",
+  );
+
+  await maya.getByRole("button", { name: "R3", exact: true }).click();
+  const source = page.getByTestId("document-text");
+  await expect(source).toContainText("discharged her from routine HCM surveillance");
+  await expect(page.getByTestId("quote").first()).toContainText(
+    "discharged her from routine HCM",
+  );
+
+  await page.getByRole("button", { name: "Same gene · V18" }).click();
+  await expect(page.getByTestId("gate-reason")).toHaveText("Different finding");
+  await expect(page.getByTestId("no-match")).toBeVisible();
+  await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");
+  await expect(page.getByTestId("wording")).toContainText("V18");
+
+  await page.getByRole("button", { name: "As issued · V17" }).click();
+  await expect(page.getByTestId("worklist-count")).toHaveText("3 relatives");
+
+  await maya.getByRole("button", { name: "Assign review" }).click();
+  await maya.getByRole("textbox", { name: "Owner", exact: true }).fill("Inherited heart service");
+  await maya.getByRole("textbox", { name: "Reviewer", exact: true }).fill("Dr Ada Chen");
+  await maya.getByRole("button", { name: "Record decision" }).click();
+
+  const task = page.getByTestId("task-F17-P2");
+  await expect(task).toContainText("Inherited heart service");
+  await expect(task.getByTestId("task-decision")).toHaveText("assign");
+  await expect(task).toContainText("Assigned by Dr Ada Chen");
+
+  await page.reload();
+
+  const reloaded = page.getByTestId("task-F17-P2");
+  await expect(reloaded).toContainText("Inherited heart service");
+  await expect(reloaded).toContainText("Assigned by Dr Ada Chen");
+  await expect(
+    page.getByTestId("review-F17-P2").getByTestId("review-task"),
+  ).toContainText("Inherited heart service");
+
+  await page.getByRole("button", { name: "F71 · isolation" }).click();
+  await expect(page.getByTestId("no-amendment")).toBeVisible();
+  await expect(page.getByTestId("worklist-count")).toHaveText("0 relatives");
+  await expect(page.getByTestId("review-F17-P2")).toHaveCount(0);
+});

@@ -12,6 +12,8 @@ predictions-*.jsonl
 node_modules/
 dist/
 .vite/
+test-results/
+playwright-report/
 
 # Local environment and secrets
 .env

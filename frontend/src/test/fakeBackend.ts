@@ -1,0 +1,503 @@
+/**
+ * A recorded stand-in for the API, for the UI tests.
+ *
+ * The route engine, the gate and the task history live in the backend, where
+ * `backend/tests` pins them. This double returns the responses the real server
+ * gives for the F17 fixtures, so a UI test exercises the app's rendering and
+ * its request sequence without re-implementing a clinical decision in
+ * JavaScript. `frontend/e2e` runs the same flow against the real stack.
+ */
+
+import type { ReviewDecision, Route } from "../api";
+
+const AS_ISSUED =
+  "Amendment to R1. For family F17, MYBPC3 finding V17 is revised from likely " +
+  "pathogenic to a variant of uncertain significance. This replaces the " +
+  "classification issued 2019-03-05.";
+
+const V18_AMENDMENT = AS_ISSUED.replaceAll("V17", "V18");
+
+const TEXTS: Record<string, string> = {
+  R1:
+    "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic. " +
+    "No second pathogenic or likely pathogenic finding was reported.",
+  R2: "Targeted familial analysis for V17 was negative.",
+  R3:
+    "As she did not inherit familial finding V17, we have discharged her from " +
+    "routine HCM surveillance.",
+  R4: "Familial V17 was absent. Routine family screening ended on this basis.",
+  R5:
+    "He has since resumed regular HCM surveillance with our inherited heart " +
+    "service.",
+  R6: "Family recalls a normal test elsewhere. We have requested the original report.",
+  A1: AS_ISSUED,
+};
+
+const RECORDS: Record<
+  string,
+  {
+    personId: string | null;
+    documentType: string;
+    recordDate: string;
+    quotes: [string, string[]][];
+  }
+> = {
+  R1: {
+    personId: "F17-P1",
+    documentType: "lab_report",
+    recordDate: "2019-03-05",
+    quotes: [
+      [
+        "Our finding V17 in MYBPC3 is classified as likely pathogenic.",
+        ["variant_key", "classification"],
+      ],
+      [
+        "No second pathogenic or likely pathogenic finding was reported.",
+        ["additional_findings_status"],
+      ],
+    ],
+  },
+  R2: {
+    personId: "F17-P2",
+    documentType: "test_result",
+    recordDate: "2020-07-13",
+    quotes: [["Targeted familial analysis for V17 was negative.", ["variant_key", "test_result"]]],
+  },
+  R3: {
+    personId: "F17-P2",
+    documentType: "discharge_letter",
+    recordDate: "2020-08-04",
+    quotes: [
+      [
+        "As she did not inherit familial finding V17, we have discharged her from " +
+          "routine HCM surveillance.",
+        ["variant_key", "plan", "stated_reason"],
+      ],
+    ],
+  },
+  R4: {
+    personId: "F17-P3",
+    documentType: "discharge_letter",
+    recordDate: "2021-02-18",
+    quotes: [
+      [
+        "Familial V17 was absent. Routine family screening ended on this basis.",
+        ["plan", "stated_reason"],
+      ],
+    ],
+  },
+  R5: {
+    personId: "F17-P3",
+    documentType: "clinic_note",
+    recordDate: "2025-04-09",
+    quotes: [
+      [
+        "He has since resumed regular HCM surveillance with our inherited heart service.",
+        ["plan"],
+      ],
+    ],
+  },
+  R6: {
+    personId: "F17-P4",
+    documentType: "letter",
+    recordDate: "2021-12-01",
+    quotes: [
+      [
+        "Family recalls a normal test elsewhere. We have requested the original report.",
+        ["plan"],
+      ],
+    ],
+  },
+  A1: {
+    personId: null,
+    documentType: "amendment",
+    recordDate: "2026-12-14",
+    quotes: [
+      [
+        "Amendment to R1. For family F17, MYBPC3 finding V17 is revised from likely " +
+          "pathogenic to a variant of uncertain significance.",
+        ["variant_key", "previous_classification", "revised_classification"],
+      ],
+    ],
+  },
+};
+
+const PEOPLE = [
+  { person_id: "F17-P1", family_id: "F17", display_name: "Parent" },
+  { person_id: "F17-P2", family_id: "F17", display_name: "Maya" },
+  { person_id: "F17-P3", family_id: "F17", display_name: "Eli" },
+  { person_id: "F17-P4", family_id: "F17", display_name: "Jo" },
+];
+
+const LINKS = [
+  { person_id: "F17-P2", relative_person_id: "F17-P1", relationship: "child_of" },
+  { person_id: "F17-P3", relative_person_id: "F17-P1", relationship: "child_of" },
+  { person_id: "F17-P4", relative_person_id: "F17-P1", relationship: "child_of" },
+];
+
+const DOCUMENTS = Object.entries(RECORDS)
+  .filter(([recordId]) => recordId !== "A1")
+  .map(([recordId, record]) => ({
+    document_id: recordId,
+    family_id: "F17",
+    person_id: record.personId,
+    document_type: record.documentType,
+    document_date: record.recordDate,
+    source_location: `seed/f17#${recordId}`,
+    laboratory_id: recordId === "R1" || recordId === "R2" ? "LAB-HCM-01" : null,
+  }));
+
+const ROUTED: Record<string, { route: Route; reason: string; citations: string[] }> = {
+  "F17-P2": {
+    route: "review_discharge",
+    reason:
+      "the record states the amended finding was absent and a discharge from HCM " +
+      "surveillance that rested on it, with no later plan",
+    citations: ["R1", "R2", "R3", "A1"],
+  },
+  "F17-P3": {
+    route: "reconcile_active",
+    reason:
+      "care already resumed after the discharge, so the review stays open and no " +
+      "resumption request is needed",
+    citations: ["R4", "R5"],
+  },
+  "F17-P4": {
+    route: "missing_evidence",
+    reason:
+      "the record asks for the original report, so the result it describes is not stored",
+    citations: ["R6", "A1"],
+  },
+};
+
+type Task = {
+  task_id: string;
+  family_id: string;
+  amendment_id: string;
+  person_id: string;
+  review_type: Route;
+  owner: string;
+  reviewer: string;
+  decision: ReviewDecision;
+  source_refs: string[];
+  evidence: {
+    reference: { document_id: string; quote: string; locator: string; span: null };
+    kind: "report" | "amendment";
+    record_date: string;
+  }[];
+  created_at: string;
+  updated_at: string;
+  history: {
+    task_id: string;
+    action: "assigned" | "replaced";
+    reviewer: string;
+    owner: string;
+    decision: ReviewDecision;
+    source_refs: string[];
+    evidence: never[];
+    recorded_at: string;
+    superseded_at: string | null;
+  }[];
+};
+
+export type FakeBackend = {
+  fetch: typeof fetch;
+  calls: { method: string; path: string; body: string | null }[];
+  state: { amendmentText: string; tasks: Task[] };
+};
+
+export function createFakeBackend(): FakeBackend {
+  const state = { amendmentText: AS_ISSUED, tasks: [] as Task[] };
+  const calls: { method: string; path: string; body: string | null }[] = [];
+
+  const qualified = () => ({
+    gate: {
+      amendment_id: "A1",
+      status: "qualifies",
+      reason: null,
+      detail: null,
+      amendment_finding: "V17",
+      report_finding: "V17",
+      amendment_previous_classification: "likely pathogenic",
+      amendment_revised_classification: "variant of uncertain significance",
+      report_classification: "likely pathogenic",
+      amendment_laboratory: "LAB-HCM-01",
+      report_laboratory: "LAB-HCM-01",
+    },
+    reviews: Object.entries(ROUTED).map(([personId, routed]) => ({
+      person_id: personId,
+      route: routed.route,
+      reason: routed.reason,
+      citations: routed.citations,
+      task_id:
+        state.tasks.find((task) => task.person_id === personId)?.task_id ?? null,
+    })),
+    issues: [],
+  });
+
+  const mismatched = () => ({
+    gate: {
+      amendment_id: "A1",
+      status: "outside_trigger",
+      reason: "finding_mismatch",
+      detail: "the amendment revises V18, the report states V17",
+      amendment_finding: "V18",
+      report_finding: "V17",
+      amendment_previous_classification: "likely pathogenic",
+      amendment_revised_classification: "variant of uncertain significance",
+      report_classification: "likely pathogenic",
+      amendment_laboratory: "LAB-HCM-01",
+      report_laboratory: "LAB-HCM-01",
+    },
+    reviews: state.tasks.map((task) => ({
+      person_id: task.person_id,
+      route: task.review_type,
+      reason:
+        "an assigned review for this relative stays open; the current input no " +
+        "longer routes it this way",
+      citations: task.source_refs,
+      task_id: task.task_id,
+    })),
+    issues: [],
+  });
+
+  const unreadable = () => ({
+    gate: {
+      amendment_id: "A1",
+      status: "outside_trigger",
+      reason: "incomplete_extraction",
+      detail: "the amendment could not be read as a typed event",
+      amendment_finding: null,
+      report_finding: null,
+      amendment_previous_classification: null,
+      amendment_revised_classification: null,
+      report_classification: null,
+      amendment_laboratory: "LAB-HCM-01",
+      report_laboratory: null,
+    },
+    reviews: [],
+    issues: [
+      {
+        code: "unsupported_fixture",
+        record_id: "A1",
+        field: null,
+        detail: "no recorded draft for A1 with this content",
+      },
+    ],
+  });
+
+  const preview = () => {
+    const body = {
+      amendment_id: "A1",
+      family_id: "F17",
+      ...(state.amendmentText === AS_ISSUED
+        ? qualified()
+        : state.amendmentText === V18_AMENDMENT
+          ? mismatched()
+          : unreadable()),
+    };
+    return body;
+  };
+
+  const evidence = (recordId: string) => {
+    const record = RECORDS[recordId];
+    const text = recordId === "A1" ? state.amendmentText : TEXTS[recordId];
+    const quotes = record.quotes
+      .map(([quote, claims]) => {
+        const start = text.indexOf(quote);
+        return start < 0
+          ? null
+          : { start, end: start + quote.length, quote, claims };
+      })
+      .filter((quote) => quote !== null);
+    return {
+      record_id: recordId,
+      record_kind: recordId === "A1" ? "amendment" : "report",
+      document_type: record.documentType,
+      record_date: record.recordDate,
+      person_id: record.personId,
+      laboratory_id: "LAB-HCM-01",
+      text,
+      quotes,
+      issues: [],
+    };
+  };
+
+  const json = (payload: unknown, status = 200) => ({
+    ok: status < 400,
+    status,
+    json: async () => payload,
+  });
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body = typeof init?.body === "string" ? init.body : null;
+    calls.push({ method, path, body });
+
+    if (path === "/api/health") {
+      return json({
+        status: "ok",
+        service: "kinrecall-api",
+        version: "0.1.0",
+        database: "ok",
+      });
+    }
+    if (path === "/api/families/F17/roster") {
+      return json({ family_id: "F17", people: PEOPLE, links: LINKS });
+    }
+    if (path === "/api/families/F71/roster") {
+      return json({
+        family_id: "F71",
+        people: [
+          { person_id: "F71-P1", family_id: "F71", display_name: "Isolation relative" },
+        ],
+        links: [],
+      });
+    }
+    if (path === "/api/families/F17/documents") {
+      return json(DOCUMENTS);
+    }
+    if (path === "/api/families/F71/documents") {
+      return json([]);
+    }
+    if (path === "/api/families/F17/amendments") {
+      return json([
+        {
+          amendment_id: "A1",
+          family_id: "F17",
+          names_report_id: "R1",
+          status: state.amendmentText === AS_ISSUED ? "staged" : "uploaded",
+          document_date: "2026-12-14",
+          source_location: "seed/f17#A1",
+          laboratory_id: "LAB-HCM-01",
+        },
+      ]);
+    }
+    if (path === "/api/families/F71/amendments") {
+      return json([]);
+    }
+    if (path === "/api/families/F17/amendments/A1") {
+      return json({
+        amendment_id: "A1",
+        family_id: "F17",
+        names_report_id: "R1",
+        status: state.amendmentText === AS_ISSUED ? "staged" : "uploaded",
+        document_date: "2026-12-14",
+        source_location: "seed/f17#A1",
+        laboratory_id: "LAB-HCM-01",
+        original_text: state.amendmentText,
+      });
+    }
+    if (path === "/api/families/F17/amendments/A1/versions") {
+      return json([
+        {
+          version_id: "as-issued",
+          label: "As issued · V17",
+          detail: "The amendment the lab sent.",
+          text: AS_ISSUED,
+        },
+        {
+          version_id: "v18",
+          label: "Same gene · V18",
+          detail: "A different finding in the same gene.",
+          text: V18_AMENDMENT,
+        },
+      ]);
+    }
+    if (path === "/api/families/F17/amendments/A1/text" && method === "PUT") {
+      state.amendmentText = String(JSON.parse(body ?? "{}").text ?? "");
+      return json({
+        amendment_id: "A1",
+        family_id: "F17",
+        names_report_id: "R1",
+        status: "uploaded",
+        document_date: "2026-12-14",
+        source_location: "seed/f17#A1",
+        laboratory_id: "LAB-HCM-01",
+        original_text: state.amendmentText,
+      });
+    }
+    if (path === "/api/families/F17/previews" && method === "POST") {
+      return json(preview());
+    }
+    if (path === "/api/families/F71/reviews" && method === "GET") {
+      return json([]);
+    }
+    if (path === "/api/families/F17/reviews" && method === "GET") {
+      return json(state.tasks);
+    }
+    if (path === "/api/families/F17/reviews" && method === "POST") {
+      const sent = JSON.parse(body ?? "{}");
+      const citations =
+        ROUTED[String(sent.person_id)]?.citations ?? [];
+      const existing = state.tasks.find(
+        (task) => task.person_id === sent.person_id,
+      );
+      const recordedAt = "2026-12-15T10:00:00+00:00";
+      if (existing !== undefined) {
+        existing.decision = sent.decision;
+        existing.owner = sent.owner;
+        existing.reviewer = sent.reviewer;
+        existing.updated_at = recordedAt;
+        existing.history.push({
+          task_id: existing.task_id,
+          action: "replaced",
+          reviewer: sent.reviewer,
+          owner: sent.owner,
+          decision: sent.decision,
+          source_refs: existing.source_refs,
+          evidence: [],
+          recorded_at: recordedAt,
+          superseded_at: null,
+        });
+        return json(existing);
+      }
+      const task: Task = {
+        task_id: `A1-${sent.person_id}-${sent.review_type}`,
+        family_id: "F17",
+        amendment_id: "A1",
+        person_id: sent.person_id,
+        review_type: sent.review_type,
+        owner: sent.owner,
+        reviewer: sent.reviewer,
+        decision: sent.decision,
+        source_refs: citations,
+        evidence: citations.map((recordId) => ({
+          reference: {
+            document_id: recordId,
+            quote: TEXTS[recordId] ?? "",
+            locator: "document",
+            span: null,
+          },
+          kind: recordId === "A1" ? "amendment" : "report",
+          record_date: RECORDS[recordId].recordDate,
+        })),
+        created_at: recordedAt,
+        updated_at: recordedAt,
+        history: [
+          {
+            task_id: `A1-${sent.person_id}-${sent.review_type}`,
+            action: "assigned",
+            reviewer: sent.reviewer,
+            owner: sent.owner,
+            decision: sent.decision,
+            source_refs: citations,
+            evidence: [],
+            recorded_at: recordedAt,
+            superseded_at: null,
+          },
+        ],
+      };
+      state.tasks.push(task);
+      return json(task);
+    }
+    const record = /^\/api\/families\/F17\/records\/([^/]+)\/evidence$/.exec(path);
+    if (record !== null) {
+      return json(evidence(record[1]));
+    }
+    return json({ code: "not_found", detail: `no fake route for ${method} ${path}` }, 404);
+  }) as typeof fetch;
+
+  return { fetch: fetchImpl, calls, state };
+}
