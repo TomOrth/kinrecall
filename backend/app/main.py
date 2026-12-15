@@ -18,6 +18,7 @@ from app.access import (
     resolve_scope,
 )
 from app.config import Settings
+from app.model import build_extractor
 from app.review import ReviewPreview, preview_amendment
 from app.schemas import FamilyExport, HealthResponse, PreviewRequest
 
@@ -108,12 +109,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def preview(
         body: PreviewRequest,
         family_id: str,
+        request: Request,
         connection: sqlite3.Connection = Depends(get_connection),
     ):
         """Preview one amendment. The amendment is authorized before the gate runs."""
         resolve_scope(connection, family_id=family_id, amendment_id=body.amendment_id)
         return preview_amendment(
-            connection, amendment_id=body.amendment_id, family_id=family_id
+            connection,
+            amendment_id=body.amendment_id,
+            family_id=family_id,
+            extractor=build_extractor(request.app.state.settings),
         )
 
     @app.get(

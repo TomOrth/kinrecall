@@ -3,6 +3,10 @@
 Recorded 2026-12-15, before the matching engine exists. `#6` compares its V18
 result against the V18 failure below.
 
+> Status after `#6`: cases `02`, `09` and `10` pass, and cases `01` and `03`
+> to `08` still fail, now on the per-relative route assertions `#7` owns.
+> `docs/issue-06-gate.md` records the current run.
+
 ## What the tests pin down
 
 `backend/app/review.py` holds the contract. One amendment goes in, one

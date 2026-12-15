@@ -49,6 +49,32 @@ ORTHOPEDIC_R3 = (
     "As she did not inherit familial finding V17, we have discharged her "
     "from orthopedics."
 )
+#: A letter that muses about a revision without making one. It states no prior
+#: or revised classification, so the gate has no completed revision to match.
+HYPOTHETICAL_AMENDMENT = (
+    "If familial finding V17 were reclassified as a variant of uncertain "
+    "significance, relatives discharged on that basis would need renewed "
+    "screening. This letter is a planning note and makes no change to report R1."
+)
+#: A public database entry. It reports what a database lists, and says the
+#: laboratory's own report stands as issued, so it revises nothing.
+DATABASE_UPDATE_AMENDMENT = (
+    "Public database update dated 2026-12-10. MYBPC3 finding V17 is now listed "
+    "as a variant of uncertain significance. This entry does not revise our "
+    "report R1, which stands as issued 2019-03-05."
+)
+#: A real revision whose stated prior classification is not the one R1 states.
+PRIOR_CLASSIFICATION_AMENDMENT = (
+    "Amendment to R1. For family F17, MYBPC3 finding V17 is revised from "
+    "pathogenic to a variant of uncertain significance. This replaces the "
+    "classification issued 2019-03-05."
+)
+#: R1 without the sentence about further findings, so the report is silent.
+SILENT_R1 = "HCM panel. Our finding V17 in MYBPC3 is classified as likely pathogenic."
+#: R1 whose copy leaves the question of a second finding open.
+AMBIGUOUS_R1 = (
+    f"{SILENT_R1} Whether a second finding was reported is unclear from this copy."
+)
 
 
 def fixture_key(record_id: str, text: str) -> FixtureKey:
@@ -180,6 +206,38 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
         previous_classification="likely pathogenic",
         revised_classification="likely pathogenic",
         quotes=[FORMAT_ONLY_AMENDMENT],
+    ),
+    fixture_key("A1", HYPOTHETICAL_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R1",
+        quotes=[HYPOTHETICAL_AMENDMENT],
+    ),
+    fixture_key("A1", DATABASE_UPDATE_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R1",
+        quotes=[DATABASE_UPDATE_AMENDMENT],
+    ),
+    fixture_key("A1", PRIOR_CLASSIFICATION_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R1",
+        previous_classification="pathogenic",
+        revised_classification="variant of uncertain significance",
+        quotes=[
+            "Amendment to R1.",
+            "MYBPC3 finding V17 is revised from pathogenic to a variant of "
+            "uncertain significance.",
+        ],
+    ),
+    fixture_key("R1", SILENT_R1): ExtractionDraft(
+        variant_key="V17",
+        classification="likely pathogenic",
+        quotes=[SILENT_R1],
+    ),
+    fixture_key("R1", AMBIGUOUS_R1): ExtractionDraft(
+        variant_key="V17",
+        classification="likely pathogenic",
+        additional_findings_status="ambiguous",
+        quotes=[AMBIGUOUS_R1],
     ),
 }
 

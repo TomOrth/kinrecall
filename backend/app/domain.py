@@ -53,6 +53,13 @@ NON_CAUSAL_CLASSIFICATIONS = (
     "likely benign",
 )
 
+#: The revision the single-variant workflow triggers on: a finding the report
+#: called pathogenic or likely pathogenic, revised to a classification that no
+#: longer supports the family screening decision. A change inside either list,
+#: such as pathogenic to likely pathogenic, is not this revision.
+DOWNGRADE_FROM = ("pathogenic", "likely pathogenic")
+DOWNGRADE_TO = ("variant of uncertain significance", "likely benign", "benign")
+
 #: How a report describes findings beyond the one it was issued about.
 #: `none_documented` is the report stating that no other causal finding was
 #: reported. `not_stated` is silence, which is not the same claim.
@@ -250,11 +257,28 @@ class AmendmentEvent(BaseModel):
         return self
 
 
-def _normalized_laboratory(value: str | None) -> str | None:
-    """One laboratory key, or None when the record names no laboratory."""
+def normalize_term(value: str | None) -> str | None:
+    """One stated term as it compares, or None when the record states nothing.
+
+    Laboratory keys and classifications both arrive from several systems with
+    padding and casing differences, so one normalization rule serves both. A
+    blank string is absence, never a value that could match another blank.
+    """
     if value is None:
         return None
     return " ".join(value.split()).casefold() or None
+
+
+def is_trigger_downgrade(*, previous: str | None, revised: str | None) -> bool:
+    """Whether one revision is the downgrade the single-variant rule triggers on.
+
+    Both classifications must be stated. An unknown term is not a downgrade,
+    so an amendment the domain cannot read leaves the workflow closed.
+    """
+    return (
+        normalize_term(previous) in DOWNGRADE_FROM
+        and normalize_term(revised) in DOWNGRADE_TO
+    )
 
 
 def match_laboratory(
@@ -265,7 +289,7 @@ def match_laboratory(
     Two absent keys are `unknown`, not `same`. A missing identity cannot
     prove the records agree, and the gate must defer rather than assume it.
     """
-    left, right = _normalized_laboratory(amendment), _normalized_laboratory(report)
+    left, right = normalize_term(amendment), normalize_term(report)
     if left is None or right is None:
         return "unknown"
     return "same" if left == right else "different"
