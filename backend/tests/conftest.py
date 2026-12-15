@@ -1,0 +1,106 @@
+"""Offline fixtures for the amendment review contract.
+
+Each test gets its own temporary SQLite file seeded from the demo fixtures.
+No network call, no model call, no wall clock.
+"""
+
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app import db
+from app.seed import seed_database
+
+
+@pytest.fixture
+def database_path(tmp_path: Path) -> Path:
+    path = tmp_path / "kinrecall.db"
+    db.initialize(path)
+    with db.connect(path) as connection:
+        seed_database(connection)
+    return path
+
+
+@pytest.fixture
+def connection(database_path: Path):
+    connection = db.connect(database_path)
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+@pytest.fixture
+def replace_report(connection: sqlite3.Connection):
+    """Swap one stored document's verbatim text, as a counselor editing input would."""
+
+    def _replace(document_id: str, text: str) -> None:
+        cursor = connection.execute(
+            "UPDATE reports SET original_text = ? WHERE document_id = ?",
+            (text, document_id),
+        )
+        assert cursor.rowcount == 1, f"{document_id} is not in the demo history"
+        connection.commit()
+
+    return _replace
+
+
+@pytest.fixture
+def add_report(connection: sqlite3.Connection):
+    """Store one more document, in any family."""
+
+    def _add(
+        *,
+        document_id: str,
+        family_id: str,
+        person_id: str,
+        document_type: str,
+        document_date: date,
+        text: str,
+    ) -> None:
+        connection.execute(
+            "INSERT INTO reports (document_id, family_id, person_id, document_type, "
+            "document_date, original_text, source_location) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                document_id,
+                family_id,
+                person_id,
+                document_type,
+                document_date.isoformat(),
+                text,
+                f"tests#{document_id}",
+            ),
+        )
+        connection.commit()
+
+    return _add
+
+
+@pytest.fixture
+def replace_amendment(connection: sqlite3.Connection):
+    """Swap the amendment text, as a second lab letter would."""
+
+    def _replace(amendment_id: str, text: str) -> None:
+        cursor = connection.execute(
+            "UPDATE amendments SET original_text = ? WHERE amendment_id = ?",
+            (text, amendment_id),
+        )
+        assert cursor.rowcount == 1, f"{amendment_id} is not in the demo history"
+        connection.commit()
+
+    return _replace
+
+
+@pytest.fixture
+def drop_reports(connection: sqlite3.Connection):
+    """Remove documents from the history so one relative stands alone."""
+
+    def _drop(*document_ids: str) -> None:
+        for document_id in document_ids:
+            connection.execute("DELETE FROM reports WHERE document_id = ?", (document_id,))
+        connection.commit()
+
+    return _drop
