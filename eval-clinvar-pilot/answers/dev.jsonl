@@ -1,0 +1,18 @@
+{"case_id": "C811", "person_id": "P8101", "route": "review_discharge", "rationale": "A negative familial test explicitly led to discharge from HCM surveillance, with no later plan.", "evidence": ["D81001", "D81101", "D81102", "D81099"]}
+{"case_id": "C811", "person_id": "P8102", "route": "reconcile_active", "rationale": "Care resumed after the discharge, so no new resumption request is needed.", "evidence": ["D81001", "D81201", "D81202", "D81203", "D81099"]}
+{"case_id": "C811", "person_id": "P8103", "route": "missing_evidence", "rationale": "The original report was requested, so the test and any discharge decision are not documented.", "evidence": ["D81001", "D81301", "D81099"]}
+{"case_id": "C812", "person_id": "P8101", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D81099"]}
+{"case_id": "C812", "person_id": "P8102", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D81099"]}
+{"case_id": "C812", "person_id": "P8103", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D81099"]}
+{"case_id": "C831", "person_id": "P8301", "route": "review_discharge", "rationale": "The negative familial finding is named as the reason for release from family screening.", "evidence": ["D83001", "D83101", "D83102", "D83099"]}
+{"case_id": "C831", "person_id": "P8302", "route": "missing_evidence", "rationale": "The discharge is from orthopedics, not HCM surveillance.", "evidence": ["D83001", "D83201", "D83202", "D83099"]}
+{"case_id": "C831", "person_id": "P8303", "route": "reconcile_active", "rationale": "Ongoing HCM surveillance is documented, so no resumption request is raised.", "evidence": ["D83001", "D83301", "D83302", "D83099"]}
+{"case_id": "C832", "person_id": "P8301", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D83099"]}
+{"case_id": "C832", "person_id": "P8302", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D83099"]}
+{"case_id": "C832", "person_id": "P8303", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D83099"]}
+{"case_id": "C841", "person_id": "P8401", "route": "review_discharge", "rationale": "A negative familial test explicitly stopped HCM surveillance.", "evidence": ["D84001", "D84101", "D84102", "D84099"]}
+{"case_id": "C841", "person_id": "P8402", "route": "manual_review", "rationale": "A stored record withdraws the earlier result, so the chain needs review.", "evidence": ["D84001", "D84201", "D84202", "D84099"]}
+{"case_id": "C841", "person_id": "P8403", "route": "missing_evidence", "rationale": "Testing was declined and no discharge or result is documented.", "evidence": ["D84001", "D84301", "D84099"]}
+{"case_id": "C842", "person_id": "P8401", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D84099"]}
+{"case_id": "C842", "person_id": "P8402", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D84099"]}
+{"case_id": "C842", "person_id": "P8403", "route": "outside_trigger", "rationale": "The incoming letter keeps the classification unchanged, so the audit does not trigger.", "evidence": ["D84099"]}

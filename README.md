@@ -110,7 +110,7 @@ Assigning a review records the reviewer, the owner and the decision. The decisio
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
-`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set. `docs/issue-12-walkthrough.md` records the usability walkthrough, the label revisions and the unanswered access and comprehension assumptions. `docs/issue-14-evaluation.md` records the single-model-call comparison and the compact Evaluation view.
+`docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set. `docs/issue-12-walkthrough.md` records the usability walkthrough, the label revisions and the unanswered access and comprehension assumptions. `docs/issue-14-evaluation.md` records the single-model-call comparison and the compact Evaluation view. `docs/issue-15-clinvar-pilot.md` records the ClinVar-inspired synthetic pilot, its provenance and its separate results.
 
 The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
 
@@ -202,6 +202,13 @@ The baseline searches the same family-scoped records for the index variant key p
 
 `#14` adds a third comparator: one Fireworks chat completion per isolated synthetic family case with the same family-scoped documents and five-route schema, and no answer key, case ID or family ID in the prompt. A dev-only 2x2 bakeoff in `backend/app/eval_model_bakeoff.py` selected the grouped prompt layout with `reasoning_effort=low`; the control layout stays available for comparison. The comparison writes `docs/eval-report.json` and the app serves it at `GET /api/eval/report`. Open `Evaluation` in the top bar to read split provenance flags, per-method routes correct, prior-discharge counts, errors, latency, tokens and cost, the paired changes and an expandable list of failures with each case's amendment and documents. A measure that was not taken renders as `unavailable` with its reason, never as zero. Offline methods have no model tokens or inference cost; the model's cost stays unavailable until both `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` and `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` are set. `eval-unseen-3/` is the third unseen split, authored after the grouped prompt was frozen and scored once; `--rerun` flips its flag to a repeat run. `docs/issue-14-evaluation.md` records the bakeoff, the run, the model that actually ran, the paired results and the limits.
 
+`#15` adds a separate 5-family ClinVar-inspired pilot in `eval-clinvar-pilot/`. Real historical reclassification events are recorded in `provenance.json` as inspiration, structured family facts and expected routes live in `facts.json`, and `backend/app/eval_clinvar.py` renders the varied notes and runs the pilot. The pilot results are reported separately in `docs/issue-15-clinvar-pilot.md` and are not mixed into the supplied or unseen splits.
+
+```sh
+cd backend
+uv run python -m app.eval_clinvar --write --run
+```
+
 ## Extract typed facts
 
 `backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
@@ -275,7 +282,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 | Command | Checks |
 | --- | --- |
-| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py`, the single model call comparator and prompt variants in `tests/test_eval_model.py`, the dev-only bakeoff in `tests/test_eval_model_bakeoff.py`, the evaluation report endpoint in `tests/test_eval_report_api.py`, plus the chain reliance cases in `tests/test_chain_reliance.py` |
+| `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py`, the single model call comparator and prompt variants in `tests/test_eval_model.py`, the dev-only bakeoff in `tests/test_eval_model_bakeoff.py`, the evaluation report endpoint in `tests/test_eval_report_api.py`, the ClinVar snapshot comparison in `tests/test_clinvar_archive.py`, the ClinVar-inspired pilot provenance, facts, pairing and scope checks in `tests/test_eval_clinvar.py`, plus the chain reliance cases in `tests/test_chain_reliance.py` |
 | `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 | `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
@@ -299,6 +306,8 @@ backend/app/eval_keyword.py  Keyword baseline: variant key plus the literal word
 backend/app/eval_model.py   Single model call comparator: prompts, route schema and reply parsing
 backend/app/eval_model_bakeoff.py  Dev-only 2x2 prompt/setting bakeoff
 backend/app/eval_report.py  The compact evaluation report shape, writer and reader
+backend/app/clinvar_archive.py  Stream two ClinVar snapshots and find matching reclassifications
+backend/app/eval_clinvar.py  Validate, render and run the ClinVar-inspired synthetic pilot
 backend/app/extraction.py   One document in, one typed event or its issues out, and one record's quote spans
 backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
 backend/app/fireworks.py    Fireworks structured-output adapter
@@ -315,6 +324,7 @@ eval/                       The supplied KinRecall-Eval archive: inputs, answers
 eval-unseen/                Fresh unseen paraphrase split, its labels and a copy of score.py
 eval-unseen-2/              Second fresh split, authored after the iteration 2 rule freeze
 eval-unseen-3/              Third unseen split, authored after the grouped prompt freeze
+eval-clinvar-pilot/         ClinVar-inspired synthetic pilot: provenance, facts, inputs, answers and report
 frontend/src/m3-tokens.css  Generated Material 3 tokens: colour, type, shape, state, motion
 frontend/scripts/m3-tokens.mjs  The generator, and the five seeds
 frontend/src/api.ts         Typed fetch, response parsing and the API error

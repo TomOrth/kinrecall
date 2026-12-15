@@ -1,0 +1,236 @@
+{
+  "pilot": "clinvar-historical-reclassification",
+  "retrieved_on": "2026-12-15",
+  "purpose": "Pilot provenance for synthetic KinRecall families inspired by historical ClinVar reclassification events. Public classifications are kept separate from the fictional lab-issued amendments in the pilot.",
+  "method": "Streamed two monthly ClinVar submission_summary archives, filtered to an HCM gene set, indexed by SCV base accession, and compared rows requiring the same VariationID, gene, submitter, submitted phenotype and reported phenotype. Only pathogenic or likely pathogenic to uncertain significance, likely benign or benign transitions were selected. Version-only changes were excluded and counted.",
+  "selection_rules": [
+    "Same SCV base accession in both snapshots.",
+    "Same VariationID, gene, submitter, submitted phenotype and reported phenotype.",
+    "Classification before in Pathogenic, Likely pathogenic or Pathogenic/Likely pathogenic.",
+    "Classification after in Uncertain significance, Likely benign or Benign.",
+    "Exclude version-only changes where the SCV version moved and the classification did not."
+  ],
+  "archives": [
+    {
+      "label": "before",
+      "url": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "release_date": "2024-01-04",
+      "bytes": 211364657,
+      "md5": "3094767f1d0d0f16f87e9f15bc297536"
+    },
+    {
+      "label": "after",
+      "url": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "release_date": "2024-12-05",
+      "bytes": 282193602,
+      "md5": "ea57f46765a5e15e5cf1e3230be4c025"
+    }
+  ],
+  "current_variant_lookup": {
+    "source": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=clinvar",
+    "looked_up_on": "2026-12-15",
+    "note": "Current variant titles only. Classification provenance comes from the archived snapshots, not this lookup.",
+    "variants": {
+      "181127": {
+        "title": "NM_000256.3(MYBPC3):c.2429G>T (p.Arg810Leu)",
+        "accession": "VCV000181127",
+        "accession_version": "VCV000181127.19",
+        "obj_type": "single nucleotide variant",
+        "germline_classification": {
+          "description": "Conflicting classifications of pathogenicity",
+          "last_evaluated": "2024/06/07 00:00",
+          "review_status": "criteria provided, conflicting classifications"
+        }
+      },
+      "181011": {
+        "title": "NM_000256.3(MYBPC3):c.3541C>G (p.Pro1181Ala)",
+        "accession": "VCV000181011",
+        "accession_version": "VCV000181011.4",
+        "obj_type": "single nucleotide variant",
+        "germline_classification": {
+          "description": "Uncertain significance",
+          "last_evaluated": "2025/10/02 00:00",
+          "review_status": "criteria provided, single submitter"
+        }
+      },
+      "42909": {
+        "title": "NM_000257.4(MYH7):c.2502C>G (p.Phe834Leu)",
+        "accession": "VCV000042909",
+        "accession_version": "VCV000042909.8",
+        "obj_type": "single nucleotide variant",
+        "germline_classification": {
+          "description": "Uncertain significance",
+          "last_evaluated": "2025/01/15 00:00",
+          "review_status": "criteria provided, multiple submitters, no conflicts"
+        }
+      },
+      "177677": {
+        "title": "NC_000011.10:g.47332282_47332306del",
+        "accession": "VCV000177677",
+        "accession_version": "VCV000177677.37",
+        "obj_type": "Deletion",
+        "germline_classification": {
+          "description": "Conflicting classifications of pathogenicity",
+          "last_evaluated": "2025/03/03 00:00",
+          "review_status": "criteria provided, conflicting classifications"
+        }
+      },
+      "636828": {
+        "title": "NM_000257.4(MYH7):c.1164G>A (p.Met388Ile)",
+        "accession": "VCV000636828",
+        "accession_version": "VCV000636828.12",
+        "obj_type": "single nucleotide variant",
+        "germline_classification": {
+          "description": "Uncertain significance",
+          "last_evaluated": "2024/07/30 00:00",
+          "review_status": "criteria provided, multiple submitters, no conflicts"
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "event_id": "E1",
+      "gene": "MYBPC3",
+      "variation_id": "181127",
+      "variant_title": "NM_000256.3(MYBPC3):c.2429G>T (p.Arg810Leu)",
+      "scv_before": "SCV000208379.12",
+      "scv_after": "SCV000208379.13",
+      "submitter": "GeneDx",
+      "submitted_phenotype": "Not Provided",
+      "reported_phenotype": "C3661900:not provided",
+      "classification_before": "Likely pathogenic",
+      "classification_after": "Uncertain significance",
+      "date_last_evaluated_before": "Jan 26, 2017",
+      "date_last_evaluated_after": "Jan 17, 2024",
+      "review_status_after": "criteria provided, single submitter",
+      "source_archive_before": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "source_archive_after": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "inspiration": "Used only for the gene, the classification transition and the historical dates. The family, laboratory, variant key, relatives, documents and routes are synthetic and fictional."
+    },
+    {
+      "event_id": "E2",
+      "gene": "MYBPC3",
+      "variation_id": "181011",
+      "variant_title": "NM_000256.3(MYBPC3):c.3541C>G (p.Pro1181Ala)",
+      "scv_before": "SCV000208178.9",
+      "scv_after": "SCV000208178.10",
+      "submitter": "GeneDx",
+      "submitted_phenotype": "Not Provided",
+      "reported_phenotype": "C3661900:not provided",
+      "classification_before": "Likely pathogenic",
+      "classification_after": "Uncertain significance",
+      "date_last_evaluated_before": "Mar 06, 2012",
+      "date_last_evaluated_after": "Jul 26, 2024",
+      "review_status_after": "criteria provided, single submitter",
+      "source_archive_before": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "source_archive_after": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "inspiration": "Used only for the gene, the classification transition and the historical dates. The family, laboratory, variant key, relatives, documents and routes are synthetic and fictional."
+    },
+    {
+      "event_id": "E3",
+      "gene": "MYH7",
+      "variation_id": "42909",
+      "variant_title": "NM_000257.4(MYH7):c.2502C>G (p.Phe834Leu)",
+      "scv_before": "SCV000059449.6",
+      "scv_after": "SCV000059449.7",
+      "submitter": "Laboratory for Molecular Medicine, Mass General Brigham Personalized Medicine",
+      "submitted_phenotype": "Orphanet:ORPHA217569",
+      "reported_phenotype": "C0007194:Hypertrophic cardiomyopathy",
+      "classification_before": "Likely pathogenic",
+      "classification_after": "Uncertain significance",
+      "date_last_evaluated_before": "Apr 04, 2014",
+      "date_last_evaluated_after": "Feb 27, 2024",
+      "review_status_after": "criteria provided, single submitter",
+      "source_archive_before": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "source_archive_after": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "inspiration": "Used only for the gene, the classification transition and the historical dates. The family, laboratory, variant key, relatives, documents and routes are synthetic and fictional."
+    },
+    {
+      "event_id": "E4",
+      "gene": "MYBPC3",
+      "variation_id": "177677",
+      "variant_title": "NC_000011.10:g.47332282_47332306del",
+      "scv_before": "SCV002517748.1",
+      "scv_after": "SCV002517748.2",
+      "submitter": "Mendelics",
+      "submitted_phenotype": "OMIM:115197",
+      "reported_phenotype": "C1861862:Hypertrophic cardiomyopathy 4",
+      "classification_before": "Pathogenic",
+      "classification_after": "Likely benign",
+      "date_last_evaluated_before": "May 04, 2022",
+      "date_last_evaluated_after": "Oct 31, 2024",
+      "review_status_after": "criteria provided, single submitter",
+      "source_archive_before": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "source_archive_after": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "inspiration": "Used only for the gene, the classification transition and the historical dates. The family, laboratory, variant key, relatives, documents and routes are synthetic and fictional."
+    },
+    {
+      "event_id": "E5",
+      "gene": "MYH7",
+      "variation_id": "636828",
+      "variant_title": "NM_000257.4(MYH7):c.1164G>A (p.Met388Ile)",
+      "scv_before": "SCV004013628.1",
+      "scv_after": "SCV004013628.2",
+      "submitter": "3billion",
+      "submitted_phenotype": "OMIM:192600",
+      "reported_phenotype": "C3495498:Hypertrophic cardiomyopathy 1",
+      "classification_before": "Likely pathogenic",
+      "classification_after": "Uncertain significance",
+      "date_last_evaluated_before": "-",
+      "date_last_evaluated_after": "Jul 30, 2024",
+      "review_status_after": "criteria provided, single submitter",
+      "source_archive_before": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-01.txt.gz",
+      "source_archive_after": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/2024/submission_summary_2024-12.txt.gz",
+      "inspiration": "Used only for the gene, the classification transition and the historical dates. The family, laboratory, variant key, relatives, documents and routes are synthetic and fictional."
+    }
+  ],
+  "exclusions": {
+    "version_only_changes": 67300,
+    "other_excluded_changes": 1110,
+    "version_only_examples": [
+      {
+        "scv": "SCV000023432.1",
+        "variation_id": "3126",
+        "gene": "KCNQ1",
+        "submitter": "OMIM",
+        "clinical_significance": "Pathogenic"
+      },
+      {
+        "scv": "SCV000028977.7",
+        "variation_id": "8278",
+        "gene": "CAV3",
+        "submitter": "OMIM",
+        "clinical_significance": "Uncertain significance"
+      },
+      {
+        "scv": "SCV000030205.3",
+        "variation_id": "9386",
+        "gene": "SCN5A",
+        "submitter": "OMIM",
+        "clinical_significance": "Pathogenic"
+      },
+      {
+        "scv": "SCV000030213.4",
+        "variation_id": "9393",
+        "gene": "SCN5A",
+        "submitter": "OMIM",
+        "clinical_significance": "risk factor"
+      },
+      {
+        "scv": "SCV000030214.4",
+        "variation_id": "9393",
+        "gene": "SCN5A",
+        "submitter": "OMIM",
+        "clinical_significance": "Pathogenic"
+      }
+    ],
+    "rule": "A version-only change has a different SCV version and the same classification, so it is not a lab amendment event."
+  },
+  "pilot_selection": {
+    "families": 5,
+    "runs": 10,
+    "decisions": 30,
+    "note": "Small pilot only. The issue says consider 100-250 families only after the pilot passes."
+  }
+}
