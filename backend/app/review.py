@@ -263,6 +263,13 @@ def _verdict(
     )
 
 
+def _stopped(
+    facts: GateFacts, reason: GateReason, detail: str
+) -> tuple[AmendmentGate, GateFacts]:
+    """One outside_trigger answer, with the facts it was read from."""
+    return _verdict(facts, "outside_trigger", reason, detail), facts
+
+
 def _gate(
     connection: sqlite3.Connection,
     *,
@@ -300,38 +307,26 @@ def _gate(
         ).event,
     )
     if facts.amendment is None:
-        return (
-            _verdict(
-                facts,
-                "outside_trigger",
-                "incomplete_extraction",
-                "the amendment could not be read as a typed event",
-            ),
+        return _stopped(
             facts,
+            "incomplete_extraction",
+            "the amendment could not be read as a typed event",
         )
 
     report_id = facts.amendment.names_report_id
     if report_id is None:
-        return (
-            _verdict(
-                facts,
-                "outside_trigger",
-                "report_mismatch",
-                "the amendment names no report, so it revises nothing",
-            ),
+        return _stopped(
             facts,
+            "report_mismatch",
+            "the amendment names no report, so it revises nothing",
         )
     try:
         report = scope.read_document(report_id)
     except (ConflictingIdentity, RecordNotFound):
-        return (
-            _verdict(
-                facts,
-                "outside_trigger",
-                "report_mismatch",
-                f"report {report_id} is not in the selected family",
-            ),
+        return _stopped(
             facts,
+            "report_mismatch",
+            f"report {report_id} is not in the selected family",
         )
 
     facts = replace(
@@ -340,21 +335,17 @@ def _gate(
         report=extract_report(scope, report_id, extractor=extractor).event,
     )
     if facts.report is None:
-        return (
-            _verdict(
-                facts,
-                "outside_trigger",
-                "incomplete_extraction",
-                f"report {report_id} could not be read as a typed event",
-            ),
+        return _stopped(
             facts,
+            "incomplete_extraction",
+            f"report {report_id} could not be read as a typed event",
         )
 
     for check in GATE_CHECKS:
         verdict = check(facts)
         if verdict is not None:
             reason, detail = verdict
-            return _verdict(facts, "outside_trigger", reason, detail), facts
+            return _stopped(facts, reason, detail)
     return _verdict(facts, "qualifies"), facts
 
 
