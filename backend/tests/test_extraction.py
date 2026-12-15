@@ -434,7 +434,7 @@ def test_fixture_versions_follow_amendment_content(
 def test_unknown_fixture_content_is_an_explicit_issue(
     connection: sqlite3.Connection, replace_report
 ):
-    replace_report(R2, "Targeted familial analysis for V18 was negative.")
+    replace_report(R2, "Targeted familial analysis for V19 was negative.")
     scope = resolve_scope(connection, family_id=F17)
 
     result = extract_report(scope, R2, extractor=FixtureExtractor())

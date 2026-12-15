@@ -126,3 +126,33 @@ def drop_reports(connection: sqlite3.Connection):
         connection.commit()
 
     return _drop
+
+
+@pytest.fixture
+def redate_report(connection: sqlite3.Connection):
+    """Move one stored document's date, as a corrected filing date would."""
+
+    def _redate(document_id: str, document_date: date) -> None:
+        cursor = connection.execute(
+            "UPDATE reports SET document_date = ? WHERE document_id = ?",
+            (document_date.isoformat(), document_id),
+        )
+        assert cursor.rowcount == 1, f"{document_id} is not in the demo history"
+        connection.commit()
+
+    return _redate
+
+
+@pytest.fixture
+def move_report(connection: sqlite3.Connection):
+    """File one stored document under another relative in the same family."""
+
+    def _move(document_id: str, person_id: str) -> None:
+        cursor = connection.execute(
+            "UPDATE reports SET person_id = ? WHERE document_id = ?",
+            (person_id, document_id),
+        )
+        assert cursor.rowcount == 1, f"{document_id} is not in the demo history"
+        connection.commit()
+
+    return _move
