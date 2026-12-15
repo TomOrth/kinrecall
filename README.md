@@ -99,7 +99,7 @@ The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amend
 
 ## Extract typed facts
 
-`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record or another family. A claim survives only when its quote occurs verbatim in the stored text. Extraction reads the database and never writes to it, so it cannot create a task.
+`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record or another family. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. Extraction reads the database and never writes to it, so it cannot create a task.
 
 | Adapter | When it runs |
 | --- | --- |
@@ -119,9 +119,12 @@ Every extraction returns an event or a list of issues, and the caller shows both
 | Issue code | Meaning |
 | --- | --- |
 | `unverified_quote` | The stored text does not contain the quote, so the claim it supported was dropped |
+| `unsupported_claim` | No surviving quote states the claim's value, so the claim was dropped from the event |
 | `missing_field` | The document does not state a field its type must state |
 | `invalid_response` | The adapter could not return a usable draft. No event is built |
 | `ambiguous` | A reading the document leaves open, such as a report reference that differs from the stored row |
+
+A surviving quote must also state the claim it supports. `ClinicalEvent` and `AmendmentEvent` carry `claim_evidence`, which maps each claim to the references whose quote states its value, and the domain validator rejects a stated claim with no entry of its own. `docs/claim-evidence.md` records the matching rules and the limits of the check. The check reads strings, not clinical meaning, so a flagged claim needs a counselor's reading of the source document.
 
 `docs/issue-05-extraction.md` records the decisions and the test result.
 

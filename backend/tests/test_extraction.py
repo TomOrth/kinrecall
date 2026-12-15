@@ -288,10 +288,10 @@ def test_a_negated_term_does_not_support_the_claim(
 
     result = extract_report(scope, R2, extractor=drafts(R2=negated))
 
-    assert result.event is None
+    assert result.event.variant_key == "V17"
+    assert result.event.test_result is None, "a negated term supports nothing"
     assert [(issue.code, issue.field) for issue in result.issues] == [
-        ("unsupported_claim", "test_result"),
-        ("unsupported_claim", None),
+        ("unsupported_claim", "test_result")
     ]
 
 
@@ -317,11 +317,11 @@ def test_a_classification_does_not_borrow_support_from_a_longer_term(
     connection: sqlite3.Connection,
 ):
     scope = resolve_scope(connection, family_id=F17)
-    R1_QUOTE = "Our finding V17 in MYBPC3 is classified as likely pathogenic."
+    r1_quote = "Our finding V17 in MYBPC3 is classified as likely pathogenic."
     shorter_term = ExtractionDraft(
         variant_key="V17",
         classification="pathogenic",
-        quotes=[R1_QUOTE],
+        quotes=[r1_quote],
     )
 
     result = extract_report(scope, "R1", extractor=drafts(R1=shorter_term))

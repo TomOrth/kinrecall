@@ -17,7 +17,8 @@ ENDPOINT = "https://api.fireworks.ai/inference/v1/chat/completions"
 
 SYSTEM_PROMPT = (
     "You extract typed facts from one synthetic HCM clinic document. "
-    "Quote the document exactly, character for character. "
+    "Quote the document exactly, character for character, and quote the "
+    "exact words that state each claim you return. "
     "Leave a field empty when the document does not state it. "
     "Never infer a diagnosis, a plan or a reason the document does not state. "
     "List a reading the document leaves open under ambiguity."
