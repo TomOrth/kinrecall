@@ -46,9 +46,35 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
+    # Rebuild both tables in their pre-laboratory shape instead of dropping
+    # the column with ALTER TABLE. SQLite before 3.46 rejects DROP COLUMN on
+    # a table whose stored definition carries `--` comments, which this
+    # schema's DDL does, and Python links whatever SQLite the system built.
+    # A database from the previous release has no such column to remove, so
+    # creating the old shape directly is also the truer setup.
     with closing(db.connect(database_path)) as connection, connection:
-        connection.execute("ALTER TABLE reports DROP COLUMN laboratory_id")
-        connection.execute("ALTER TABLE amendments DROP COLUMN laboratory_id")
+        connection.execute("DROP TABLE reports")
+        connection.execute(
+            "CREATE TABLE reports ("
+            "document_id TEXT PRIMARY KEY,"
+            "family_id TEXT NOT NULL REFERENCES families (family_id),"
+            "person_id TEXT NOT NULL REFERENCES people (person_id),"
+            "document_type TEXT NOT NULL,"
+            "document_date TEXT NOT NULL,"
+            "original_text TEXT NOT NULL,"
+            "source_location TEXT NOT NULL)"
+        )
+        connection.execute("DROP TABLE amendments")
+        connection.execute(
+            "CREATE TABLE amendments ("
+            "amendment_id TEXT PRIMARY KEY,"
+            "family_id TEXT NOT NULL REFERENCES families (family_id),"
+            "names_report_id TEXT,"
+            "status TEXT NOT NULL CHECK (status IN ('staged', 'uploaded')),"
+            "document_date TEXT NOT NULL,"
+            "original_text TEXT NOT NULL,"
+            "source_location TEXT NOT NULL)"
+        )
         connection.execute(
             "UPDATE app_meta SET value = '2' WHERE key = 'schema_version'"
         )
