@@ -33,6 +33,10 @@ export type FamilyRoster = {
   links: RosterLink[];
 };
 
+export type FamilySummary = {
+  familyId: string;
+};
+
 export type DocumentType =
   | "lab_report"
   | "test_result"
@@ -313,6 +317,15 @@ export function parseRoster(value: unknown): FamilyRoster {
     people: asArray(source.people, "roster", parsePerson),
     links: asArray(source.links, "roster", parseRosterLink),
   };
+}
+
+function parseFamilySummary(value: unknown): FamilySummary {
+  const source = asRecord(value, "family");
+  return { familyId: asString(source, "family_id", "family") };
+}
+
+export function parseFamilies(value: unknown): FamilySummary[] {
+  return asArray(value, "families", parseFamilySummary);
 }
 
 function parseDocumentMeta(value: unknown): DocumentMeta {
@@ -860,6 +873,35 @@ export async function fetchHealth(): Promise<HealthResponse> {
   // error here: the body is what the badge shows.
   const response = await fetch("/api/health");
   return parseHealth(await response.json());
+}
+
+export async function fetchFamilies(): Promise<FamilySummary[]> {
+  return parseFamilies(await request("/api/families"));
+}
+
+export async function uploadFamilyBundle(text: string): Promise<string> {
+  // The bundle states its own family, and the route path must agree with it,
+  // so the family ID is read here only to address the request. The server
+  // parses and validates the whole bundle.
+  const familyId = readBundleFamilyId(text);
+  const body = await request(`/api/families/${familyId}/import`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: text,
+  });
+  const source = asRecord(body, "family bundle");
+  return asString(source, "family_id", "family bundle");
+}
+
+function readBundleFamilyId(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("the file is not valid JSON");
+  }
+  const source = asRecord(parsed, "family bundle");
+  return asString(source, "family_id", "family bundle");
 }
 
 export async function fetchRoster(familyId: string): Promise<FamilyRoster> {

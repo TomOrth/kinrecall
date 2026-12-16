@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   parseEvidence,
+  parseFamilies,
   parsePreview,
   parseRoster,
   parseTasks,
@@ -120,6 +121,16 @@ describe("evidence parsing", () => {
 });
 
 describe("roster and task parsing", () => {
+  it("reads the family IDs the switch is drawn from", () => {
+    const families = parseFamilies([
+      { family_id: "F17" },
+      { family_id: "F99" },
+    ]);
+
+    expect(families.map((family) => family.familyId)).toEqual(["F17", "F99"]);
+    expect(() => parseFamilies([{ family: "F17" }])).toThrow();
+  });
+
   it("reads the explicit edges the tree is drawn from", () => {
     const roster = parseRoster({
       family_id: "F17",

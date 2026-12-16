@@ -2,7 +2,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.access import Amendment, Document, Person
 from app.routes import Route
 from app.tasks import ReviewDecision
 
@@ -38,10 +37,11 @@ class AssignmentRequest(BaseModel):
     decision: ReviewDecision = "assign"
 
 
-class FamilyExport(BaseModel):
-    """One family's bundle. Built from a scope, so it cannot hold another family."""
+class FamilySummary(BaseModel):
+    """One family ID in the listing a counselor picks from.
+
+    The listing holds nothing else, because no family's text may reach a
+    request that has not selected one.
+    """
 
     family_id: str
-    people: list[Person]
-    documents: list[Document]
-    amendments: list[Amendment]

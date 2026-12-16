@@ -88,6 +88,16 @@ def test_the_export_carries_one_family_only(client: TestClient):
         "the export carries the issuing laboratory, and a missing one is null"
     )
     assert body["amendments"][0]["laboratory_id"] == DEMO_LABORATORY
+    assert {
+        (link["person_id"], link["relative_person_id"]) for link in body["links"]
+    } == {
+        ("F17-P2", "F17-P1"),
+        ("F17-P3", "F17-P1"),
+        ("F17-P4", "F17-P1"),
+    }, "the export carries the roster edges, so it can be uploaded again"
+    assert all(
+        "family_id" not in person for person in body["people"]
+    ), "the bundle's family ID is stated once, at the top"
 
 
 def test_a_preview_authorizes_the_amendment_first(client: TestClient):

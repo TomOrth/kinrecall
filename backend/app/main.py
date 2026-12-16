@@ -15,6 +15,7 @@ from app.access import (
     DocumentMeta,
     FamilyRoster,
     FamilyScope,
+    InvalidBundle,
     Person,
     resolve_scope,
 )
@@ -22,6 +23,12 @@ from app.amendments import (
     AmendmentVersion,
     recorded_versions,
     replace_text,
+)
+from app.bundles import (
+    FamilyBundle,
+    export_bundle,
+    import_bundle,
+    list_families,
 )
 from app.config import Settings
 from app.eval_report import EvaluationReport, read_report
@@ -33,7 +40,7 @@ from app.records import replace_text as replace_document_text
 from app.review import ReviewPreview, assign_review, preview_amendment
 from app.schemas import (
     AssignmentRequest,
-    FamilyExport,
+    FamilySummary,
     HealthResponse,
     PreviewRequest,
     TextRequest,
@@ -116,6 +123,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "detail": f"The evaluation report could not be read: {error}",
                 },
             )
+
+    @app.get("/api/families", response_model=list[FamilySummary])
+    def families(connection: sqlite3.Connection = Depends(get_connection)):
+        """Every family ID in the roster, and nothing else.
+
+        A counselor picks a family before any text is read, so the listing
+        carries IDs only: no people, no documents, no amendment status.
+        """
+        return [FamilySummary(family_id=family_id) for family_id in list_families(connection)]
+
+    @app.post(
+        "/api/families/{family_id}/import", response_model=FamilyBundle
+    )
+    def import_family(
+        bundle: FamilyBundle,
+        family_id: str,
+        connection: sqlite3.Connection = Depends(get_connection),
+    ):
+        """Upload one family's data as a bundle, then read it back.
+
+        The whole bundle is validated before a row is written. The path and
+        the bundle must name the same family, and an ID that already belongs
+        to another family is rejected instead of re-homed.
+        """
+        if bundle.family_id != family_id:
+            raise InvalidBundle(
+                "the bundle names another family than the request"
+            )
+        import_bundle(connection, bundle=bundle)
+        scope = resolve_scope(connection, family_id=family_id)
+        return export_bundle(scope)
 
     @app.get("/api/families/{family_id}/people", response_model=list[Person])
     def list_people(scope: FamilyScope = Depends(family_scope)):
@@ -292,21 +330,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def read_review(task_id: str, scope: FamilyScope = Depends(family_scope)):
         return read_task(scope.connection, family_id=scope.family_id, task_id=task_id)
 
-    @app.get("/api/families/{family_id}/export", response_model=FamilyExport)
+    @app.get("/api/families/{family_id}/export", response_model=FamilyBundle)
     def export_family(scope: FamilyScope = Depends(family_scope)):
-        """One family's bundle. Every part is read through the same scope."""
-        return FamilyExport(
-            family_id=scope.family_id,
-            people=scope.people(),
-            documents=[
-                scope.read_document(meta.document_id)
-                for meta in scope.document_meta()
-            ],
-            amendments=[
-                scope.read_amendment(meta.amendment_id)
-                for meta in scope.amendment_meta()
-            ],
-        )
+        """One family's bundle. Every part is read through the same scope.
+
+        The response is the same shape the import route accepts, so a
+        downloaded family can be uploaded again unchanged.
+        """
+        return export_bundle(scope)
 
     return app
 
