@@ -110,6 +110,8 @@ Assigning a review records the reviewer, the owner and the decision. The decisio
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
+`docs/demo-runbook.md` gives the full demo sequence: loading the data, starting both services, each view, the end-to-end run, and the reset before a live demo.
+
 `docs/issue-11-comparison.md` records the keyword baseline comparison, the fresh unseen paraphrases and their limits. `docs/issue-11-iteration-2.md` records the recall fixes and the second fresh set. `docs/issue-12-walkthrough.md` records the usability walkthrough, the label revisions and the unanswered access and comprehension assumptions. `docs/issue-14-evaluation.md` records the single-model-call comparison and the compact Evaluation view. `docs/issue-15-clinvar-pilot.md` records the ClinVar-inspired synthetic pilot, its provenance and its separate results. `docs/issue-15-expansion.md` records the 203-family expanded set, its provenance windows, authored scenarios and separate results.
 
 The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` generates `frontend/src/m3-tokens.css` from five seeds using Material Color Utilities, the same HCT engine Material Theme Builder uses, so the colour, type, shape, state and motion values are the spec's own and not hand-picked hexes. `pnpm tokens` regenerates them. Fonts are the spec's allowed brand substitution, and `docs/issue-10-workbench.md` names the two deliberate exceptions.
