@@ -150,10 +150,7 @@ export function EvidencePane({
 
           {state.evidence.quotes.length > 0 && (
             <p className="note" data-testid="quote-locators">
-              Highlighted {state.evidence.quotes
-                .map((quote) => quote.locator)
-                .filter((locator, index, all) => all.indexOf(locator) === index)
-                .join(", ")}
+              Highlighted {[...new Set(state.evidence.quotes.map((quote) => quote.locator))].join(", ")}
             </p>
           )}
 

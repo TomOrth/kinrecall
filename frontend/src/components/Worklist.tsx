@@ -56,8 +56,13 @@ export function Worklist({
 }: Props) {
   const [assigning, setAssigning] = useState<string | null>(null);
   const reviews = preview?.reviews ?? [];
-  const current = reviews.filter((review) => !review.historical);
-  const historical = reviews.filter((review) => review.historical);
+  // One pass splits current from historical, and a Set keeps the header's
+  // count of distinct relatives.
+  const current: PersonReview[] = [];
+  const historical: PersonReview[] = [];
+  for (const review of reviews) {
+    (review.historical ? historical : current).push(review);
+  }
   const peopleCount = new Set(reviews.map((review) => review.personId)).size;
 
   const renderReview = (review: PersonReview) => {
