@@ -67,6 +67,8 @@ class PilotError(ValueError):
 
 
 class ProvenanceEvent(BaseModel):
+    """One real historical ClinVar reclassification used as inspiration."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     event_id: str
@@ -89,6 +91,11 @@ class ProvenanceEvent(BaseModel):
     window: str = ""
 
     def as_reclassification(self) -> Reclassification:
+        """View this event as the archive's matched reclassification record.
+
+        Returns:
+            The same fields in the archive comparison's dataclass.
+        """
         return Reclassification(
             scv_before=self.scv_before,
             scv_after=self.scv_after,
@@ -106,6 +113,8 @@ class ProvenanceEvent(BaseModel):
 
 
 class ArchiveSnapshot(BaseModel):
+    """One ClinVar monthly archive snapshot the provenance cites."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     label: str
@@ -116,6 +125,8 @@ class ArchiveSnapshot(BaseModel):
 
 
 class ExclusionSummary(BaseModel):
+    """Counts of archive changes excluded from selection, and the rule used."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     version_only_changes: int
@@ -125,6 +136,8 @@ class ExclusionSummary(BaseModel):
 
 
 class PilotSelection(BaseModel):
+    """The pilot's size and the note explaining how it was selected."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     families: int
@@ -134,6 +147,8 @@ class PilotSelection(BaseModel):
 
 
 class CurrentVariantLookup(BaseModel):
+    """A current-status lookup of the selected variants and its source."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     source: str
@@ -143,6 +158,8 @@ class CurrentVariantLookup(BaseModel):
 
 
 class ArchiveWindow(BaseModel):
+    """One date window of archive snapshots and its matching event counts."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     label: str
@@ -155,6 +172,8 @@ class ArchiveWindow(BaseModel):
 
 
 class Provenance(BaseModel):
+    """The provenance layer: sources, rules, events, exclusions and windows."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     pilot: str
@@ -171,6 +190,8 @@ class Provenance(BaseModel):
 
 
 class DocumentFact(BaseModel):
+    """One document fact template: its role, date offset, fact and phrasings."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     doc_id: str
@@ -182,6 +203,8 @@ class DocumentFact(BaseModel):
 
 
 class RunFact(BaseModel):
+    """One rendered run for a family: its mode and expected trigger outcome."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     run_key: str
@@ -191,6 +214,8 @@ class RunFact(BaseModel):
 
 
 class RelativeFact(BaseModel):
+    """One relative's expected route, rationale and evidence document IDs."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person_id: str
@@ -200,6 +225,8 @@ class RelativeFact(BaseModel):
 
 
 class FamilyFact(BaseModel):
+    """One family's structured facts: variant, documents, runs and relatives."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     family_id: str
@@ -217,6 +244,8 @@ class FamilyFact(BaseModel):
 
 
 class PilotFacts(BaseModel):
+    """The complete facts layer for the pilot or expanded synthetic set."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     pilot: str
@@ -225,10 +254,26 @@ class PilotFacts(BaseModel):
 
 
 def load_provenance(path: Path) -> Provenance:
+    """Parse the provenance layer at the boundary.
+
+    Args:
+        path: Path to `provenance.json`.
+
+    Returns:
+        The typed provenance document.
+    """
     return Provenance.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
 def load_facts(path: Path) -> PilotFacts:
+    """Parse the structured facts layer at the boundary.
+
+    Args:
+        path: Path to `facts.json`.
+
+    Returns:
+        The typed facts document.
+    """
     return PilotFacts.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
@@ -258,6 +303,15 @@ def validate_provenance(provenance: Provenance) -> None:
 
 
 def _documents_by_kind(family: FamilyFact, kind: str) -> list[DocumentFact]:
+    """The family's document facts of one kind.
+
+    Args:
+        family: Family whose documents to filter.
+        kind: Document kind, such as `report` or `amendment`.
+
+    Returns:
+        Matching document facts in stored order.
+    """
     return [doc for doc in family.documents if doc.kind == kind]
 
 
@@ -365,14 +419,42 @@ def validate_facts(facts: PilotFacts, provenance: Provenance) -> None:
 
 
 def _report_document(family: FamilyFact) -> DocumentFact:
+    """The family's single report document fact.
+
+    Args:
+        family: Family whose report to find.
+
+    Returns:
+        The first document fact of kind `report`.
+    """
     return _documents_by_kind(family, "report")[0]
 
 
 def _amendment_document(family: FamilyFact) -> DocumentFact:
+    """The family's single amendment document fact.
+
+    Args:
+        family: Family whose amendment to find.
+
+    Returns:
+        The first document fact of kind `amendment`.
+    """
     return _documents_by_kind(family, "amendment")[0]
 
 
 def render_report(family: FamilyFact, doc: DocumentFact) -> str:
+    """Render the index report text for one phrasing.
+
+    Args:
+        family: Family whose variant and classification to state.
+        doc: The report fact template.
+
+    Returns:
+        The rendered report text.
+
+    Raises:
+        PilotError: The template names an unknown phrasing.
+    """
     gene, key, prior = family.gene, family.variant_key, family.report_classification
     templates = {
         "single_familial": (
@@ -397,6 +479,19 @@ def render_report(family: FamilyFact, doc: DocumentFact) -> str:
 def render_amendment(
     family: FamilyFact, doc: DocumentFact, mode: Literal["downgrade", "format_only"]
 ) -> str:
+    """Render the amendment text for one mode and phrasing.
+
+    Args:
+        family: Family whose variant and classifications to state.
+        doc: The amendment fact template.
+        mode: `downgrade` revises the classification; `format_only` keeps it.
+
+    Returns:
+        The rendered amendment text.
+
+    Raises:
+        PilotError: The template names an unknown phrasing.
+    """
     gene, key = family.gene, family.variant_key
     prior, revised = family.report_classification, family.amendment_classification
     report_id = _report_document(family).doc_id
@@ -447,6 +542,18 @@ def render_amendment(
 
 
 def render_record(family: FamilyFact, doc: DocumentFact) -> str:
+    """Render one child record text from its fact and phrasing.
+
+    Args:
+        family: Family whose variant to name in the text.
+        doc: The record fact template.
+
+    Returns:
+        The rendered record text.
+
+    Raises:
+        PilotError: The fact or phrasing is unknown.
+    """
     gene, key = family.gene, family.variant_key
     by_fact: dict[str, dict[str, str]] = {
         "negative_result": {
@@ -535,6 +642,16 @@ def render_record(family: FamilyFact, doc: DocumentFact) -> str:
 def render_document(
     family: FamilyFact, doc: DocumentFact, amendment_mode: str
 ) -> str:
+    """Render one document fact by dispatching on its kind.
+
+    Args:
+        family: Family the document belongs to.
+        doc: The document fact template.
+        amendment_mode: Mode used when the document is the amendment.
+
+    Returns:
+        The rendered document text.
+    """
     if doc.kind == "report":
         return render_report(family, doc)
     if doc.kind == "amendment":
@@ -600,6 +717,14 @@ def render_run(
 
 
 def render_pilot(facts: PilotFacts) -> tuple[dict[str, list[EvalCase]], dict[str, list[dict]]]:
+    """Render every family's paired runs into cases and answers per split.
+
+    Args:
+        facts: The validated facts layer.
+
+    Returns:
+        `(cases, answers)` dictionaries keyed by split name.
+    """
     cases: dict[str, list[EvalCase]] = {"dev": [], "challenge": []}
     answers: dict[str, list[dict]] = {"dev": [], "challenge": []}
     for family in facts.families:
@@ -649,6 +774,16 @@ def _validate_pair(family: FamilyFact, downgrade: EvalCase, format_only: EvalCas
 def write_pilot(
     pilot_dir: Path, facts: PilotFacts, provenance: Provenance
 ) -> dict[str, int]:
+    """Validate the layers and write inputs and answers for both splits.
+
+    Args:
+        pilot_dir: Directory to write `inputs/` and `answers/` into.
+        facts: The structured facts layer.
+        provenance: The provenance layer the facts cite.
+
+    Returns:
+        Family, run and decision counts for the written set.
+    """
     validate_provenance(provenance)
     validate_facts(facts, provenance)
     cases, answers = render_pilot(facts)
@@ -676,6 +811,14 @@ def write_pilot(
 
 
 def _read_answers(path: Path) -> dict[tuple[str, str], dict]:
+    """Read one answers JSONL file into rows keyed by case and person.
+
+    Args:
+        path: Answers file for one split.
+
+    Returns:
+        Answer rows keyed by `(case_id, person_id)`.
+    """
     rows = [
         json.loads(line)
         for line in path.read_text(encoding="utf-8").splitlines()
@@ -689,6 +832,16 @@ def _metrics(
     predictions: list[Prediction],
     answers: dict[tuple[str, str], dict],
 ) -> dict[str, object]:
+    """Route accuracy, error counts and scope checks for one method.
+
+    Args:
+        cases: Cases in the split.
+        predictions: The method's predictions.
+        answers: Gold answers keyed by `(case_id, person_id)`.
+
+    Returns:
+        Metric dictionary stored in the pilot report.
+    """
     by_key = {(row.case_id, row.person_id): row for row in predictions}
     correct = tp = fp = fn = evidence_supplied = invalid_rows = invalid_ids = 0
     for case in cases:
@@ -774,6 +927,15 @@ def _paired_flips(
 def run_pilot(
     pilot_dir: Path, label: str = "clinvar-historical-reclassification"
 ) -> dict[str, object]:
+    """Run KinRecall and the keyword baseline on both splits and score them.
+
+    Args:
+        pilot_dir: Directory holding the rendered inputs and answers.
+        label: Pilot name recorded at the top of the report.
+
+    Returns:
+        The report dictionary, also written to `report.json` in `pilot_dir`.
+    """
     archive = load_archive(pilot_dir)
     report: dict[str, object] = {"pilot": label, "splits": {}}
     for split in ("dev", "challenge"):
@@ -819,10 +981,21 @@ def run_pilot(
 
 
 def default_pilot_dir() -> Path:
+    """The repo's `eval-clinvar-pilot` directory."""
     return Path(__file__).resolve().parents[3] / "eval-clinvar-pilot"
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Render and/or run the ClinVar-inspired pilot from the command line.
+
+    With neither `--write` nor `--run`, does both.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code, always 0 on success.
+    """
     parser = argparse.ArgumentParser(
         description="Render and run the ClinVar-inspired synthetic pilot split."
     )

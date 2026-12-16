@@ -54,10 +54,12 @@ def replaced_draft(record_id: str, text: str, draft: ExtractionDraft) -> Fixture
 
 
 def f17(connection: sqlite3.Connection):
+    """Authorized scope for the seeded F17 family."""
     return resolve_scope(connection, family_id=F17)
 
 
 def extract_r1(connection: sqlite3.Connection):
+    """Extract report R1 with the offline fixture extractor."""
     return extract_report(f17(connection), R1, extractor=FixtureExtractor())
 
 
@@ -366,6 +368,7 @@ def test_a_causality_the_domain_cannot_settle_is_unknown():
 
 
 def event(**overrides) -> ClinicalEvent:
+    """Build a valid R1 clinical event with optional field overrides."""
     fields = {
         "document_id": R1,
         "family_id": F17,
@@ -378,6 +381,7 @@ def event(**overrides) -> ClinicalEvent:
 
 
 def reference(quote: str = R1_ABSENCE_QUOTE) -> EvidenceRef:
+    """An evidence reference into report R1 quoting the given text."""
     return EvidenceRef(document_id=R1, quote=quote, locator="paragraph 1")
 
 

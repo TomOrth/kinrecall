@@ -108,6 +108,14 @@ class Span(BaseModel):
 
     @model_validator(mode="after")
     def end_follows_start(self) -> "Span":
+        """Reject an empty or reversed span.
+
+        Returns:
+            The validated span.
+
+        Raises:
+            ValueError: `end` is not greater than `start`.
+        """
         if self.end <= self.start:
             raise ValueError(f"span end {self.end} must follow start {self.start}")
         return self
@@ -142,6 +150,14 @@ class Finding(BaseModel):
 
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "Finding":
+        """Reject a finding that states a claim with no evidence of its own.
+
+        Returns:
+            The validated finding.
+
+        Raises:
+            ValueError: A stated claim lacks its own evidence reference.
+        """
         stated = [
             name for name in FINDING_CLAIM_FIELDS if getattr(self, name) is not None
         ]
@@ -190,6 +206,14 @@ class ClinicalEvent(BaseModel):
 
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "ClinicalEvent":
+        """Reject a clinical event that states a claim with no evidence of its own.
+
+        Returns:
+            The validated event.
+
+        Raises:
+            ValueError: A stated claim lacks its own evidence reference.
+        """
         stated = [name for name in CLAIM_FIELDS if getattr(self, name) is not None]
         unsupported = missing_evidence_claims(stated, self.evidence, self.claim_evidence)
         if unsupported:
@@ -244,6 +268,14 @@ class AmendmentEvent(BaseModel):
 
     @model_validator(mode="after")
     def claims_carry_evidence(self) -> "AmendmentEvent":
+        """Reject an amendment that states a claim with no evidence of its own.
+
+        Returns:
+            The validated amendment.
+
+        Raises:
+            ValueError: A stated claim lacks its own evidence reference.
+        """
         stated = [
             name
             for name in AMENDMENT_CLAIM_FIELDS

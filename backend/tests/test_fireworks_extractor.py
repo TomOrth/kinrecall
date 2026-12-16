@@ -75,6 +75,7 @@ def reply(content: object, status_code: int = 200) -> httpx.MockTransport:
     """A transport that returns one chat completion body."""
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return one canned JSON completion at the given status code."""
         return httpx.Response(
             status_code,
             json={"choices": [{"message": {"content": json.dumps(content)}}]},
@@ -84,6 +85,7 @@ def reply(content: object, status_code: int = 200) -> httpx.MockTransport:
 
 
 def adapter(transport: httpx.MockTransport) -> FireworksExtractor:
+    """A Fireworks extractor wired to the given mock transport."""
     return FireworksExtractor(
         api_key="test-key",
         model="accounts/fireworks/models/test-model",
@@ -96,6 +98,7 @@ def test_the_request_uses_fireworks_structured_outputs(connection):
     bodies: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Record each request and return the canned R2 reply."""
         seen.append(request)
         bodies.append(json.loads(request.content))
         return httpx.Response(
@@ -141,6 +144,7 @@ def test_an_unparseable_reply_is_surfaced_as_an_issue(connection):
     scope = resolve_scope(connection, family_id=F17)
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return a truncated, invalid JSON completion."""
         return httpx.Response(200, json={"choices": [{"message": {"content": "{"}}]})
 
     result = extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))
@@ -168,6 +172,7 @@ def test_a_failed_request_is_surfaced_as_an_issue(connection):
     scope = resolve_scope(connection, family_id=F17)
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return a 503 error response."""
         return httpx.Response(503, text="unavailable")
 
     result = extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))

@@ -128,6 +128,14 @@ class FindingDraft(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def blank_is_absent(cls, value: object) -> object:
+        """Treat a blank string as the field being absent.
+
+        Args:
+            value: Raw field value from the adapter.
+
+        Returns:
+            The stripped string, None when it was blank, or the value unchanged.
+        """
         if isinstance(value, str):
             return value.strip() or None
         return value
@@ -171,6 +179,14 @@ class ExtractionDraft(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def blank_is_absent(cls, value: object) -> object:
+        """Treat a blank string as the field being absent.
+
+        Args:
+            value: Raw field value from the adapter.
+
+        Returns:
+            The stripped string, None when it was blank, or the value unchanged.
+        """
         if isinstance(value, str):
             return value.strip() or None
         return value
@@ -207,18 +223,33 @@ class Extractor(Protocol):
 
     name: str
 
-    def extract(self, source: ExtractionInput) -> ExtractionDraft: ...
+    def extract(self, source: ExtractionInput) -> ExtractionDraft:
+        """Return one draft for one authorized record.
 
-    def close(self) -> None: ...
+        Args:
+            source: The record text and metadata to extract from.
+
+        Returns:
+            The adapter's draft.
+        """
+        ...
+
+    def close(self) -> None:
+        """Release any resources the adapter holds."""
+        ...
 
 
 class ReportExtraction(BaseModel):
+    """Extraction outcome for one report: its typed event or its issues."""
+
     document_id: str
     event: ClinicalEvent | None
     issues: list[ExtractionIssue] = Field(default_factory=list)
 
 
 class AmendmentExtraction(BaseModel):
+    """Extraction outcome for one amendment: its typed event or its issues."""
+
     amendment_id: str
     event: AmendmentEvent | None
     issues: list[ExtractionIssue] = Field(default_factory=list)
@@ -320,6 +351,15 @@ _RESULT_ORDER: tuple[Literal["positive", "negative", "not_tested"], ...] = (
 
 
 def _states_test_result(quote: str, value: str) -> bool:
+    """Whether one quote states a specific test result value.
+
+    Args:
+        quote: Verbatim quote text.
+        value: Result value to check for.
+
+    Returns:
+        True when the quote states that result without negation.
+    """
     lowered = quote.casefold()
     if _NEGATED_RESULT.search(lowered):
         return value == "negative"
@@ -395,6 +435,15 @@ def states_documented_absence(quote: str) -> bool:
 
 
 def _contains_token(quote: str, value: str) -> bool:
+    """Whether `value` appears in `quote` as a whole token.
+
+    Args:
+        quote: Text to search.
+        value: Token to look for.
+
+    Returns:
+        True when the token is bounded by non-alphanumeric characters.
+    """
     start = 0
     while (index := quote.find(value, start)) >= 0:
         end = index + len(value)
@@ -442,6 +491,16 @@ def classification_mentions(text: str) -> list[tuple[int, str]]:
 
 
 def _covered_by_longer_form(lowered: str, index: int, form: str) -> bool:
+    """Whether a longer classification form covers the match at `index`.
+
+    Args:
+        lowered: Case-folded text being scanned.
+        index: Start position of the shorter form's match.
+        form: The shorter form that matched.
+
+    Returns:
+        True when a longer form ends at the same position and starts earlier.
+    """
     return any(
         len(other) > len(form)
         and other.endswith(form)
@@ -451,6 +510,15 @@ def _covered_by_longer_form(lowered: str, index: int, form: str) -> bool:
 
 
 def _states_classification(quote: str, value: str) -> bool:
+    """Whether one quote states a classification in canonical form.
+
+    Args:
+        quote: Verbatim quote text.
+        value: Canonical classification value to check for.
+
+    Returns:
+        True when any mention in the quote canonicalizes to `value`.
+    """
     return any(canonical == value for _, canonical in classification_mentions(quote))
 
 
@@ -848,6 +916,16 @@ def _draft(
 def _missing_fields(
     source: ExtractionInput, required: tuple[str, ...], draft: ExtractionDraft
 ) -> list[ExtractionIssue]:
+    """One missing-field issue for each required field the draft leaves absent.
+
+    Args:
+        source: The record the draft was extracted from.
+        required: Field names the document type must state.
+        draft: The parsed extraction draft.
+
+    Returns:
+        An issue per missing required field.
+    """
     return [
         ExtractionIssue(
             code="missing_field",
@@ -863,6 +941,15 @@ def _missing_fields(
 def _ambiguity(
     source: ExtractionInput, draft: ExtractionDraft
 ) -> list[ExtractionIssue]:
+    """One ambiguous issue for each ambiguity note the draft carries.
+
+    Args:
+        source: The record the draft was extracted from.
+        draft: The parsed extraction draft.
+
+    Returns:
+        An issue per ambiguity note.
+    """
     return [
         ExtractionIssue(code="ambiguous", record_id=source.record_id, detail=note)
         for note in draft.ambiguity

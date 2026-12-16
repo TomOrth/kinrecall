@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def copy_archive(name: str, tmp_path: Path) -> Path:
+    """Copy one repo eval archive into a temporary directory."""
     target = tmp_path / name
     shutil.copytree(ROOT / name, target)
     return target
@@ -120,6 +121,7 @@ class StubRouteModel:
         pass
 
     def route(self, case) -> ModelCallResult:
+        """Return the catch-all fallback row for every child of a case."""
         return ModelCallResult(
             predictions=tuple(
                 Prediction(

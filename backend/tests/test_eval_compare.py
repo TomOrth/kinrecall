@@ -19,6 +19,7 @@ UNSEEN3_DIR = ROOT / "eval-unseen-3"
 
 
 def make_case(case_id: str = "T1", family: str = "FT1", base: int = 1) -> EvalCase:
+    """Build a two-relative eval case with distinct document IDs."""
     d1, d2, d3, d4 = (f"D{base}{n}" for n in range(1, 5))
     return EvalCase.model_validate(
         {

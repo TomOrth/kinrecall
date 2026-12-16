@@ -1,3 +1,9 @@
+"""Runtime settings, read from `KINRECALL_*` environment variables.
+
+Relative paths are resolved against the backend or repo directory so the
+app behaves the same from any working directory.
+"""
+
 from pathlib import Path
 from typing import Literal
 
@@ -9,6 +15,21 @@ REPO_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
+    """App configuration with `KINRECALL_` prefixed environment overrides.
+
+    Attributes:
+        database_path: SQLite file path; relative paths resolve under `backend/`.
+        extraction_adapter: Document adapter choice; `auto` picks Fireworks only
+            when an API key is set.
+        fireworks_api_key: Fireworks API key, or None for the offline fixture.
+        fireworks_model: Fireworks model slug used by the extractor and comparator.
+        fireworks_reasoning_effort: Optional reasoning effort for the model call.
+        fireworks_prompt_variant: Prompt layout for the model comparator.
+        fireworks_input_usd_per_mtok: Optional published input price per million tokens.
+        fireworks_output_usd_per_mtok: Optional published output price per million tokens.
+        eval_report_path: Where the comparison runner writes its report JSON.
+    """
+
     model_config = SettingsConfigDict(env_prefix="KINRECALL_")
 
     database_path: Path = Path("data/kinrecall.db")
@@ -43,6 +64,14 @@ class Settings(BaseSettings):
     @field_validator("database_path")
     @classmethod
     def resolve_database_path(cls, value: Path) -> Path:
+        """Resolve a relative database path against the backend directory.
+
+        Args:
+            value: Configured database path.
+
+        Returns:
+            An absolute path, unchanged when already absolute.
+        """
         if value.is_absolute():
             return value
         return (BACKEND_DIR / value).resolve()
@@ -50,6 +79,14 @@ class Settings(BaseSettings):
     @field_validator("eval_report_path")
     @classmethod
     def resolve_eval_report_path(cls, value: Path) -> Path:
+        """Resolve a relative report path against the repository root.
+
+        Args:
+            value: Configured eval report path.
+
+        Returns:
+            An absolute path, unchanged when already absolute.
+        """
         if value.is_absolute():
             return value
         return (REPO_DIR / value).resolve()

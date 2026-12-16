@@ -22,17 +22,42 @@ from app.extraction.fixtures import FixtureExtractor
 
 
 class ModelRequest(BaseModel):
+    """One family-scoped prompt sent to a model client.
+
+    Attributes:
+        purpose: What the call is for, such as `document_extraction`.
+        family_id: The family whose authorized text the prompt contains.
+        prompt: The complete prompt text.
+    """
+
     purpose: str
     family_id: str
     prompt: str
 
 
 class ModelResponse(BaseModel):
+    """The raw text a model client returned.
+
+    Attributes:
+        text: Model output, parsed by the caller.
+    """
+
     text: str
 
 
 class ModelClient(Protocol):
-    def complete(self, request: ModelRequest) -> ModelResponse: ...
+    """Anything that completes a family-scoped model request."""
+
+    def complete(self, request: ModelRequest) -> ModelResponse:
+        """Complete one request and return the model's reply.
+
+        Args:
+            request: The family-scoped prompt to send.
+
+        Returns:
+            The model's text response.
+        """
+        ...
 
 
 class RecordingModel:
@@ -43,6 +68,14 @@ class RecordingModel:
         self._response = response
 
     def complete(self, request: ModelRequest) -> ModelResponse:
+        """Record the request and return the fixed stub response.
+
+        Args:
+            request: The request to record.
+
+        Returns:
+            The configured stub response.
+        """
         self.requests.append(request)
         return ModelResponse(text=self._response)
 

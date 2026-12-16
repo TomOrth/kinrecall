@@ -1,3 +1,5 @@
+"""Seeding is idempotent, resettable and keeps the F71 isolation marker."""
+
 import sqlite3
 import subprocess
 import sys
@@ -12,6 +14,7 @@ from app.storage.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_M
 
 
 def seeded_rows(database_path: Path, table: str) -> list[tuple]:
+    """Every row of one table, ordered by its first column."""
     connection = sqlite3.connect(database_path)
     try:
         return connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()

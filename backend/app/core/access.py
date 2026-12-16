@@ -65,6 +65,8 @@ class InvalidBundle(AccessError):
 
 
 class Person(BaseModel):
+    """One person on a family roster, without documents or text."""
+
     person_id: str
     family_id: str
     display_name: str
@@ -182,6 +184,7 @@ class FamilyScope:
     family_id: str
 
     def people(self) -> list[Person]:
+        """Every person in this authorized family, ordered by ID."""
         rows = self.connection.execute(
             "SELECT person_id, family_id, display_name FROM people "
             "WHERE family_id = ? ORDER BY person_id",
@@ -190,6 +193,18 @@ class FamilyScope:
         return [Person(**dict(row)) for row in rows]
 
     def person(self, person_id: str) -> Person:
+        """Authorize and return one person in this family.
+
+        Args:
+            person_id: Person to read.
+
+        Returns:
+            The authorized person.
+
+        Raises:
+            ConflictingIdentity: The person belongs to another family.
+            RecordNotFound: The person is not in the roster.
+        """
         row = self._authorize(
             self.connection.execute(
                 "SELECT person_id, family_id, display_name FROM people "

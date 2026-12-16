@@ -22,6 +22,14 @@ class Measure(BaseModel):
 
     @model_validator(mode="after")
     def one_of_value_or_reason(self) -> "Measure":
+        """Enforce exactly one of a numeric value or an unavailable reason.
+
+        Returns:
+            The validated measure.
+
+        Raises:
+            ValueError: Both fields are set, or neither is.
+        """
         if self.value is None and not self.reason:
             raise ValueError("a measure needs a value or an unavailable reason")
         if self.value is not None and self.reason is not None:
@@ -30,14 +38,32 @@ class Measure(BaseModel):
 
     @classmethod
     def measured(cls, value: float | int) -> "Measure":
+        """Build a measure that carries a numeric value.
+
+        Args:
+            value: The measured number.
+
+        Returns:
+            A measured `Measure`.
+        """
         return cls(value=float(value))
 
     @classmethod
     def unavailable(cls, reason: str) -> "Measure":
+        """Build a measure that records why it could not be measured.
+
+        Args:
+            reason: Why the value is unavailable.
+
+        Returns:
+            An unavailable `Measure`.
+        """
         return cls(reason=reason)
 
 
 class MethodInfo(BaseModel):
+    """Display metadata for one compared method."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     key: str
@@ -46,6 +72,8 @@ class MethodInfo(BaseModel):
 
 
 class SplitInfo(BaseModel):
+    """Provenance and size metadata for one evaluation split."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str
@@ -60,6 +88,12 @@ class SplitInfo(BaseModel):
 
 
 class MethodSplitResult(BaseModel):
+    """One method's accuracy and operational counts on one split.
+
+    A measure that could not be taken carries a `Measure` reason instead of a
+    number, so the report never renders a missing value as zero.
+    """
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     method: str
@@ -113,6 +147,8 @@ class SplitOperational(BaseModel):
 
 
 class PairedCaseRoute(BaseModel):
+    """One relative's gold route and each method's prediction for a case."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person_id: str
@@ -121,6 +157,8 @@ class PairedCaseRoute(BaseModel):
 
 
 class PairedCase(BaseModel):
+    """One case replayed under two amendment wordings."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     case_id: str
@@ -129,6 +167,8 @@ class PairedCase(BaseModel):
 
 
 class PairedChange(BaseModel):
+    """The cases whose predictions differ between two methods."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     left: str
@@ -139,6 +179,8 @@ class PairedChange(BaseModel):
 
 
 class FailureDocument(BaseModel):
+    """One family-scoped document attached to a failure for inspection."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     doc_id: str
@@ -163,6 +205,8 @@ class FailureCase(BaseModel):
 
 
 class Failure(BaseModel):
+    """One wrong or invalid prediction, with the evidence each method cited."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     split: str
@@ -175,6 +219,8 @@ class Failure(BaseModel):
 
 
 class EvaluationReport(BaseModel):
+    """The complete comparison report stored as JSON and read by the UI."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     notice: str
@@ -190,6 +236,12 @@ class EvaluationReport(BaseModel):
 
 
 def write_report(path: Path, report: EvaluationReport) -> None:
+    """Write the report as indented JSON, creating parent directories.
+
+    Args:
+        path: Destination JSON file.
+        report: The report to serialize.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
 

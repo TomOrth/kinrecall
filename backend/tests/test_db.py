@@ -1,3 +1,5 @@
+"""Schema creation, in-place upgrades and connection behavior for the database."""
+
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing

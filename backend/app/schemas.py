@@ -24,6 +24,8 @@ class ErrorResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
+    """Liveness payload reporting service version and database reachability."""
+
     status: Literal["ok", "degraded"]
     service: Literal["kinrecall-api"] = "kinrecall-api"
     version: str = __version__

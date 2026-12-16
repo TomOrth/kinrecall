@@ -22,6 +22,7 @@ EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 
 
 def write_split(directory: Path, split: str, cases: list[dict]) -> None:
+    """Write one split's input cases as JSONL under `directory/inputs`."""
     (directory / "inputs").mkdir(parents=True, exist_ok=True)
     (directory / "inputs" / f"{split}.jsonl").write_text(
         "".join(json.dumps(case) + "\n" for case in cases), encoding="utf-8"

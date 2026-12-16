@@ -99,6 +99,14 @@ class EvalArchive:
     summary: ArchiveSummary
 
     def split(self, name: Split) -> tuple[EvalCase, ...]:
+        """Return the cases of one named split.
+
+        Args:
+            name: Either `dev` or `challenge`.
+
+        Returns:
+            The validated cases in that split.
+        """
         return self.dev if name == "dev" else self.challenge
 
 
@@ -121,6 +129,14 @@ def load_archive(eval_dir: Path) -> EvalArchive:
 
 
 def _lines(path: Path) -> list[tuple[int, str]]:
+    """Non-blank lines of a JSONL file with their 1-based line numbers.
+
+    Args:
+        path: JSONL file to read.
+
+    Returns:
+        `(line_number, line)` pairs for every non-blank line.
+    """
     return [
         (number, line)
         for number, line in enumerate(
@@ -131,6 +147,20 @@ def _lines(path: Path) -> list[tuple[int, str]]:
 
 
 def _parse_case(line: str, path: Path, number: int) -> EvalCase:
+    """Parse and validate one JSONL case line.
+
+    Args:
+        line: One JSON line from the inputs file.
+        path: File the line came from, used in error messages.
+        number: 1-based line number, used in error messages.
+
+    Returns:
+        The validated eval case.
+
+    Raises:
+        EvalArchiveError: The line is not JSON, fails schema validation, or
+            breaks the archive structure.
+    """
     try:
         raw = json.loads(line)
     except json.JSONDecodeError as error:
@@ -188,6 +218,14 @@ def validate_case(case: EvalCase) -> None:
 
 
 def _reject_duplicate_cases(cases: tuple[EvalCase, ...]) -> None:
+    """Reject a split that lists the same case ID twice.
+
+    Args:
+        cases: Parsed cases from one split.
+
+    Raises:
+        EvalArchiveError: A case ID repeats.
+    """
     seen: set[str] = set()
     for case in cases:
         if case.case_id in seen:
@@ -210,6 +248,15 @@ def _reject_split_leak(
 def _summary(
     dev: tuple[EvalCase, ...], challenge: tuple[EvalCase, ...]
 ) -> ArchiveSummary:
+    """Count runs, families and decisions across both splits.
+
+    Args:
+        dev: Cases in the dev split.
+        challenge: Cases in the challenge split.
+
+    Returns:
+        The archive summary pinned by reports and tests.
+    """
     cases = dev + challenge
     return ArchiveSummary(
         runs=len(cases),

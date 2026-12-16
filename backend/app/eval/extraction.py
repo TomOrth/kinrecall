@@ -105,11 +105,27 @@ def report_reference(text: str) -> str | None:
 
 
 def is_hypothetical(sentence: str) -> bool:
+    """Whether a sentence uses hypothetical wording such as "if" or "would".
+
+    Args:
+        sentence: One sentence of document text.
+
+    Returns:
+        True when the sentence carries a hypothetical marker.
+    """
     lowered = sentence.casefold()
     return any(marker in lowered for marker in HYPOTHETICAL_MARKERS)
 
 
 def _mentions_finding(sentence: str) -> bool:
+    """Whether a sentence names a variant or a result term.
+
+    Args:
+        sentence: One sentence of document text.
+
+    Returns:
+        True when the sentence holds a variant key or a result context term.
+    """
     lowered = sentence.casefold()
     return variant_key(sentence) is not None or any(
         term in lowered for term in RESULT_CONTEXT
@@ -119,6 +135,16 @@ def _mentions_finding(sentence: str) -> bool:
 def _first_after(
     lowered: str, mentions: list[tuple[int, str]], marker: str
 ) -> str | None:
+    """The first mention that appears after `marker` in the text.
+
+    Args:
+        lowered: Case-folded sentence text.
+        mentions: `(position, value)` pairs sorted by position.
+        marker: Marker whose position anchors the search.
+
+    Returns:
+        The first mentioned value after the marker, or None.
+    """
     position = lowered.find(marker)
     if position < 0:
         return None
@@ -131,6 +157,16 @@ def _first_after(
 def _last_before(
     lowered: str, mentions: list[tuple[int, str]], marker: str
 ) -> str | None:
+    """The last mention that appears before `marker` in the text.
+
+    Args:
+        lowered: Case-folded sentence text.
+        mentions: `(position, value)` pairs sorted by position.
+        marker: Marker whose position anchors the search.
+
+    Returns:
+        The last mentioned value before the marker, or None.
+    """
     position = lowered.find(marker)
     if position < 0:
         return None
@@ -303,6 +339,14 @@ class EvalExtractor:
     name = "eval"
 
     def extract(self, source: ExtractionInput) -> ExtractionDraft:
+        """Read one document from its text alone, by kind and type.
+
+        Args:
+            source: The document text and metadata to extract from.
+
+        Returns:
+            The extraction draft for the record kind and document type.
+        """
         if source.record_kind == "amendment":
             return amendment_draft(source.text)
         if source.document_type == "lab_report":

@@ -1,3 +1,5 @@
+"""Health endpoint reports service status and database reachability."""
+
 from fastapi.testclient import TestClient
 
 from app.config import Settings

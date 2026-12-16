@@ -246,6 +246,14 @@ def default_eval_dir() -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the engine over one split and write its predictions.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code; the score command's result when `--score` is set.
+    """
     parser = argparse.ArgumentParser(
         description="Run the KinRecall engine over the eval archive."
     )

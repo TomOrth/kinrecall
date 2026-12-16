@@ -65,8 +65,11 @@ class BundleDocument(BaseModel):
 
 
 class BundleAmendment(BaseModel):
-    """One lab amendment. The report it names may be one this family does
-    not hold, which the preview shows as a report mismatch."""
+    """One lab amendment in an uploaded or exported family bundle.
+
+    The report it names may be one this family does not hold, which the preview
+    shows as a report mismatch.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -217,6 +220,14 @@ def export_bundle(scope: FamilyScope) -> FamilyBundle:
 
 
 def _bundle_document(document: Document) -> BundleDocument:
+    """Convert a stored document into its export bundle row.
+
+    Args:
+        document: Authorized document with its text.
+
+    Returns:
+        The bundle row carrying the same fields.
+    """
     return BundleDocument(
         document_id=document.document_id,
         person_id=document.person_id,
@@ -229,6 +240,14 @@ def _bundle_document(document: Document) -> BundleDocument:
 
 
 def _bundle_amendment(amendment: Amendment) -> BundleAmendment:
+    """Convert a stored amendment into its export bundle row.
+
+    Args:
+        amendment: Authorized amendment with its text.
+
+    Returns:
+        The bundle row carrying the same fields.
+    """
     return BundleAmendment(
         amendment_id=amendment.amendment_id,
         names_report_id=amendment.names_report_id,

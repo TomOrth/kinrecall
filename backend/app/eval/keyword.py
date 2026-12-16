@@ -25,6 +25,14 @@ NEGATIVE = re.compile(r"\bnegative\b", re.IGNORECASE)
 
 
 def _index_report(case: EvalCase) -> EvalDocument:
+    """The single report document the case treats as the index report.
+
+    Args:
+        case: The eval case to inspect.
+
+    Returns:
+        The first document of kind `report`.
+    """
     return next(doc for doc in case.documents if doc.kind == "report")
 
 
@@ -43,6 +51,15 @@ def _authorized_documents(case: EvalCase, person_id: str) -> list[EvalDocument]:
 
 
 def _mentions_variant(text: str, variant: str | None) -> bool:
+    """Whether `text` mentions the variant key, case-insensitively.
+
+    Args:
+        text: Document or report text to search.
+        variant: Variant key to look for, or None when the case names none.
+
+    Returns:
+        True when the variant key appears in the text.
+    """
     return variant is not None and variant.casefold() in text.casefold()
 
 

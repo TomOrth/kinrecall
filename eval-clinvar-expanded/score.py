@@ -5,8 +5,10 @@ from collections import Counter
 base=Path(__file__).resolve().parent
 routes={'review_discharge','reconcile_active','missing_evidence','manual_review','outside_trigger'}
 def read(path):
+    """Read a JSONL file into a list of row dicts."""
     return [json.loads(s) for s in Path(path).read_text(encoding='utf-8').splitlines() if s.strip()]
 def index(entries):
+    """Index rows by (case_id, person_id), rejecting duplicates and bad routes."""
     result={}
     for e in entries:
         k=(e['case_id'],e['person_id'])
@@ -15,6 +17,7 @@ def index(entries):
         result[k]=e
     return result
 def evaluate(split,file):
+    """Score one predictions file against the answer key and print the metrics."""
     gold=index(read(base/'answers'/f'{split}.jsonl'))
     pred=index(read(file))
     if gold.keys()!=pred.keys():

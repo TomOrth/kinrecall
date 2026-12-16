@@ -30,6 +30,7 @@ def make_case(
     case_id: str = "T1",
     children: tuple[str, ...] = ("P1",),
 ) -> EvalCase:
+    """Build a minimal eval case with one index report and child records."""
     return EvalCase.model_validate(
         {
             "case_id": case_id,
@@ -45,6 +46,7 @@ def make_case(
 
 
 def route_for(case: EvalCase, person_id: str = "P1"):
+    """The predicted row for one relative of a case."""
     return next(
         row
         for row in predict_case(case)

@@ -106,10 +106,12 @@ class SubmissionRow:
 
     @property
     def scv_base(self) -> str:
+        """The SCV accession without its version suffix."""
         return self.scv.split(".", 1)[0]
 
     @property
     def scv_version(self) -> str | None:
+        """The SCV version suffix, or None when the accession carries none."""
         return self.scv.split(".", 1)[1] if "." in self.scv else None
 
 
@@ -142,12 +144,28 @@ class ArchiveComparison:
 
 
 def _open(path: Path):
+    """Open a plain or gzipped snapshot file as UTF-8 text.
+
+    Args:
+        path: Snapshot file; a `.gz` suffix is decompressed.
+
+    Returns:
+        An open text handle.
+    """
     if path.suffix == ".gz":
         return gzip.open(path, "rt", encoding="utf-8", errors="replace")
     return path.open("r", encoding="utf-8", errors="replace")
 
 
 def _header(parts: list[str]) -> list[str]:
+    """Strip the comment marker from a snapshot header row.
+
+    Args:
+        parts: Tab-split header cells.
+
+    Returns:
+        Column names without their leading `#`.
+    """
     return [name.lstrip("#") for name in parts]
 
 

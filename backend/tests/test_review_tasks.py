@@ -55,6 +55,7 @@ def assign(
     owner: str = "counselor.demo",
     decision: str = "assign",
 ) -> str:
+    """Record one review decision for the F17 fixture amendment."""
     return assign_review(
         resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
@@ -67,6 +68,7 @@ def assign(
 
 
 def stored_rows(connection: sqlite3.Connection) -> list[dict]:
+    """Every review task row as a dict, ordered by record ID."""
     return [
         dict(row)
         for row in connection.execute("SELECT * FROM review_tasks ORDER BY record_id")
@@ -249,6 +251,7 @@ def test_two_connections_racing_on_one_assignment_leave_one_task(database_path: 
     barrier = threading.Barrier(2)
 
     def submit() -> None:
+        """Open a connection, wait for the barrier and record one decision."""
         connection = db.connect(database_path)
         try:
             barrier.wait()
@@ -316,6 +319,7 @@ def test_an_assignment_changes_nothing_outside_the_task_table(connection):
     ]
 
     def snapshot() -> dict[str, list[tuple]]:
+        """Every row of the watched tables, in insertion order."""
         return {
             table: connection.execute(
                 f"SELECT * FROM {table} ORDER BY rowid"
@@ -341,6 +345,7 @@ def test_an_unrouted_review_cannot_be_assigned(connection):
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
+    """Test client over a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall-api.db")
     db.initialize(settings.database_path)
     with closing(db.connect(settings.database_path)) as connection, connection:
@@ -350,6 +355,7 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def assignment(**overrides) -> dict:
+    """A valid assignment request body with optional field overrides."""
     body = {
         "amendment_id": AMENDMENT_A1,
         "person_id": MAYA,

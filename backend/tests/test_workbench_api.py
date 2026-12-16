@@ -31,6 +31,7 @@ PARENT = "F17-P1"
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
+    """Test client over a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
     with closing(db.connect(settings.database_path)) as connection, connection:
@@ -40,6 +41,7 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def preview(client: TestClient, family_id: str = F17) -> dict:
+    """POST a preview for amendment A1 and return the JSON payload."""
     response = client.post(
         f"/api/families/{family_id}/previews", json={"amendment_id": A1}
     )
@@ -48,6 +50,7 @@ def preview(client: TestClient, family_id: str = F17) -> dict:
 
 
 def routes_by_person(payload: dict) -> dict[str, str]:
+    """Map each reviewed person ID to their routed review type."""
     return {review["person_id"]: review["route"] for review in payload["reviews"]}
 
 
@@ -281,6 +284,7 @@ def test_another_familys_amendment_text_is_refused(client: TestClient):
 
 
 def replace_record(client: TestClient, record_id: str, text: str) -> None:
+    """Replace one report's text and assert the response echoes it."""
     response = client.put(
         f"/api/families/{F17}/documents/{record_id}/text", json={"text": text}
     )

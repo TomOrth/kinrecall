@@ -39,6 +39,15 @@ DECISION_RULE = (
 
 @dataclass(frozen=True)
 class VariantSpec:
+    """One cell of the 2x2 bakeoff grid.
+
+    Attributes:
+        name: Report key for the variant.
+        prompt_variant: Prompt layout, `control` or `grouped`.
+        reasoning_effort: Reasoning effort sent to the model, or None for the
+            model default.
+    """
+
     name: str
     prompt_variant: str
     reasoning_effort: str | None
@@ -54,6 +63,8 @@ VARIANTS = (
 
 
 class BakeoffVariant(BaseModel):
+    """One bakeoff variant and its scored result on the dev split."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     variant: str
@@ -63,6 +74,8 @@ class BakeoffVariant(BaseModel):
 
 
 class BakeoffReport(BaseModel):
+    """The stored bakeoff outcome: every variant, the winner and adoption."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     model_name: str
@@ -87,6 +100,18 @@ def collect_calls(
 
 
 def _rank_key(variant: BakeoffVariant) -> tuple[float, ...]:
+    """Sort key implementing the written decision rule's ranking.
+
+    Higher is better: correct routes, prior-discharge recall, then fewer false
+    positives, fewer tokens and lower median latency. Unavailable measures sort
+    last.
+
+    Args:
+        variant: The variant to rank.
+
+    Returns:
+        A tuple comparable with `max`.
+    """
     result = variant.result
     tokens = (
         result.total_tokens.value
@@ -109,6 +134,16 @@ def _rank_key(variant: BakeoffVariant) -> tuple[float, ...]:
 
 
 def _beats_control(candidate: BakeoffVariant, control: BakeoffVariant) -> bool:
+    """Whether the candidate strictly beats the control on the decision rule.
+
+    Args:
+        candidate: The variant to test.
+        control: The baseline variant.
+
+    Returns:
+        True when the candidate wins on correct routes, then true positives,
+        then fewer false positives.
+    """
     c = control.result
     b = candidate.result
     if (b.correct or 0) > (c.correct or 0):
@@ -147,6 +182,18 @@ def build_variants(
     pricing: ModelPricing | None = None,
     split: str = "dev",
 ) -> list[BakeoffVariant]:
+    """Score each variant's collected calls into a report row.
+
+    Args:
+        cases: Cases the variants ran on.
+        answers: Gold answers keyed by `(case_id, person_id)`.
+        calls_by_variant: Model call results keyed by variant name.
+        pricing: Optional token prices for the cost measure.
+        split: Split name recorded on each result.
+
+    Returns:
+        One scored variant per entry in `VARIANTS`.
+    """
     variants: list[BakeoffVariant] = []
     for spec in VARIANTS:
         calls = calls_by_variant[spec.name]
@@ -168,11 +215,25 @@ def build_variants(
 
 
 def write_bakeoff_report(path: Path, report: BakeoffReport) -> None:
+    """Write the bakeoff report as indented JSON, creating parent directories.
+
+    Args:
+        path: Destination JSON file.
+        report: The report to serialize.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the four dev variants, pick a winner and write the report.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code, always 0 on success.
+    """
     parser = argparse.ArgumentParser(
         description="Run the dev-only 2x2 bakeoff for the single model call."
     )

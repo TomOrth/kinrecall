@@ -25,6 +25,7 @@ F99 = "F99"
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
+    """Test client over a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
     with closing(db.connect(settings.database_path)) as connection, connection:
@@ -34,6 +35,7 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def exported_f17(client: TestClient) -> dict[str, Any]:
+    """The F17 family export bundle, asserted successful."""
     response = client.get(f"/api/families/{F17}/export")
     assert response.status_code == 200
     return response.json()

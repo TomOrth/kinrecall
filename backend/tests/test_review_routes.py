@@ -43,10 +43,12 @@ ELI = "F17-P3"
 
 
 def reviews_for(preview, person_id):
+    """The preview's review entries for one person."""
     return [review for review in preview.reviews if review.person_id == person_id]
 
 
 def preview(connection):
+    """Preview the F17 fixture amendment through the real extractor."""
     return preview_amendment(
         resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
@@ -342,6 +344,7 @@ CONTEXT = RouteContext(
 
 
 def event(document_id: str, **overrides) -> RelativeEvent:
+    """Build a minimal relative event for one document with overrides."""
     base = {
         "document_id": document_id,
         "event_date": date(2020, 9, 18),

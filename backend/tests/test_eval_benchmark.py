@@ -54,12 +54,14 @@ CONTROLLED_ANSWERS = [
 
 
 def case(case_id: str):
+    """The archive case with this ID, from either split."""
     return next(
         found for found in ARCHIVE.dev + ARCHIVE.challenge if found.case_id == case_id
     )
 
 
 def run_scorer(split: str, rows: list[dict], tmp_path: Path) -> subprocess.CompletedProcess:
+    """Write predictions and run the supplied `score.py` on them."""
     path = tmp_path / f"{split}.jsonl"
     path.write_text(
         "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
