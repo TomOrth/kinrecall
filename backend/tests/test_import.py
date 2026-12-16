@@ -217,3 +217,25 @@ def test_an_uploaded_family_is_read_verbatim_and_reports_unread_extraction(
     codes = {issue["code"] for issue in preview["issues"]}
     assert "unsupported_fixture" in codes
     assert preview["reviews"] == []
+
+
+def test_a_report_and_an_amendment_may_not_share_an_id(client: TestClient):
+    bundle = new_family_bundle(exported_f17(client))
+    bundle["documents"][0]["document_id"] = bundle["amendments"][0]["amendment_id"]
+
+    response = client.post(f"/api/families/{F99}/import", json=bundle)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_bundle"
+    assert F99 not in [row["family_id"] for row in client.get("/api/families").json()]
+
+
+def test_a_report_may_not_reuse_another_familys_amendment_id(client: TestClient):
+    bundle = new_family_bundle(exported_f17(client))
+    bundle["documents"][0]["document_id"] = "A1"
+
+    response = client.post(f"/api/families/{F99}/import", json=bundle)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "conflicting_ids"
+    assert F99 not in [row["family_id"] for row in client.get("/api/families").json()]

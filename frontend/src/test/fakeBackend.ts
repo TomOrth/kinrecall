@@ -326,7 +326,16 @@ const EVAL_REPORT = {
       errors: 0,
       error_details: [],
       flags: ["reused_after_tuning"],
+      evidence_supplied: 18,
+      cited_ids: 38,
+      invalid_rows: 0,
+      invalid_ids: 0,
+      cross_family_ids: 0,
+      cross_family_predictions: 0,
+      routed_reviews: 12,
+      duplicate_tasks: 0,
       latency_samples: 30,
+      latency_measure: "upload_to_preview",
       latency_median_ms: { value: 0.879, reason: null },
       latency_max_ms: { value: 1.258, reason: null },
       prompt_tokens: { value: null, reason: "offline deterministic code; no model call" },
@@ -349,7 +358,16 @@ const EVAL_REPORT = {
       errors: 0,
       error_details: [],
       flags: ["reused_after_tuning"],
+      evidence_supplied: 4,
+      cited_ids: 14,
+      invalid_rows: 0,
+      invalid_ids: 0,
+      cross_family_ids: 0,
+      cross_family_predictions: 0,
+      routed_reviews: 12,
+      duplicate_tasks: 0,
       latency_samples: 30,
+      latency_measure: "keyword_search",
       latency_median_ms: { value: 0.025, reason: null },
       latency_max_ms: { value: 0.033, reason: null },
       prompt_tokens: { value: null, reason: "offline deterministic code; no model call" },
@@ -372,7 +390,16 @@ const EVAL_REPORT = {
       errors: 1,
       error_details: ["K221: invalid_response: reply repeats a person"],
       flags: ["reused_after_tuning"],
+      evidence_supplied: 17,
+      cited_ids: 30,
+      invalid_rows: 0,
+      invalid_ids: 0,
+      cross_family_ids: 0,
+      cross_family_predictions: 0,
+      routed_reviews: 12,
+      duplicate_tasks: 0,
       latency_samples: 6,
+      latency_measure: "model_call",
       latency_median_ms: { value: 4432.6, reason: null },
       latency_max_ms: { value: 5585.3, reason: null },
       prompt_tokens: { value: 3000, reason: null },
@@ -448,6 +475,18 @@ const EVAL_REPORT = {
           text: "MYBPC3 MOCK-3109 was not detected. Routine HCM screening ended on that basis.",
         },
       ],
+    },
+  ],
+  operational: [
+    {
+      split: "challenge",
+      qualifying_cases: 6,
+      routed_reviews: 12,
+      duplicate_tasks: 0,
+      upload_to_preview_median_ms: { value: 0.879, reason: null },
+      upload_to_preview_max_ms: { value: 1.258, reason: null },
+      cross_family_ids: { kinrecall: 0, keyword: 0, model: 0 },
+      cross_family_predictions: { kinrecall: 0, keyword: 0, model: 0 },
     },
   ],
   failures: [
@@ -674,7 +713,13 @@ export function createFakeBackend(): FakeBackend {
         const start = text.indexOf(quote);
         return start < 0
           ? null
-          : { start, end: start + quote.length, quote, claims };
+          : {
+              start,
+              end: start + quote.length,
+              quote,
+              locator: "paragraph 1",
+              claims,
+            };
       })
       .filter((quote) => quote !== null);
     return {
@@ -684,6 +729,7 @@ export function createFakeBackend(): FakeBackend {
       record_date: record.recordDate,
       person_id: record.personId,
       laboratory_id: "LAB-HCM-01",
+      source_location: recordId === "A1" ? "seed/f17#A1" : `seed/f17#${recordId}`,
       text,
       quotes,
       issues: [],
@@ -755,7 +801,7 @@ export function createFakeBackend(): FakeBackend {
         family_id: family,
       }));
       const amendmentRows = uploaded.amendments as Record<string, string>[];
-      const amendments = amendmentRows.map((amendment) => ({
+      const amendments: Record<string, string>[] = amendmentRows.map((amendment) => ({
         ...amendment,
         family_id: family,
       }));
@@ -768,14 +814,53 @@ export function createFakeBackend(): FakeBackend {
       if (path === `/api/families/${family}/amendments`) {
         return json(amendments);
       }
+      const uploadedAmendment = /^\/api\/families\/([^/]+)\/amendments\/([^/]+)$/.exec(
+        path,
+      );
       if (
-        amendmentRows.length > 0 &&
-        path === `/api/families/${family}/amendments/${amendmentRows[0]["amendment_id"]}`
+        uploadedAmendment !== null &&
+        uploadedAmendment[1] === family &&
+        method === "GET"
       ) {
-        return json(amendments[0]);
+        const found = amendments.find(
+          (entry) => entry.amendment_id === uploadedAmendment[2],
+        );
+        if (found !== undefined) {
+          return json({ ...found, original_text: found.original_text ?? "" });
+        }
       }
       if (path === `/api/families/${family}/reviews` && method === "GET") {
         return json([]);
+      }
+      const uploadedAmendmentVersions =
+        /^\/api\/families\/([^/]+)\/amendments\/([^/]+)\/versions$/.exec(path);
+      if (
+        uploadedAmendmentVersions !== null &&
+        uploadedAmendmentVersions[1] === family
+      ) {
+        return json([]);
+      }
+      if (path === `/api/families/${family}/previews` && method === "POST") {
+        const sent = JSON.parse(body ?? "{}") as { amendment_id?: string };
+        return json({
+          amendment_id: sent.amendment_id ?? amendmentRows[0]?.amendment_id ?? "",
+          family_id: family,
+          gate: {
+            amendment_id: sent.amendment_id ?? "",
+            status: "outside_trigger",
+            reason: "incomplete_extraction",
+            detail: "the amendment could not be read as a typed event",
+            amendment_finding: null,
+            report_finding: null,
+            amendment_previous_classification: null,
+            amendment_revised_classification: null,
+            report_classification: null,
+            amendment_laboratory: null,
+            report_laboratory: null,
+          },
+          reviews: [],
+          issues: [],
+        });
       }
       const uploadedRecord =
         /^\/api\/families\/([^/]+)\/records\/([^/]+)\/evidence$/.exec(path);
@@ -791,7 +876,25 @@ export function createFakeBackend(): FakeBackend {
             record_date: document.document_date,
             person_id: document.person_id,
             laboratory_id: document.laboratory_id ?? null,
+            source_location: document.source_location,
             text: document.original_text,
+            quotes: [],
+            issues: [],
+          });
+        }
+        const amendment = amendmentRows.find(
+          (entry) => entry.amendment_id === uploadedRecord[2],
+        );
+        if (amendment !== undefined) {
+          return json({
+            record_id: amendment.amendment_id,
+            record_kind: "amendment",
+            document_type: "amendment",
+            record_date: amendment.document_date,
+            person_id: null,
+            laboratory_id: amendment.laboratory_id ?? null,
+            source_location: amendment.source_location,
+            text: amendment.original_text,
             quotes: [],
             issues: [],
           });
@@ -919,7 +1022,7 @@ export function createFakeBackend(): FakeBackend {
         return json(existing);
       }
       const task: Task = {
-        task_id: `A1-${sent.person_id}-${sent.review_type}`,
+        task_id: `A1:${sent.person_id}:${sent.review_type}`,
         family_id: "F17",
         amendment_id: "A1",
         person_id: sent.person_id,
@@ -942,7 +1045,7 @@ export function createFakeBackend(): FakeBackend {
         updated_at: recordedAt,
         history: [
           {
-            task_id: `A1-${sent.person_id}-${sent.review_type}`,
+            task_id: `A1:${sent.person_id}:${sent.review_type}`,
             action: "assigned",
             reviewer: sent.reviewer,
             owner: sent.owner,

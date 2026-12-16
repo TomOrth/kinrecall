@@ -24,7 +24,7 @@ from app.main import create_app
 from app.review import assign_review, preview_amendment
 from app.seed import seed_database
 from app.seed_data import DEMO_SEED, F71_LEAKAGE_MARKER
-from app.tasks import list_tasks, read_task
+from app.tasks import list_tasks, read_task, task_id_for
 
 AMENDMENT_A1 = "A1"
 FAMILY_F17 = "F17"
@@ -133,7 +133,7 @@ def test_an_assignment_records_who_decided_what_and_when(connection):
 
     task = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
 
-    assert task.task_id == f"{AMENDMENT_A1}-{MAYA}-review_discharge"
+    assert task.task_id == task_id_for(AMENDMENT_A1, MAYA, "review_discharge")
     assert task.reviewer == "reviewer.a"
     assert task.owner == "counselor.b"
     assert task.decision == "defer"
@@ -186,9 +186,11 @@ def test_an_excerpt_survives_the_source_being_replaced(connection, replace_repor
 
     assert kept_r3.reference.quote == frozen_r3.reference.quote
     assert "routine HCM surveillance" in kept_r3.reference.quote
-    assert kept_r3.reference.quote != connection.execute(
-        "SELECT original_text FROM reports WHERE document_id = 'R3'"
-    ).fetchone()["original_text"]
+    current_r3 = connection.execute(
+        "SELECT text FROM record_versions WHERE record_kind = 'report' "
+        "AND record_id = 'R3' ORDER BY version_id DESC LIMIT 1"
+    ).fetchone()["text"]
+    assert kept_r3.reference.quote != current_r3
 
 
 def test_repeating_a_decision_writes_no_second_record(connection):

@@ -93,6 +93,8 @@ class Document(DocumentMeta):
     """One stored document with its verbatim text."""
 
     original_text: str
+    #: The appended text version this read returned, or None for the base row.
+    version_id: int | None = None
 
 
 class AmendmentMeta(BaseModel):
@@ -112,6 +114,8 @@ class Amendment(AmendmentMeta):
     """One lab amendment with its verbatim text."""
 
     original_text: str
+    #: The appended text version this read returned, or None for the base row.
+    version_id: int | None = None
 
 
 class RosterLink(BaseModel):
@@ -132,6 +136,36 @@ class FamilyRoster(BaseModel):
     family_id: str
     people: list[Person]
     links: list[RosterLink]
+
+
+class TextVersion(BaseModel):
+    """One append-only wording of a stored report or amendment."""
+
+    version_id: int
+    record_kind: Literal["report", "amendment"]
+    record_id: str
+    family_id: str
+    text: str
+    created_at: str
+
+
+class StoredRecord(BaseModel):
+    """One stored report or amendment, whichever table holds the ID.
+
+    The canonical read for a citation: the record kind comes from which table
+    holds the ID, never from a caller guessing report first and falling back.
+    """
+
+    record_id: str
+    record_kind: Literal["report", "amendment"]
+    family_id: str
+    person_id: str | None = None
+    document_type: DocumentType | Literal["amendment"]
+    record_date: date
+    source_location: str
+    laboratory_id: str | None = None
+    text: str
+    version_id: int | None = None
 
 
 _DOCUMENT_COLUMNS = (
@@ -189,8 +223,40 @@ class FamilyScope:
             ).fetchall()
         return [DocumentMeta(**dict(row)) for row in rows]
 
-    def read_document(self, document_id: str) -> Document:
-        """Authorize the document, then load its text."""
+    def _text_for(
+        self,
+        record_kind: Literal["report", "amendment"],
+        record_id: str,
+        base_text: str,
+        version_id: int | None,
+    ) -> tuple[str, int | None]:
+        """The current or requested appended wording of one authorized record."""
+        if version_id is None:
+            row = self.connection.execute(
+                "SELECT version_id, text FROM record_versions "
+                "WHERE record_kind = ? AND record_id = ? AND family_id = ? "
+                "ORDER BY version_id DESC LIMIT 1",
+                (record_kind, record_id, self.family_id),
+            ).fetchone()
+            if row is None:
+                return base_text, None
+            return row["text"], row["version_id"]
+        row = self.connection.execute(
+            "SELECT version_id, text FROM record_versions "
+            "WHERE record_kind = ? AND record_id = ? AND family_id = ? "
+            "AND version_id = ?",
+            (record_kind, record_id, self.family_id, version_id),
+        ).fetchone()
+        if row is None:
+            raise RecordNotFound(
+                f"{record_kind} {record_id} version {version_id} is not in the roster"
+            )
+        return row["text"], row["version_id"]
+
+    def read_document(
+        self, document_id: str, *, version_id: int | None = None
+    ) -> Document:
+        """Authorize the document, then load its current or requested text."""
         meta = DocumentMeta(
             **dict(
                 self._authorize(
@@ -204,13 +270,18 @@ class FamilyScope:
             )
         )
         self.person(meta.person_id)
-        text = self.connection.execute(
+        base = self.connection.execute(
             "SELECT original_text FROM reports WHERE document_id = ? AND family_id = ?",
             (document_id, self.family_id),
         ).fetchone()
-        if text is None:  # pragma: no cover - the two reads share one connection
+        if base is None:  # pragma: no cover - the two reads share one connection
             raise RecordNotFound(f"document {document_id} is not in the roster")
-        return Document(**meta.model_dump(), original_text=text["original_text"])
+        text, chosen = self._text_for(
+            "report", document_id, base["original_text"], version_id
+        )
+        return Document(
+            **meta.model_dump(), original_text=text, version_id=chosen
+        )
 
     def roster(self) -> FamilyRoster:
         """Every person in this family, and every edge inside it.
@@ -241,8 +312,10 @@ class FamilyScope:
         ).fetchall()
         return [AmendmentMeta(**dict(row)) for row in rows]
 
-    def read_amendment(self, amendment_id: str) -> Amendment:
-        """Authorize the amendment, then load its text."""
+    def read_amendment(
+        self, amendment_id: str, *, version_id: int | None = None
+    ) -> Amendment:
+        """Authorize the amendment, then load its current or requested text."""
         meta = AmendmentMeta(
             **dict(
                 self._authorize(
@@ -256,14 +329,81 @@ class FamilyScope:
                 )
             )
         )
-        text = self.connection.execute(
+        base = self.connection.execute(
             "SELECT original_text FROM amendments "
             "WHERE amendment_id = ? AND family_id = ?",
             (amendment_id, self.family_id),
         ).fetchone()
-        if text is None:  # pragma: no cover - the two reads share one connection
+        if base is None:  # pragma: no cover - the two reads share one connection
             raise RecordNotFound(f"amendment {amendment_id} is not in the roster")
-        return Amendment(**meta.model_dump(), original_text=text["original_text"])
+        text, chosen = self._text_for(
+            "amendment", amendment_id, base["original_text"], version_id
+        )
+        return Amendment(
+            **meta.model_dump(), original_text=text, version_id=chosen
+        )
+
+    def read_record(
+        self, record_id: str, *, version_id: int | None = None
+    ) -> StoredRecord:
+        """Read one cited record by ID, whichever table holds it.
+
+        A report is authorized first only when that row exists; an amendment is
+        read when no report row exists. An ID that belongs to another family is
+        refused before any text is loaded, and a cross-table ID collision is
+        rejected at the import boundary and by a schema trigger.
+        """
+        report = self.connection.execute(
+            f"SELECT {_DOCUMENT_COLUMNS} FROM reports WHERE document_id = ?",
+            (record_id,),
+        ).fetchone()
+        if report is not None:
+            row = self._authorize(report, record_id=record_id, kind="document")
+            self.person(row["person_id"])
+            document = self.read_document(record_id, version_id=version_id)
+            return StoredRecord(
+                record_id=record_id,
+                record_kind="report",
+                family_id=document.family_id,
+                person_id=document.person_id,
+                document_type=document.document_type,
+                record_date=document.document_date,
+                source_location=document.source_location,
+                laboratory_id=document.laboratory_id,
+                text=document.original_text,
+                version_id=document.version_id,
+            )
+        amendment_row = self.connection.execute(
+            f"SELECT {_AMENDMENT_COLUMNS} FROM amendments WHERE amendment_id = ?",
+            (record_id,),
+        ).fetchone()
+        if amendment_row is not None:
+            self._authorize(amendment_row, record_id=record_id, kind="amendment")
+            amendment = self.read_amendment(record_id, version_id=version_id)
+            return StoredRecord(
+                record_id=record_id,
+                record_kind="amendment",
+                family_id=amendment.family_id,
+                person_id=None,
+                document_type="amendment",
+                record_date=amendment.document_date,
+                source_location=amendment.source_location,
+                laboratory_id=amendment.laboratory_id,
+                text=amendment.original_text,
+                version_id=amendment.version_id,
+            )
+        raise RecordNotFound(f"record {record_id} is not in the roster")
+
+    def text_versions(self, record_id: str) -> list[TextVersion]:
+        """Every stored wording of one record, oldest first."""
+        record = self.read_record(record_id)
+        rows = self.connection.execute(
+            "SELECT version_id, record_kind, record_id, family_id, text, created_at "
+            "FROM record_versions WHERE record_kind = ? AND record_id = ? "
+            "AND family_id = ? ORDER BY version_id",
+            (record.record_kind, record_id, self.family_id),
+        ).fetchall()
+        return [TextVersion(**dict(row)) for row in rows]
 
     def _authorize(
         self, row: sqlite3.Row | None, *, record_id: str, kind: str

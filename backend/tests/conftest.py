@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app import db
+from app.records import append_text_version
 from app.seed import seed_database
 
 
@@ -37,12 +38,18 @@ def replace_report(connection: sqlite3.Connection):
     """Swap one stored document's verbatim text, as a counselor editing input would."""
 
     def _replace(document_id: str, text: str) -> None:
-        cursor = connection.execute(
-            "UPDATE reports SET original_text = ? WHERE document_id = ?",
-            (text, document_id),
-        )
-        assert cursor.rowcount == 1, f"{document_id} is not in the demo history"
-        connection.commit()
+        row = connection.execute(
+            "SELECT family_id FROM reports WHERE document_id = ?", (document_id,)
+        ).fetchone()
+        assert row is not None, f"{document_id} is not in the demo history"
+        with connection:
+            append_text_version(
+                connection,
+                family_id=row["family_id"],
+                record_kind="report",
+                record_id=document_id,
+                text=text,
+            )
 
     return _replace
 
@@ -106,12 +113,19 @@ def replace_amendment(connection: sqlite3.Connection):
     """Swap the amendment text, as a second lab letter would."""
 
     def _replace(amendment_id: str, text: str) -> None:
-        cursor = connection.execute(
-            "UPDATE amendments SET original_text = ? WHERE amendment_id = ?",
-            (text, amendment_id),
-        )
-        assert cursor.rowcount == 1, f"{amendment_id} is not in the demo history"
-        connection.commit()
+        row = connection.execute(
+            "SELECT family_id FROM amendments WHERE amendment_id = ?",
+            (amendment_id,),
+        ).fetchone()
+        assert row is not None, f"{amendment_id} is not in the demo history"
+        with connection:
+            append_text_version(
+                connection,
+                family_id=row["family_id"],
+                record_kind="amendment",
+                record_id=amendment_id,
+                text=text,
+            )
 
     return _replace
 

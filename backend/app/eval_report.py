@@ -76,6 +76,15 @@ class MethodSplitResult(BaseModel):
     errors: int | None = None
     error_details: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()
+    #: Raw operational counts the brief asks for. None means unavailable.
+    evidence_supplied: int | None = None
+    cited_ids: int | None = None
+    invalid_rows: int | None = None
+    invalid_ids: int | None = None
+    cross_family_ids: int | None = None
+    cross_family_predictions: int | None = None
+    routed_reviews: int | None = None
+    duplicate_tasks: int | None = None
     latency_samples: int | None = None
     latency_median_ms: Measure
     latency_max_ms: Measure
@@ -83,6 +92,24 @@ class MethodSplitResult(BaseModel):
     completion_tokens: Measure
     total_tokens: Measure
     cost_usd: Measure
+    #: What the latency numbers time: upload_to_preview, keyword_search,
+    #: model_call or unavailable.
+    latency_measure: str = "upload_to_preview"
+
+
+class SplitOperational(BaseModel):
+    """Per-split operational counts, independent of route accuracy."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    split: str
+    qualifying_cases: int
+    routed_reviews: int
+    duplicate_tasks: int
+    upload_to_preview_median_ms: Measure
+    upload_to_preview_max_ms: Measure
+    cross_family_ids: dict[str, int] = {}
+    cross_family_predictions: dict[str, int] = {}
 
 
 class PairedCaseRoute(BaseModel):
@@ -159,6 +186,7 @@ class EvaluationReport(BaseModel):
     paired: tuple[PairedChange, ...]
     failure_cases: tuple[FailureCase, ...]
     failures: tuple[Failure, ...]
+    operational: tuple[SplitOperational, ...] = ()
 
 
 def write_report(path: Path, report: EvaluationReport) -> None:

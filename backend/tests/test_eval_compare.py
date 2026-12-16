@@ -237,8 +237,8 @@ def test_split_info_flags_challenge_reuse_and_fresh_repeats():
     assert "repeat_run_not_fresh_holdout" in infos["fresh"].flags
     assert infos["fresh"].fresh_holdout is False
     assert "scored once" in infos["fresh"].note
-    assert infos["unseen-3"].fresh_holdout is True
-    assert "fresh_at_pr2_freeze" in infos["unseen-3"].flags
+    assert infos["unseen-3"].fresh_holdout is False
+    assert "reused_after_reading" in infos["unseen-3"].flags
     rerun = {info.name: info for info in split_info(load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR), rerun=True)}
     assert rerun["unseen-3"].fresh_holdout is False
     assert "repeat_run_not_fresh_holdout" in rerun["unseen-3"].flags
@@ -299,3 +299,50 @@ def test_failures_carry_the_case_documents_for_inspection():
     assert failure_cases[0].case_id == "T1"
     assert failure_cases[0].amendment_text.startswith("We revise report")
     assert [doc.doc_id for doc in failure_cases[0].documents] == ["D11", "D13", "D14", "D12"]
+
+
+def test_offline_result_exposes_operational_counts_and_latency_scope():
+    from app.eval_compare import _offline_result
+
+    case = make_case()
+    answers = {
+        ("T1", "P1"): {"route": "review_discharge"},
+        ("T1", "P2"): {"route": "missing_evidence"},
+    }
+    predictions = [
+        Prediction(case_id="T1", person_id="P1", route="review_discharge", evidence=["D11"]),
+        Prediction(case_id="T1", person_id="P2", route="missing_evidence", evidence=[]),
+    ]
+    result = _offline_result(
+        "kinrecall",
+        "dev",
+        (case,),
+        predictions,
+        answers,
+        {"samples": 2, "median_ms": 1.0, "max_ms": 2.0},
+        (),
+        cross_family={"cross_family_ids": 0, "affected_predictions": 0},
+        duplicates={"routed_reviews": 1, "duplicates": 0},
+        latency_measure="upload_to_preview",
+    )
+
+    assert result.evidence_supplied == 1
+    assert result.cited_ids == 1
+    assert result.invalid_ids == 0
+    assert result.invalid_rows == 0
+    assert result.cross_family_ids == 0
+    assert result.cross_family_predictions == 0
+    assert result.routed_reviews == 1
+    assert result.duplicate_tasks == 0
+    assert result.latency_measure == "upload_to_preview"
+
+
+def test_unseen3_is_reused_after_reading_not_a_fresh_holdout():
+    from app.eval_compare import split_info
+
+    infos = {
+        info.name: info
+        for info in split_info(load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR))
+    }
+    assert infos["unseen-3"].fresh_holdout is False
+    assert infos["unseen-3"].provenance == "reused_after_reading"

@@ -47,13 +47,19 @@ export function messageOf(failure: unknown): string {
   return "the KinRecall API is unavailable";
 }
 
-async function readWorkbench(familyId: string): Promise<Workbench> {
+async function readWorkbench(
+  familyId: string,
+  amendmentId: string | null,
+): Promise<Workbench> {
   const [roster, documents, amendments] = await Promise.all([
     fetchRoster(familyId),
     fetchDocuments(familyId),
     fetchAmendments(familyId),
   ]);
-  const listed = amendments[0] ?? null;
+  const listed =
+    amendments.find((entry) => entry.amendmentId === amendmentId) ??
+    amendments[0] ??
+    null;
   const amendment =
     listed === null ? null : await fetchAmendment(familyId, listed.amendmentId);
   const [versions, preview, tasks] = await Promise.all([
@@ -65,10 +71,19 @@ async function readWorkbench(familyId: string): Promise<Workbench> {
       : fetchPreview(familyId, amendment.amendmentId),
     fetchReviews(familyId),
   ]);
-  return { familyId, roster, documents, amendment, versions, preview, tasks };
+  return {
+    familyId,
+    roster,
+    documents,
+    amendments,
+    amendment,
+    versions,
+    preview,
+    tasks,
+  };
 }
 
-export function useWorkbench(familyId: string) {
+export function useWorkbench(familyId: string, amendmentId: string | null = null) {
   const [state, setState] = useState<WorkbenchState>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +102,7 @@ export function useWorkbench(familyId: string) {
     const requestedFamily = familyId;
     const current = ++generation.current;
     try {
-      const workbench = await readWorkbench(requestedFamily);
+      const workbench = await readWorkbench(requestedFamily, amendmentId);
       if (
         current === generation.current &&
         activeFamily.current === requestedFamily &&
@@ -103,7 +118,7 @@ export function useWorkbench(familyId: string) {
         setState({ kind: "unavailable", message: messageOf(failure) });
       }
     }
-  }, [familyId]);
+  }, [familyId, amendmentId]);
 
   useEffect(() => {
     operations.current += 1;

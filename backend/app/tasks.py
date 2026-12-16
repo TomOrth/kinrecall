@@ -25,6 +25,7 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import Literal, get_args
+from urllib.parse import quote
 
 from pydantic import BaseModel
 
@@ -97,8 +98,13 @@ class ReviewTask(BaseModel):
 
 
 def task_id_for(amendment_id: str, person_id: str, review_type: str) -> str:
-    """The stable ID of one review. Every decision for it keeps this ID."""
-    return f"{amendment_id}-{person_id}-{review_type}"
+    """The stable ID of one review. Every decision for it keeps this ID.
+
+    Each component is percent-escaped before joining, so opaque IDs that
+    contain the separator cannot collide and mix two reviews into one task.
+    """
+    parts = (amendment_id, person_id, review_type)
+    return ":".join(quote(part, safe="") for part in parts)
 
 
 def _now() -> str:
@@ -127,26 +133,19 @@ def evidence_for(
 ) -> list[EvidenceSnapshot]:
     """Freeze the source text behind each citation, in the order cited.
 
-    Every read goes through the family scope, so a citation from another
-    family is rejected here and never copied into a task.
+    Every read goes through the family scope's canonical record read, so a
+    citation from another family is rejected here and never copied into a task.
     """
     snapshots: list[EvidenceSnapshot] = []
     for record_id in citations:
-        try:
-            document = scope.read_document(record_id)
-        except RecordNotFound:
-            amendment = scope.read_amendment(record_id)
-            snapshots.append(
-                _freeze(
-                    record_id,
-                    "amendment",
-                    amendment.document_date,
-                    amendment.original_text,
-                )
-            )
-            continue
+        record = scope.read_record(record_id)
         snapshots.append(
-            _freeze(record_id, "report", document.document_date, document.original_text)
+            _freeze(
+                record_id,
+                record.record_kind,
+                record.record_date,
+                record.text,
+            )
         )
     return snapshots
 

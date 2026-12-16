@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import db
-from app.amendments import AS_ISSUED_TEXT
+from app.records import AS_ISSUED_TEXT
 from app.config import Settings
 from app.extraction_fixtures import V18_AMENDMENT
 from app.main import create_app
@@ -86,9 +86,11 @@ def test_a_cited_record_returns_its_text_and_the_span_of_each_quote(
     assert payload["record_kind"] == "report"
     assert payload["person_id"] == MAYA
     assert payload["text"] == "Targeted familial analysis for V17 was negative."
+    assert payload["source_location"] == "seed/f17#R2"
     assert payload["quotes"], "a readable record must offer a quote to highlight"
     for quote in payload["quotes"]:
         assert payload["text"][quote["start"] : quote["end"]] == quote["quote"]
+        assert quote["locator"].startswith("paragraph ")
     assert "test_result" in payload["quotes"][0]["claims"]
 
 

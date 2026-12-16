@@ -99,6 +99,12 @@ describe("KinRecall workbench", () => {
     const quotes = screen.getAllByTestId("quote");
     expect(quotes.length).toBeGreaterThan(0);
     expect(quotes[0].textContent).toContain("discharged her from routine HCM");
+    expect(screen.getByTestId("source-location").textContent).toContain(
+      "seed/f17#R3",
+    );
+    expect(screen.getByTestId("quote-locators").textContent).toContain(
+      "paragraph 1",
+    );
   });
 
   it("removes the match when the amendment names another variant", async () => {
@@ -683,6 +689,56 @@ describe("KinRecall workbench", () => {
     });
   });
 
+  it("offers a selector when a family bundle has more than one amendment", async () => {
+    await openWorkbench();
+    const bundle = {
+      family_id: "F99",
+      people: [{ person_id: "F99-P1", display_name: "Nova" }],
+      links: [],
+      documents: [],
+      amendments: [
+        {
+          amendment_id: "A91",
+          names_report_id: null,
+          status: "staged",
+          document_date: "2026-12-14",
+          original_text: "First amendment wording.",
+          source_location: "upload/f99#A91",
+          laboratory_id: "LAB-HCM-01",
+        },
+        {
+          amendment_id: "A92",
+          names_report_id: null,
+          status: "staged",
+          document_date: "2026-12-15",
+          original_text: "Second amendment wording.",
+          source_location: "upload/f99#A92",
+          laboratory_id: "LAB-HCM-01",
+        },
+      ],
+    };
+    fireEvent.change(screen.getByTestId("family-file"), {
+      target: {
+        files: [uploadFile(JSON.stringify(bundle), "f99.json")],
+      },
+    });
+
+    const selector = await screen.findByTestId("amendment-selector");
+    expect(within(selector).getByRole("button", { name: "A91" })).toBeTruthy();
+    expect(within(selector).getByRole("button", { name: "A92" })).toBeTruthy();
+    expect(screen.getByTestId("amendment-text").textContent).toContain(
+      "First amendment wording.",
+    );
+
+    fireEvent.click(within(selector).getByRole("button", { name: "A92" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("amendment-text").textContent).toContain(
+        "Second amendment wording.",
+      );
+    });
+  });
+
   it("reports a file that is not a family bundle", async () => {
     await openWorkbench();
     const file = uploadFile("not json", "broken.json");
@@ -772,6 +828,27 @@ describe("KinRecall workbench", () => {
       "unavailable",
     );
     expect(screen.getByTestId("errors-model-challenge").textContent).toBe("1");
+    expect(screen.getByTestId("evidence-kinrecall-challenge").textContent).toBe(
+      "18/18",
+    );
+    expect(screen.getByTestId("unsupported-kinrecall-challenge").textContent).toBe(
+      "0/38",
+    );
+    expect(screen.getByTestId("cross-family-kinrecall-challenge").textContent).toBe(
+      "0/38",
+    );
+    expect(screen.getByTestId("duplicates-kinrecall-challenge").textContent).toBe(
+      "0 of 12",
+    );
+    expect(screen.getByTestId("latency-kinrecall-challenge").textContent).toContain(
+      "upload to preview",
+    );
+    expect(screen.getByTestId("latency-model-challenge").textContent).toContain(
+      "one model call",
+    );
+    expect(screen.getByTestId("operational-challenge").textContent).toContain(
+      "0",
+    );
   });
 
   it("shows paired changes and opens an inspectable failure", async () => {

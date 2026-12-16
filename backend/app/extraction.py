@@ -40,7 +40,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.access import Amendment, Document, FamilyScope, RecordNotFound
+from app.access import Amendment, Document, FamilyScope
 from app.domain import (
     AMENDMENT_CLAIM_FIELDS,
     CLAIM_FIELDS,
@@ -284,6 +284,8 @@ TEST_RESULT_TERMS: dict[str, tuple[str, ...]] = {
         "not detected",
         "not found",
         "was not found",
+        "not present",
+        "was not present",
         "did not inherit",
         "not inherited",
         "did not carry",
@@ -610,11 +612,58 @@ def _pooled_evidence(
     return pooled
 
 
+def _verify_draft_claims(
+    source: ExtractionInput,
+    draft: ExtractionDraft,
+    references: list[EvidenceRef],
+    issues: list[ExtractionIssue],
+    fields: list[str],
+    remaining,
+) -> tuple[ExtractionDraft, dict[str, list[EvidenceRef]], ExtractionIssue | None]:
+    """Verify each stated claim, drop unsupported ones, and name a terminal gap.
+
+    Report and amendment extraction share this pipeline: a claim survives only
+    when a surviving quote states it, and a draft with no surviving claim
+    becomes an explicit issue instead of an empty event.
+    """
+    claim_evidence: dict[str, list[EvidenceRef]] = {}
+    if fields and references:
+        claim_issues, claim_evidence = verify_claims(
+            source, draft, references, fields
+        )
+        issues += claim_issues
+        draft = draft.model_copy(
+            update={
+                field: None for field in fields if field not in claim_evidence
+            }
+        )
+    if fields and not references:
+        return draft, claim_evidence, ExtractionIssue(
+            code="unverified_quote",
+            record_id=source.record_id,
+            detail="no quote survived verification, so no claim was kept",
+        )
+    if fields and not remaining(draft):
+        return draft, claim_evidence, ExtractionIssue(
+            code="unsupported_claim",
+            record_id=source.record_id,
+            detail=(
+                "no claim was supported by a surviving quote, "
+                "so no claim was kept"
+            ),
+        )
+    return draft, claim_evidence, None
+
+
 def extract_report(
-    scope: FamilyScope, document_id: str, *, extractor: Extractor
+    scope: FamilyScope,
+    document_id: str,
+    *,
+    extractor: Extractor,
+    version_id: int | None = None,
 ) -> ReportExtraction:
     """Extract one report. The scope authorizes it before any text is read."""
-    document = scope.read_document(document_id)
+    document = scope.read_document(document_id, version_id=version_id)
     source = report_input(document)
     draft, issues = _draft(extractor, source)
     if draft is None:
@@ -631,49 +680,17 @@ def extract_report(
     issues += _ambiguity(source, draft)
 
     claim_fields = draft.claim_fields()
-    claim_evidence: dict[str, list[EvidenceRef]] = {}
-    if claim_fields and references:
-        claim_issues, claim_evidence = verify_claims(
-            source, draft, references, claim_fields
-        )
-        issues += claim_issues
-        # The pipeline owns the draft past the adapter boundary. Dropping an
-        # unsupported claim here is what keeps it out of the event below.
-        draft = draft.model_copy(
-            update={
-                field: None for field in claim_fields if field not in claim_evidence
-            }
-        )
-
-    if claim_fields and not references:
+    draft, claim_evidence, terminal = _verify_draft_claims(
+        source,
+        draft,
+        references,
+        issues,
+        claim_fields,
+        lambda candidate: candidate.claim_fields(),
+    )
+    if terminal is not None:
         return ReportExtraction(
-            document_id=document_id,
-            event=None,
-            issues=[
-                *issues,
-                ExtractionIssue(
-                    code="unverified_quote",
-                    record_id=document_id,
-                    detail="no quote survived verification, so no claim was kept",
-                ),
-            ],
-        )
-
-    if claim_fields and not draft.claim_fields():
-        return ReportExtraction(
-            document_id=document_id,
-            event=None,
-            issues=[
-                *issues,
-                ExtractionIssue(
-                    code="unsupported_claim",
-                    record_id=document_id,
-                    detail=(
-                        "no claim was supported by a surviving quote, "
-                        "so no claim was kept"
-                    ),
-                ),
-            ],
+            document_id=document_id, event=None, issues=[*issues, terminal]
         )
 
     return ReportExtraction(
@@ -701,10 +718,14 @@ def extract_report(
 
 
 def extract_amendment(
-    scope: FamilyScope, amendment_id: str, *, extractor: Extractor
+    scope: FamilyScope,
+    amendment_id: str,
+    *,
+    extractor: Extractor,
+    version_id: int | None = None,
 ) -> AmendmentExtraction:
     """Extract one amendment. The scope authorizes it before any text is read."""
-    amendment = scope.read_amendment(amendment_id)
+    amendment = scope.read_amendment(amendment_id, version_id=version_id)
     source = amendment_input(amendment)
     draft, issues = _draft(extractor, source)
     if draft is None:
@@ -748,47 +769,17 @@ def extract_amendment(
         )
 
     claim_fields = draft.amendment_claim_fields()
-    claim_evidence: dict[str, list[EvidenceRef]] = {}
-    if claim_fields and references:
-        claim_issues, claim_evidence = verify_claims(
-            source, draft, references, claim_fields
-        )
-        issues += claim_issues
-        draft = draft.model_copy(
-            update={
-                field: None for field in claim_fields if field not in claim_evidence
-            }
-        )
-
-    if claim_fields and not references:
+    draft, claim_evidence, terminal = _verify_draft_claims(
+        source,
+        draft,
+        references,
+        issues,
+        claim_fields,
+        lambda candidate: candidate.amendment_claim_fields(),
+    )
+    if terminal is not None:
         return AmendmentExtraction(
-            amendment_id=amendment_id,
-            event=None,
-            issues=[
-                *issues,
-                ExtractionIssue(
-                    code="unverified_quote",
-                    record_id=amendment_id,
-                    detail="no quote survived verification, so no claim was kept",
-                ),
-            ],
-        )
-
-    if claim_fields and not draft.amendment_claim_fields():
-        return AmendmentExtraction(
-            amendment_id=amendment_id,
-            event=None,
-            issues=[
-                *issues,
-                ExtractionIssue(
-                    code="unsupported_claim",
-                    record_id=amendment_id,
-                    detail=(
-                        "no claim was supported by a surviving quote, "
-                        "so no claim was kept"
-                    ),
-                ),
-            ],
+            amendment_id=amendment_id, event=None, issues=[*issues, terminal]
         )
 
     return AmendmentExtraction(
@@ -877,14 +868,16 @@ class EvidenceQuote(BaseModel):
     """One verified quote in a stored record, and the claims it states.
 
     `start` and `end` are the half-open character range in the record's own
-    text, so the app highlights the words the document contains. `claims` is
-    empty for a quote that only proves a reference, such as the report an
-    amendment names.
+    text, so the app highlights the words the document contains. `locator` is
+    the paragraph label extraction computed, so the pane can show where the
+    quote sits. `claims` is empty for a quote that only proves a reference,
+    such as the report an amendment names.
     """
 
     start: int
     end: int
     quote: str
+    locator: str = "document"
     claims: list[str] = Field(default_factory=list)
 
 
@@ -902,6 +895,7 @@ class RecordEvidence(BaseModel):
     record_date: date
     person_id: str | None = None
     laboratory_id: str | None = None
+    source_location: str = ""
     text: str
     quotes: list[EvidenceQuote] = Field(default_factory=list)
     issues: list[ExtractionIssue] = Field(default_factory=list)
@@ -946,6 +940,7 @@ def _quotes(event: ClinicalEvent | AmendmentEvent) -> list[EvidenceQuote]:
                 start=reference.span.start,
                 end=reference.span.end,
                 quote=reference.quote,
+                locator=reference.locator,
                 claims=names.get(key, []),
             )
         )
@@ -953,38 +948,46 @@ def _quotes(event: ClinicalEvent | AmendmentEvent) -> list[EvidenceQuote]:
 
 
 def record_evidence(
-    scope: FamilyScope, record_id: str, *, extractor: Extractor
+    scope: FamilyScope,
+    record_id: str,
+    *,
+    extractor: Extractor,
+    version_id: int | None = None,
 ) -> RecordEvidence:
     """One stored record with its verified quote spans, for the source view.
 
-    The scope authorizes the record before any text is read. A document is
-    read as a report and anything else as an amendment, so one route serves
-    both kinds a citation can name.
+    The scope authorizes the record before any text is read. The canonical
+    `read_record` picks the report or amendment table, so one route serves both
+    kinds a citation can name.
     """
-    try:
-        document = scope.read_document(record_id)
-    except RecordNotFound:
-        amendment = scope.read_amendment(record_id)
-        extraction = extract_amendment(scope, record_id, extractor=extractor)
+    record = scope.read_record(record_id, version_id=version_id)
+    if record.record_kind == "amendment":
+        extraction = extract_amendment(
+            scope, record_id, extractor=extractor, version_id=version_id
+        )
         return RecordEvidence(
             record_id=record_id,
             record_kind="amendment",
             document_type="amendment",
-            record_date=amendment.document_date,
-            laboratory_id=amendment.laboratory_id,
-            text=amendment.original_text,
+            record_date=record.record_date,
+            laboratory_id=record.laboratory_id,
+            source_location=record.source_location,
+            text=record.text,
             quotes=_quotes(extraction.event) if extraction.event else [],
             issues=extraction.issues,
         )
-    extraction = extract_report(scope, record_id, extractor=extractor)
+    extraction = extract_report(
+        scope, record_id, extractor=extractor, version_id=version_id
+    )
     return RecordEvidence(
         record_id=record_id,
         record_kind="report",
-        document_type=document.document_type,
-        record_date=document.document_date,
-        person_id=document.person_id,
-        laboratory_id=document.laboratory_id,
-        text=document.original_text,
+        document_type=record.document_type,
+        record_date=record.record_date,
+        person_id=record.person_id,
+        laboratory_id=record.laboratory_id,
+        source_location=record.source_location,
+        text=record.text,
         quotes=_quotes(extraction.event) if extraction.event else [],
         issues=extraction.issues,
     )

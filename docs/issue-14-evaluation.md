@@ -53,7 +53,7 @@ next to each split.
 | Challenge | `reused_after_tuning` | `reused_after_tuning` | The archive ships its labels, and iteration 2 read and fixed challenge misses. Reused after tuning; not a fresh holdout. |
 | First unseen | `reused_after_reading` | `reused_after_reading` | Authored after the first freeze, then read while fixing the iteration 2 gaps. Regression data now. |
 | Second unseen | `fresh_at_freeze` | `repeat_run_not_fresh_holdout` | Authored after the iteration 2 freeze and scored once by the frozen rules. This report's runs are repeats and not fresh holdouts. |
-| Third unseen | `fresh_at_pr2_freeze` | `fresh_at_pr2_freeze` | Authored after the grouped prompt was frozen and scored once. This report is that first run; `eval_compare --rerun` flips the flag to a repeat run. |
+| Third unseen | `reused_after_reading` | `reused_after_reading` | Authored after the grouped prompt was frozen and scored once, then read while fixing route gaps. Regression data now, not a fresh holdout. |
 
 ## Per-method results
 
@@ -79,8 +79,8 @@ it rather than guessing a price.
 | Second unseen (4 runs, 12 decisions) | KinRecall | 11/12 | 3/0/0 | 0 | 0.8 ms / 1.1 ms | unavailable (offline) | unavailable (offline) |
 | Second unseen | Keyword | 4/12 | 0/1/3 | 0 | 0.03 ms / 0.03 ms | unavailable (offline) | unavailable (offline) |
 | Second unseen | Single model call | 12/12 | 3/0/0 | 0 | 2.37 s / 2.78 s | 7,270 (3,401 + 3,869) | unavailable (no price configured) |
-| Third unseen (4 runs, 12 decisions) | KinRecall | 9/12 | 1/0/2 | 0 | 0.8 ms / 1.3 ms | unavailable (offline) | unavailable (offline) |
-| Third unseen | Keyword | 3/12 | 1/4/2 | 0 | 0.02 ms / 0.03 ms | unavailable (offline) | unavailable (offline) |
+| Third unseen (4 runs, 12 decisions) | KinRecall | 12/12 | 3/0/0 | 0 | 1.2 ms / 1.5 ms | unavailable (offline) | unavailable (offline) |
+| Third unseen | Keyword | 3/12 | 1/4/2 | 0 | 0.02 ms / 0.04 ms | unavailable (offline) | unavailable (offline) |
 | Third unseen | Single model call | 12/12 | 3/0/0 | 0 | 2.24 s / 3.44 s | 7,176 (3,401 + 3,775) | unavailable (no price configured) |
 
 The model call made no invalid requests and cited no out-of-scope document. On
@@ -154,7 +154,7 @@ the view works offline.
 - The model receives the whole family-scoped case in one call, as issue #14
   asks. A per-relative single call would be a different comparison.
 - All splits except the third unseen have been read by the developer. The
-  third unseen is a first run, and any later rerun is flagged as a repeat.
+  third unseen was read while fixing route gaps and is flagged as reused, not a fresh holdout.
 
 ## Verification
 

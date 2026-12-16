@@ -24,6 +24,7 @@ export type Workbench = {
   familyId: string;
   roster: FamilyRoster;
   documents: DocumentMeta[];
+  amendments: AmendmentMeta[];
   amendment: Amendment | null;
   versions: RecordVersion[];
   preview: Preview | null;

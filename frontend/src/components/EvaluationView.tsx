@@ -8,7 +8,7 @@ import {
   type EvalMethodInfo,
   type EvalMethodResult,
   type EvaluationReport,
-} from "../api";
+} from "../evalApi";
 import { messageOf } from "../useWorkbench";
 
 type EvalState =
@@ -28,8 +28,23 @@ function flagLabel(flag: string): string {
   return FLAG_LABELS[flag] ?? flag.replaceAll("_", " ");
 }
 
+const LATENCY_LABELS: Record<string, string> = {
+  upload_to_preview: "upload to preview",
+  keyword_search: "keyword search",
+  model_call: "one model call",
+  unavailable: "unavailable",
+};
+
+function latencyLabel(measure: string): string {
+  return LATENCY_LABELS[measure] ?? measure.replaceAll("_", " ");
+}
+
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("en-US").format(value);
+}
+
+function formatCount(value: number | null): string {
+  return value === null ? "unavailable" : formatNumber(value);
 }
 
 function formatMs(value: number): string {
@@ -86,7 +101,11 @@ function ResultTable({
           <th scope="col">Routes correct</th>
           <th scope="col">Prior discharge TP/FP/FN</th>
           <th scope="col">Errors</th>
-          <th scope="col">Latency median / max</th>
+          <th scope="col">Evidence supplied</th>
+          <th scope="col">Unsupported evidence</th>
+          <th scope="col">Cross-family</th>
+          <th scope="col">Duplicates</th>
+          <th scope="col">Latency median / max · measure</th>
           <th scope="col">Tokens total</th>
           <th scope="col">Inference cost</th>
         </tr>
@@ -127,12 +146,35 @@ function ResultTable({
                   ? result.errors
                   : "unavailable"}
               </td>
+              <td data-testid={`evidence-${testId}`}>
+                {result.available
+                  ? `${formatCount(result.evidenceSupplied)}/${formatCount(result.decisions)}`
+                  : "unavailable"}
+              </td>
+              <td data-testid={`unsupported-${testId}`}>
+                {result.available
+                  ? `${formatCount(result.invalidIds)}/${formatCount(result.citedIds)}`
+                  : "unavailable"}
+              </td>
+              <td data-testid={`cross-family-${testId}`}>
+                {result.available
+                  ? `${formatCount(result.crossFamilyIds)}/${formatCount(result.citedIds)}`
+                  : "unavailable"}
+              </td>
+              <td data-testid={`duplicates-${testId}`}>
+                {result.available
+                  ? `${formatCount(result.duplicateTasks)} of ${formatCount(result.routedReviews)}`
+                  : "unavailable"}
+              </td>
               <td data-testid={`latency-${testId}`}>
                 {result.available ? (
                   <>
                     <MeasureText measure={result.latencyMedianMs} format={formatMs} />
                     {" / "}
                     <MeasureText measure={result.latencyMaxMs} format={formatMs} />
+                    <span className="eval-sub">
+                      {latencyLabel(result.latencyMeasure)}
+                    </span>
                     {result.latencySamples !== null && (
                       <span className="eval-sub">n={result.latencySamples}</span>
                     )}
@@ -380,6 +422,59 @@ export function EvaluationView() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section
+        className="eval__section"
+        aria-labelledby="eval-operational-heading"
+      >
+        <h3 id="eval-operational-heading">Operational counts</h3>
+        <p className="eval-note">
+          Raw counts per split: duplicate tasks from replaying every routed
+          review, cross-family citation counts per method, and upload-to-preview
+          latency (loading the case into SQLite plus the first preview).
+        </p>
+        <table className="eval-table">
+          <thead>
+            <tr>
+              <th scope="col">Split</th>
+              <th scope="col">Qualifying runs</th>
+              <th scope="col">Routed reviews</th>
+              <th scope="col">Duplicate tasks</th>
+              <th scope="col">Upload to preview median / max</th>
+              <th scope="col">Cross-family IDs / predictions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.operational.map((entry) => (
+              <tr key={entry.split} data-testid={`operational-${entry.split}`}>
+                <th scope="row">{entry.split}</th>
+                <td>{entry.qualifyingCases}</td>
+                <td>{entry.routedReviews}</td>
+                <td>{entry.duplicateTasks}</td>
+                <td>
+                  <MeasureText
+                    measure={entry.uploadToPreviewMedianMs}
+                    format={formatMs}
+                  />
+                  {" / "}
+                  <MeasureText
+                    measure={entry.uploadToPreviewMaxMs}
+                    format={formatMs}
+                  />
+                </td>
+                <td>
+                  {Object.entries(entry.crossFamilyIds).map(([method, count]) => (
+                    <span key={method} className="eval-sub">
+                      {method} {count}/
+                      {entry.crossFamilyPredictions[method] ?? 0}
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section className="eval__section" aria-labelledby="eval-methods-heading">

@@ -117,6 +117,9 @@ export function EvidencePane({
             <span className="mono">
               {state.evidence.laboratoryId ?? "laboratory not recorded"}
             </span>
+            <span className="mono" data-testid="source-location">
+              {state.evidence.sourceLocation || "source not recorded"}
+            </span>
           </div>
 
           <div className="document" data-testid="document-text">
@@ -135,6 +138,8 @@ export function EvidencePane({
                       : undefined
                   }
                   data-claims={segment.quote.claims.join(" ")}
+                  data-locator={segment.quote.locator}
+                  title={segment.quote.locator}
                   data-testid="quote"
                 >
                   {segment.text}
@@ -142,6 +147,15 @@ export function EvidencePane({
               ),
             )}
           </div>
+
+          {state.evidence.quotes.length > 0 && (
+            <p className="note" data-testid="quote-locators">
+              Highlighted {state.evidence.quotes
+                .map((quote) => quote.locator)
+                .filter((locator, index, all) => all.indexOf(locator) === index)
+                .join(", ")}
+            </p>
+          )}
 
           {state.evidence.quotes.length === 0 && (
             <p className="note" data-testid="no-quotes">
