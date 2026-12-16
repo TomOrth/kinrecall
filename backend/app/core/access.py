@@ -13,15 +13,17 @@ authorizes the document row first, then loads its text in a second query that
 still carries the family ID.
 """
 
-import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Literal, Protocol, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import load_only
+from sqlmodel import Session, select
 
 from app.core.domain import DocumentType
 from app.errors import ApiError
+from app.storage import models
 
 
 class AccessError(ApiError):
@@ -167,30 +169,49 @@ class StoredRecord(BaseModel):
 
 
 _DOCUMENT_COLUMNS = (
-    "document_id, family_id, person_id, document_type, document_date, "
-    "source_location, laboratory_id"
+    models.Report.document_id,
+    models.Report.family_id,
+    models.Report.person_id,
+    models.Report.document_type,
+    models.Report.document_date,
+    models.Report.source_location,
+    models.Report.laboratory_id,
 )
 _AMENDMENT_COLUMNS = (
-    "amendment_id, family_id, names_report_id, status, document_date, "
-    "source_location, laboratory_id"
+    models.Amendment.amendment_id,
+    models.Amendment.family_id,
+    models.Amendment.names_report_id,
+    models.Amendment.status,
+    models.Amendment.document_date,
+    models.Amendment.source_location,
+    models.Amendment.laboratory_id,
 )
+
+
+class _FamilyRow(Protocol):
+    """A stored row that belongs to exactly one family."""
+
+    family_id: str
+
+
+_FamilyRowT = TypeVar("_FamilyRowT", bound=_FamilyRow)
 
 
 @dataclass(frozen=True)
 class FamilyScope:
     """One authorized family. Construct it with `resolve_scope`."""
 
-    connection: sqlite3.Connection
+    session: Session
     family_id: str
 
     def people(self) -> list[Person]:
         """Every person in this authorized family, ordered by ID."""
-        rows = self.connection.execute(
-            "SELECT person_id, family_id, display_name FROM people "
-            "WHERE family_id = ? ORDER BY person_id",
-            (self.family_id,),
-        ).fetchall()
-        return [Person(**dict(row)) for row in rows]
+        rows = self.session.exec(
+            select(models.Person)
+            .where(models.Person.family_id == self.family_id)
+            .order_by(models.Person.person_id)
+        ).all()
+        return [Person.model_validate(row, from_attributes=True) for row in rows]
 
     def person(self, person_id: str) -> Person:
         """Authorize and return one person in this family.
@@ -206,33 +227,29 @@ class FamilyScope:
             RecordNotFound: The person is not in the roster.
         """
         row = self._authorize(
-            self.connection.execute(
-                "SELECT person_id, family_id, display_name FROM people "
-                "WHERE person_id = ?",
-                (person_id,),
-            ).fetchone(),
+            self.session.get(models.Person, person_id),
             record_id=person_id,
             kind="person",
         )
-        return Person(**dict(row))
+        return Person.model_validate(row, from_attributes=True)
 
     def document_meta(self, person_id: str | None = None) -> list[DocumentMeta]:
         """List documents in this family, without loading any text."""
+        statement = select(models.Report).options(load_only(*_DOCUMENT_COLUMNS))
         if person_id is not None:
             self.person(person_id)
-            rows = self.connection.execute(
-                f"SELECT {_DOCUMENT_COLUMNS} FROM reports "
-                "WHERE family_id = ? AND person_id = ? "
-                "ORDER BY document_date, document_id",
-                (self.family_id, person_id),
-            ).fetchall()
+            statement = statement.where(
+                models.Report.family_id == self.family_id,
+                models.Report.person_id == person_id,
+            )
         else:
-            rows = self.connection.execute(
-                f"SELECT {_DOCUMENT_COLUMNS} FROM reports WHERE family_id = ? "
-                "ORDER BY document_date, document_id",
-                (self.family_id,),
-            ).fetchall()
-        return [DocumentMeta(**dict(row)) for row in rows]
+            statement = statement.where(models.Report.family_id == self.family_id)
+        rows = self.session.exec(
+            statement.order_by(models.Report.document_date, models.Report.document_id)
+        ).all()
+        return [
+            DocumentMeta.model_validate(row, from_attributes=True) for row in rows
+        ]
 
     def _text_for(
         self,
@@ -242,52 +259,49 @@ class FamilyScope:
         version_id: int | None,
     ) -> tuple[str, int | None]:
         """The current or requested appended wording of one authorized record."""
+        statement = select(models.RecordVersion).where(
+            models.RecordVersion.record_kind == record_kind,
+            models.RecordVersion.record_id == record_id,
+            models.RecordVersion.family_id == self.family_id,
+        )
         if version_id is None:
-            row = self.connection.execute(
-                "SELECT version_id, text FROM record_versions "
-                "WHERE record_kind = ? AND record_id = ? AND family_id = ? "
-                "ORDER BY version_id DESC LIMIT 1",
-                (record_kind, record_id, self.family_id),
-            ).fetchone()
+            row = self.session.exec(
+                statement.order_by(models.RecordVersion.version_id.desc()).limit(1)
+            ).first()
             if row is None:
                 return base_text, None
-            return row["text"], row["version_id"]
-        row = self.connection.execute(
-            "SELECT version_id, text FROM record_versions "
-            "WHERE record_kind = ? AND record_id = ? AND family_id = ? "
-            "AND version_id = ?",
-            (record_kind, record_id, self.family_id, version_id),
-        ).fetchone()
+            return row.text, row.version_id
+        row = self.session.exec(
+            statement.where(models.RecordVersion.version_id == version_id)
+        ).first()
         if row is None:
             raise RecordNotFound(
                 f"{record_kind} {record_id} version {version_id} is not in the roster"
             )
-        return row["text"], row["version_id"]
+        return row.text, row.version_id
 
     def read_document(
         self, document_id: str, *, version_id: int | None = None
     ) -> Document:
         """Authorize the document, then load its current or requested text."""
-        meta = DocumentMeta(
-            **dict(
-                self._authorize(
-                    self.connection.execute(
-                        f"SELECT {_DOCUMENT_COLUMNS} FROM reports WHERE document_id = ?",
-                        (document_id,),
-                    ).fetchone(),
-                    record_id=document_id,
-                    kind="document",
-                )
-            )
+        row = self._authorize(
+            self.session.exec(
+                select(models.Report)
+                .options(load_only(*_DOCUMENT_COLUMNS))
+                .where(models.Report.document_id == document_id)
+            ).first(),
+            record_id=document_id,
+            kind="document",
         )
+        meta = DocumentMeta.model_validate(row, from_attributes=True)
         self.person(meta.person_id)
-        base = self.connection.execute(
-            "SELECT original_text FROM reports WHERE document_id = ? AND family_id = ?",
-            (document_id, self.family_id),
-        ).fetchone()
-        text, chosen = self._text_for(
-            "report", document_id, base["original_text"], version_id
-        )
+        base_text = self.session.exec(
+            select(models.Report.original_text).where(
+                models.Report.document_id == document_id,
+                models.Report.family_id == self.family_id,
+            )
+        ).one()
+        text, chosen = self._text_for("report", document_id, base_text, version_id)
         return Document(**meta.model_dump(), original_text=text, version_id=chosen)
 
     def roster(self) -> FamilyRoster:
@@ -296,54 +310,60 @@ class FamilyScope:
         An edge is listed only when both ends are in the family, so a link
         that named another roster's person would draw nothing here.
         """
-        rows = self.connection.execute(
-            "SELECT person_id, relative_person_id, relationship FROM roster_links "
-            "WHERE person_id IN (SELECT person_id FROM people WHERE family_id = ?) "
-            "AND relative_person_id IN "
-            "(SELECT person_id FROM people WHERE family_id = ?) "
-            "ORDER BY person_id, relative_person_id",
-            (self.family_id, self.family_id),
-        ).fetchall()
+        family_people = select(models.Person.person_id).where(
+            models.Person.family_id == self.family_id
+        )
+        rows = self.session.exec(
+            select(models.RosterLink)
+            .where(
+                models.RosterLink.person_id.in_(family_people),
+                models.RosterLink.relative_person_id.in_(family_people),
+            )
+            .order_by(
+                models.RosterLink.person_id, models.RosterLink.relative_person_id
+            )
+        ).all()
         return FamilyRoster(
             family_id=self.family_id,
             people=self.people(),
-            links=[RosterLink(**dict(row)) for row in rows],
+            links=[
+                RosterLink.model_validate(row, from_attributes=True) for row in rows
+            ],
         )
 
     def amendment_meta(self) -> list[AmendmentMeta]:
         """List amendments in this family, without loading any text."""
-        rows = self.connection.execute(
-            f"SELECT {_AMENDMENT_COLUMNS} FROM amendments WHERE family_id = ? "
-            "ORDER BY document_date, amendment_id",
-            (self.family_id,),
-        ).fetchall()
-        return [AmendmentMeta(**dict(row)) for row in rows]
+        rows = self.session.exec(
+            select(models.Amendment)
+            .options(load_only(*_AMENDMENT_COLUMNS))
+            .where(models.Amendment.family_id == self.family_id)
+            .order_by(models.Amendment.document_date, models.Amendment.amendment_id)
+        ).all()
+        return [
+            AmendmentMeta.model_validate(row, from_attributes=True) for row in rows
+        ]
 
     def read_amendment(
         self, amendment_id: str, *, version_id: int | None = None
     ) -> Amendment:
         """Authorize the amendment, then load its current or requested text."""
-        meta = AmendmentMeta(
-            **dict(
-                self._authorize(
-                    self.connection.execute(
-                        f"SELECT {_AMENDMENT_COLUMNS} FROM amendments "
-                        "WHERE amendment_id = ?",
-                        (amendment_id,),
-                    ).fetchone(),
-                    record_id=amendment_id,
-                    kind="amendment",
-                )
+        row = self._authorize(
+            self.session.exec(
+                select(models.Amendment)
+                .options(load_only(*_AMENDMENT_COLUMNS))
+                .where(models.Amendment.amendment_id == amendment_id)
+            ).first(),
+            record_id=amendment_id,
+            kind="amendment",
+        )
+        meta = AmendmentMeta.model_validate(row, from_attributes=True)
+        base_text = self.session.exec(
+            select(models.Amendment.original_text).where(
+                models.Amendment.amendment_id == amendment_id,
+                models.Amendment.family_id == self.family_id,
             )
-        )
-        base = self.connection.execute(
-            "SELECT original_text FROM amendments "
-            "WHERE amendment_id = ? AND family_id = ?",
-            (amendment_id, self.family_id),
-        ).fetchone()
-        text, chosen = self._text_for(
-            "amendment", amendment_id, base["original_text"], version_id
-        )
+        ).one()
+        text, chosen = self._text_for("amendment", amendment_id, base_text, version_id)
         return Amendment(**meta.model_dump(), original_text=text, version_id=chosen)
 
     def read_record(
@@ -356,13 +376,14 @@ class FamilyScope:
         refused before any text is loaded, and a cross-table ID collision is
         rejected at the import boundary and by a schema trigger.
         """
-        report = self.connection.execute(
-            f"SELECT {_DOCUMENT_COLUMNS} FROM reports WHERE document_id = ?",
-            (record_id,),
-        ).fetchone()
+        report = self.session.exec(
+            select(models.Report)
+            .options(load_only(*_DOCUMENT_COLUMNS))
+            .where(models.Report.document_id == record_id)
+        ).first()
         if report is not None:
-            row = self._authorize(report, record_id=record_id, kind="document")
-            self.person(row["person_id"])
+            self._authorize(report, record_id=record_id, kind="document")
+            self.person(report.person_id)
             document = self.read_document(record_id, version_id=version_id)
             return StoredRecord(
                 record_id=record_id,
@@ -376,10 +397,11 @@ class FamilyScope:
                 text=document.original_text,
                 version_id=document.version_id,
             )
-        amendment_row = self.connection.execute(
-            f"SELECT {_AMENDMENT_COLUMNS} FROM amendments WHERE amendment_id = ?",
-            (record_id,),
-        ).fetchone()
+        amendment_row = self.session.exec(
+            select(models.Amendment)
+            .options(load_only(*_AMENDMENT_COLUMNS))
+            .where(models.Amendment.amendment_id == record_id)
+        ).first()
         if amendment_row is not None:
             self._authorize(amendment_row, record_id=record_id, kind="amendment")
             amendment = self.read_amendment(record_id, version_id=version_id)
@@ -400,41 +422,45 @@ class FamilyScope:
     def text_versions(self, record_id: str) -> list[TextVersion]:
         """Every stored wording of one record, oldest first."""
         record = self.read_record(record_id)
-        rows = self.connection.execute(
-            "SELECT version_id, record_kind, record_id, family_id, text, created_at "
-            "FROM record_versions WHERE record_kind = ? AND record_id = ? "
-            "AND family_id = ? ORDER BY version_id",
-            (record.record_kind, record_id, self.family_id),
-        ).fetchall()
-        return [TextVersion(**dict(row)) for row in rows]
+        rows = self.session.exec(
+            select(models.RecordVersion)
+            .where(
+                models.RecordVersion.record_kind == record.record_kind,
+                models.RecordVersion.record_id == record_id,
+                models.RecordVersion.family_id == self.family_id,
+            )
+            .order_by(models.RecordVersion.version_id)
+        ).all()
+        return [TextVersion.model_validate(row, from_attributes=True) for row in rows]
 
     def _authorize(
-        self, row: sqlite3.Row | None, *, record_id: str, kind: str
-    ) -> sqlite3.Row:
+        self, row: _FamilyRowT | None, *, record_id: str, kind: str
+    ) -> _FamilyRowT:
         """Reject a missing record, then a record from another family."""
         if row is None:
             raise RecordNotFound(f"{kind} {record_id} is not in the roster")
-        if row["family_id"] != self.family_id:
+        if row.family_id != self.family_id:
             raise ConflictingIdentity(
                 f"{kind} {record_id} is not part of the selected family"
             )
         return row
 
 
-def list_families(connection: sqlite3.Connection) -> list[str]:
+def list_families(session: Session) -> list[str]:
     """Every family ID in the roster, in a stable order.
 
     The listing carries IDs and nothing else, so no family's text or people
     reach a request that has not selected one.
     """
-    rows = connection.execute(
-        "SELECT family_id FROM families ORDER BY family_id"
-    ).fetchall()
-    return [row["family_id"] for row in rows]
+    return list(
+        session.exec(
+            select(models.Family.family_id).order_by(models.Family.family_id)
+        ).all()
+    )
 
 
 def resolve_scope(
-    connection: sqlite3.Connection,
+    session: Session,
     *,
     family_id: str,
     person_id: str | None = None,
@@ -448,13 +474,10 @@ def resolve_scope(
     """
     if not family_id or not family_id.strip():
         raise NotAuthorized("no family was selected")
-    row = connection.execute(
-        "SELECT family_id FROM families WHERE family_id = ?", (family_id,)
-    ).fetchone()
-    if row is None:
+    if session.get(models.Family, family_id) is None:
         raise NotAuthorized("the selected family is not in the authorized roster")
 
-    scope = FamilyScope(connection=connection, family_id=family_id)
+    scope = FamilyScope(session=session, family_id=family_id)
     if person_id is not None:
         scope.person(person_id)
     if document_id is not None:

@@ -7,13 +7,15 @@ latency probes live here so `eval_compare` stays focused on report assembly.
 import statistics
 import time
 
+from sqlmodel import select
+
 from app.core.access import resolve_scope
 from app.core.review import assign_review, preview_amendment
 from app.eval.archive import EvalCase
 from app.eval.benchmark import Prediction, load_case
 from app.eval.extraction import EvalExtractor
 from app.eval.keyword import keyword_predictions
-from app.storage import db
+from app.storage import db, models
 
 
 def route_metrics(
@@ -90,10 +92,10 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
     """Assign every routed review twice and count any duplicate current row."""
     qualifying_cases = routed_reviews = duplicates = 0
     for case in cases:
-        connection = db.open_memory()
+        session = db.open_memory()
         try:
-            load_case(connection, case)
-            scope = resolve_scope(connection, family_id=case.family_id)
+            load_case(session, case)
+            scope = resolve_scope(session, family_id=case.family_id)
             preview = preview_amendment(
                 scope,
                 amendment_id=case.amendment.doc_id,
@@ -124,21 +126,21 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
                     decision="assign",
                     extractor=EvalExtractor(),
                 )
-                current_rows = connection.execute(
-                    "SELECT COUNT(*) FROM review_tasks WHERE family_id = ? "
-                    "AND amendment_id = ? AND person_id = ? AND review_type = ? "
-                    "AND superseded_at IS NULL",
-                    (
-                        case.family_id,
-                        case.amendment.doc_id,
-                        review.person_id,
-                        review.route,
-                    ),
-                ).fetchone()[0]
+                current_rows = len(
+                    session.exec(
+                        select(models.ReviewTask).where(
+                            models.ReviewTask.family_id == case.family_id,
+                            models.ReviewTask.amendment_id == case.amendment.doc_id,
+                            models.ReviewTask.person_id == review.person_id,
+                            models.ReviewTask.review_type == review.route,
+                            models.ReviewTask.superseded_at.is_(None),
+                        )
+                    ).all()
+                )
                 if first != second or current_rows != 1:
                     duplicates += 1
         finally:
-            connection.close()
+            session.close()
     return {
         "qualifying_cases": qualifying_cases,
         "routed_reviews": routed_reviews,
@@ -196,14 +198,14 @@ def _kinrecall_once(case: EvalCase) -> float:
         Elapsed milliseconds for the load and preview.
     """
     start = time.perf_counter_ns()
-    connection = db.open_memory()
+    session = db.open_memory()
     try:
-        load_case(connection, case)
+        load_case(session, case)
         preview_amendment(
-            resolve_scope(connection, family_id=case.family_id),
+            resolve_scope(session, family_id=case.family_id),
             amendment_id=case.amendment.doc_id,
             extractor=EvalExtractor(),
         )
     finally:
-        connection.close()
+        session.close()
     return (time.perf_counter_ns() - start) / 1_000_000

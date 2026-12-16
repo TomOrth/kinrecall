@@ -13,13 +13,15 @@ database entry do not, a reversed date and an ambiguous report defer, and a
 report the family does not hold is a mismatch rather than a read.
 """
 
-import sqlite3
 
 import pytest
+from sqlalchemy import update
+from sqlmodel import Session
 
 from app.core.access import ConflictingIdentity, resolve_scope
 from app.core.domain import is_trigger_downgrade, normalize_term
 from app.core.review import gate_amendment, preview_amendment
+from app.storage import models
 from app.extraction.fixtures import (
     AMBIGUOUS_R1,
     BENIGN_SECOND_R1,
@@ -41,10 +43,10 @@ R1 = "R1"
 F71_DOCUMENT = "R71-1"
 
 
-def gate(connection: sqlite3.Connection, extractor=None):
+def gate(session: Session, extractor=None):
     """Run the amendment gate on the F17 fixture amendment."""
     return gate_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         extractor=extractor,
     )
@@ -53,8 +55,8 @@ def gate(connection: sqlite3.Connection, extractor=None):
 # --- the trigger ------------------------------------------------------------
 
 
-def test_a1_on_r1_qualifies_with_every_fact_shown(connection: sqlite3.Connection):
-    verdict = gate(connection)
+def test_a1_on_r1_qualifies_with_every_fact_shown(session: Session):
+    verdict = gate(session)
 
     assert verdict.status == "qualifies"
     assert verdict.reason is None
@@ -66,10 +68,10 @@ def test_a1_on_r1_qualifies_with_every_fact_shown(connection: sqlite3.Connection
     assert verdict.report_laboratory == DEMO_LABORATORY
 
 
-def test_a_second_benign_finding_still_qualifies(connection, replace_report):
+def test_a_second_benign_finding_still_qualifies(session, replace_report):
     replace_report(R1, BENIGN_SECOND_R1)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "qualifies", (
         "a benign second finding is settled as not causal, so the single-variant "
@@ -80,10 +82,10 @@ def test_a_second_benign_finding_still_qualifies(connection, replace_report):
 # --- letters that revise nothing --------------------------------------------
 
 
-def test_a_hypothetical_letter_cannot_trigger_review(connection, replace_amendment):
+def test_a_hypothetical_letter_cannot_trigger_review(session, replace_amendment):
     replace_amendment(AMENDMENT_A1, HYPOTHETICAL_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "incomplete_extraction"
@@ -92,11 +94,11 @@ def test_a_hypothetical_letter_cannot_trigger_review(connection, replace_amendme
 
 
 def test_a_public_database_update_alone_cannot_trigger_review(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     replace_amendment(AMENDMENT_A1, DATABASE_UPDATE_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger", (
         "a database listing does not revise the laboratory's own report"
@@ -105,21 +107,21 @@ def test_a_public_database_update_alone_cannot_trigger_review(
 
 
 def test_an_unreadable_amendment_is_an_incomplete_extraction(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     replace_amendment(AMENDMENT_A1, "A letter about a rearranged appointment.")
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "incomplete_extraction"
 
 
-def test_a_letter_naming_another_report_cannot_qualify(connection, replace_amendment):
+def test_a_letter_naming_another_report_cannot_qualify(session, replace_amendment):
     """Extraction and the stored row disagree, so no match can be shown."""
     replace_amendment(AMENDMENT_A1, CONFLICTING_REPORT_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger", (
         "a letter that names R99 must not be matched against the stored R1"
@@ -130,12 +132,12 @@ def test_a_letter_naming_another_report_cannot_qualify(connection, replace_amend
 
 
 def test_a_report_reference_no_quote_states_cannot_qualify(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     """The reference rests on metadata alone, so the match is unproven."""
     replace_amendment(AMENDMENT_A1, UNREFERENCED_REPORT_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "unsupported_evidence"
@@ -143,12 +145,12 @@ def test_a_report_reference_no_quote_states_cannot_qualify(
 
 
 def test_an_amendment_with_no_report_reference_cannot_qualify(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     """Stored metadata names R1, but the letter itself names no report."""
     replace_amendment(AMENDMENT_A1, MISSING_REPORT_REFERENCE_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger", (
         "a missing report reference must not match the stored row's report"
@@ -156,7 +158,7 @@ def test_an_amendment_with_no_report_reference_cannot_qualify(
     assert verdict.reason == "unsupported_evidence"
     assert "names_report_id" in (verdict.detail or "")
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
     assert preview.reviews == [], "no relative is routed without a proven reference"
@@ -165,38 +167,40 @@ def test_an_amendment_with_no_report_reference_cannot_qualify(
 # --- agreement the gate requires --------------------------------------------
 
 
-def test_a_reversed_chronology_is_outside_the_trigger(connection):
-    connection.execute(
-        "UPDATE amendments SET document_date = '2018-01-01' WHERE amendment_id = ?",
-        (AMENDMENT_A1,),
+def test_a_reversed_chronology_is_outside_the_trigger(session):
+    session.execute(
+        update(models.Amendment)
+        .where(models.Amendment.amendment_id == AMENDMENT_A1)
+        .values(document_date="2018-01-01")
     )
-    connection.commit()
+    session.commit()
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "chronology_mismatch"
     assert "2018-01-01" in (verdict.detail or "")
 
 
-def test_a_same_day_amendment_is_outside_the_trigger(connection):
-    connection.execute(
-        "UPDATE amendments SET document_date = '2019-03-05' WHERE amendment_id = ?",
-        (AMENDMENT_A1,),
+def test_a_same_day_amendment_is_outside_the_trigger(session):
+    session.execute(
+        update(models.Amendment)
+        .where(models.Amendment.amendment_id == AMENDMENT_A1)
+        .values(document_date="2019-03-05")
     )
-    connection.commit()
+    session.commit()
 
-    assert gate(connection).reason == "chronology_mismatch", (
+    assert gate(session).reason == "chronology_mismatch", (
         "the amendment must be dated after the report it revises"
     )
 
 
 def test_a_prior_classification_the_report_does_not_state_is_a_mismatch(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     replace_amendment(AMENDMENT_A1, PRIOR_CLASSIFICATION_AMENDMENT)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "classification_mismatch"
@@ -206,20 +210,20 @@ def test_a_prior_classification_the_report_does_not_state_is_a_mismatch(
     )
 
 
-def test_an_amendment_from_another_laboratory_is_a_mismatch(connection, set_laboratory):
+def test_an_amendment_from_another_laboratory_is_a_mismatch(session, set_laboratory):
     set_laboratory("amendment", AMENDMENT_A1, OTHER_LABORATORY)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.reason == "laboratory_mismatch"
     assert verdict.amendment_laboratory == OTHER_LABORATORY
     assert verdict.report_laboratory == DEMO_LABORATORY
 
 
-def test_a_missing_laboratory_defers_instead_of_matching(connection, set_laboratory):
+def test_a_missing_laboratory_defers_instead_of_matching(session, set_laboratory):
     set_laboratory("report", R1, None)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.reason == "laboratory_missing"
     assert verdict.report_laboratory is None
@@ -229,15 +233,16 @@ def test_a_missing_laboratory_defers_instead_of_matching(connection, set_laborat
 
 
 def test_a_report_the_family_does_not_hold_is_a_mismatch(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    connection.execute(
-        "UPDATE amendments SET names_report_id = 'R9' WHERE amendment_id = ?",
-        (AMENDMENT_A1,),
+    session.execute(
+        update(models.Amendment)
+        .where(models.Amendment.amendment_id == AMENDMENT_A1)
+        .values(names_report_id="R9")
     )
-    connection.commit()
+    session.commit()
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.reason == "report_mismatch"
     assert "R9" in (verdict.detail or "")
@@ -245,16 +250,17 @@ def test_a_report_the_family_does_not_hold_is_a_mismatch(
 
 
 def test_a_report_from_another_family_is_a_mismatch_and_is_never_read(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    connection.execute(
-        "UPDATE amendments SET names_report_id = ? WHERE amendment_id = ?",
-        (F71_DOCUMENT, AMENDMENT_A1),
+    session.execute(
+        update(models.Amendment)
+        .where(models.Amendment.amendment_id == AMENDMENT_A1)
+        .values(names_report_id=F71_DOCUMENT)
     )
-    connection.commit()
+    session.commit()
     extractor = FixtureExtractor()
 
-    verdict = gate(connection, extractor=extractor)
+    verdict = gate(session, extractor=extractor)
 
     assert verdict.reason == "report_mismatch"
     assert F71_LEAKAGE_MARKER not in verdict.model_dump_json()
@@ -263,10 +269,10 @@ def test_a_report_from_another_family_is_a_mismatch_and_is_never_read(
     )
 
 
-def test_an_amendment_from_another_family_is_rejected(connection: sqlite3.Connection):
+def test_an_amendment_from_another_family_is_rejected(session: Session):
     with pytest.raises(ConflictingIdentity):
         gate_amendment(
-            resolve_scope(connection, family_id=FAMILY_F71),
+            resolve_scope(session, family_id=FAMILY_F71),
             amendment_id=AMENDMENT_A1,
         )
 
@@ -274,10 +280,10 @@ def test_an_amendment_from_another_family_is_rejected(connection: sqlite3.Connec
 # --- reports the single-variant rule cannot settle --------------------------
 
 
-def test_a_silent_report_defers_to_a_specialist(connection, replace_report):
+def test_a_silent_report_defers_to_a_specialist(session, replace_report):
     replace_report(R1, SILENT_R1)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "additional_findings_unknown", (
@@ -285,10 +291,10 @@ def test_a_silent_report_defers_to_a_specialist(connection, replace_report):
     )
 
 
-def test_an_ambiguous_report_defers_to_a_specialist(connection, replace_report):
+def test_an_ambiguous_report_defers_to_a_specialist(session, replace_report):
     replace_report(R1, AMBIGUOUS_R1)
 
-    verdict = gate(connection)
+    verdict = gate(session)
 
     assert verdict.reason == "additional_findings_unknown"
 

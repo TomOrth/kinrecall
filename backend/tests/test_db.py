@@ -1,8 +1,10 @@
-"""Schema creation, in-place upgrades and connection behavior for the database."""
+"""Schema creation, in-place upgrades and session behavior for the database."""
 
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+
+from sqlmodel import select
 
 from app.storage import db
 
@@ -54,7 +56,7 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
     # schema's DDL does, and Python links whatever SQLite the system built.
     # A database from the previous release has no such column to remove, so
     # creating the old shape directly is also the truer setup.
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute("DROP TABLE reports")
         connection.execute(
             "CREATE TABLE reports ("
@@ -105,7 +107,7 @@ def test_initialize_keeps_an_earlier_review_task_as_its_first_decision(tmp_path)
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         connection.executescript(
             "DROP TABLE review_tasks;"
             "CREATE TABLE review_tasks ("
@@ -132,7 +134,8 @@ def test_initialize_keeps_an_earlier_review_task_as_its_first_decision(tmp_path)
 
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection:
+        connection.row_factory = sqlite3.Row
         row = connection.execute(
             "SELECT reviewer, owner, decision, source_refs, action, evidence "
             "FROM review_tasks"
@@ -158,7 +161,7 @@ def test_a_report_without_a_laboratory_is_stored_as_null(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO people (person_id, family_id, display_name) "
@@ -169,6 +172,7 @@ def test_a_report_without_a_laboratory_is_stored_as_null(tmp_path):
             "document_date, original_text, source_location) "
             "VALUES ('R9', 'F17', 'F17-P1', 'letter', '2021-12-01', 'Text.', 'tests#R9')"
         )
+        connection.row_factory = sqlite3.Row
         row = connection.execute(
             "SELECT laboratory_id FROM reports WHERE document_id = 'R9'"
         ).fetchone()
@@ -180,7 +184,7 @@ def test_staged_document_may_revise_no_report(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, status, "
@@ -200,7 +204,7 @@ def test_staged_document_may_name_an_absent_report(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, status, "
@@ -222,14 +226,15 @@ def test_check_reports_unusable_database(tmp_path):
     assert db.check(blocker / "kinrecall.db") is False
 
 
-def test_a_request_connection_can_be_closed_on_another_thread(tmp_path):
+def test_a_request_session_can_be_closed_on_another_thread(tmp_path):
     """FastAPI opens a request's connection in one worker thread and closes it
-    in another, which the default sqlite thread check refuses. The connection
-    is per request, so it is never used by two threads at once."""
+    in another, which the default sqlite thread check refuses. The session is
+    per request, so it is never used by two threads at once."""
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    connection = db.connect(database_path)
+    session = db.open_session(database_path)
+    session.connection()
     with ThreadPoolExecutor(max_workers=1) as pool:
-        pool.submit(connection.execute, "SELECT 1").result()
-        pool.submit(connection.close).result()
+        pool.submit(session.exec, select(1)).result()
+        pool.submit(session.close).result()

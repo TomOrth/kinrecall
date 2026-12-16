@@ -93,7 +93,7 @@ def adapter(transport: httpx.MockTransport) -> FireworksExtractor:
     )
 
 
-def test_the_request_uses_fireworks_structured_outputs(connection):
+def test_the_request_uses_fireworks_structured_outputs(session):
     seen: list[httpx.Request] = []
     bodies: list[dict] = []
 
@@ -105,7 +105,7 @@ def test_the_request_uses_fireworks_structured_outputs(connection):
             200, json={"choices": [{"message": {"content": json.dumps(R2_REPLY)}}]}
         )
 
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     extractor = adapter(httpx.MockTransport(handler))
 
     result = extract_report(scope, R2, extractor=extractor)
@@ -131,8 +131,8 @@ def test_the_request_uses_fireworks_structured_outputs(connection):
     assert result.event.evidence[0].quote == R2_TEXT
 
 
-def test_a_blank_field_is_absent_not_empty(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_blank_field_is_absent_not_empty(session):
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_report(scope, R2, extractor=adapter(reply(R2_REPLY)))
 
@@ -140,8 +140,8 @@ def test_a_blank_field_is_absent_not_empty(connection):
     assert result.event.plan is None
 
 
-def test_an_unparseable_reply_is_surfaced_as_an_issue(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_an_unparseable_reply_is_surfaced_as_an_issue(session):
+    scope = resolve_scope(session, family_id=F17)
 
     def handler(request: httpx.Request) -> httpx.Response:
         """Return a truncated, invalid JSON completion."""
@@ -154,8 +154,8 @@ def test_an_unparseable_reply_is_surfaced_as_an_issue(connection):
     assert result.issues[0].record_id == R2
 
 
-def test_a_reply_that_smuggles_identity_is_rejected(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_reply_that_smuggles_identity_is_rejected(session):
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_report(
         scope,
@@ -168,8 +168,8 @@ def test_a_reply_that_smuggles_identity_is_rejected(connection):
     assert "extra_forbidden" in result.issues[0].detail
 
 
-def test_a_failed_request_is_surfaced_as_an_issue(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_failed_request_is_surfaced_as_an_issue(session):
+    scope = resolve_scope(session, family_id=F17)
 
     def handler(request: httpx.Request) -> httpx.Response:
         """Return a 503 error response."""
@@ -192,9 +192,9 @@ def test_the_schema_requires_every_finding_field():
     assert FINDING_SCHEMA["additionalProperties"] is False
 
 
-def test_a_reply_with_a_second_finding_reaches_the_event(connection, replace_report):
+def test_a_reply_with_a_second_finding_reaches_the_event(session, replace_report):
     replace_report(R1, TWO_FINDING_R1)
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_report(scope, R1, extractor=adapter(reply(R1_REPLY)))
 
@@ -208,9 +208,9 @@ def test_a_reply_with_a_second_finding_reaches_the_event(connection, replace_rep
     assert result.event.variant_key == "V17", "the primary finding is unchanged"
 
 
-def test_a_reply_cannot_assert_a_status_the_domain_does_not_accept(connection):
+def test_a_reply_cannot_assert_a_status_the_domain_does_not_accept(session):
     """`reported` is what a finding list means, not a value a reply may set."""
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     claimed = {**R2_REPLY, "additional_findings_status": "reported"}
 
     result = extract_report(scope, R2, extractor=adapter(reply(claimed)))
@@ -245,8 +245,8 @@ def test_a_live_adapter_without_a_key_is_refused_at_configuration(
         Settings(extraction_adapter="fireworks")
 
 
-def test_close_releases_the_client_the_adapter_owns(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_close_releases_the_client_the_adapter_owns(session):
+    scope = resolve_scope(session, family_id=F17)
     extractor = FireworksExtractor(api_key="key", model="model")
 
     extractor.close()
@@ -255,8 +255,8 @@ def test_close_releases_the_client_the_adapter_owns(connection):
         extract_report(scope, R2, extractor=extractor)
 
 
-def test_close_leaves_an_injected_client_open(connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_close_leaves_an_injected_client_open(session):
+    scope = resolve_scope(session, family_id=F17)
     extractor = adapter(reply(R2_REPLY))
 
     extractor.close()

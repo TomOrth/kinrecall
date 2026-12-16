@@ -6,10 +6,10 @@ findings is a claim that needs a quote, and a case the facts cannot settle
 leaves the single-variant rule for a specialist.
 """
 
-import sqlite3
 from datetime import date
 
 import pytest
+from sqlmodel import Session
 from pydantic import ValidationError
 
 from app.core.access import resolve_scope
@@ -53,21 +53,21 @@ def replaced_draft(record_id: str, text: str, draft: ExtractionDraft) -> Fixture
     )
 
 
-def f17(connection: sqlite3.Connection):
+def f17(session: Session):
     """Authorized scope for the seeded F17 family."""
-    return resolve_scope(connection, family_id=F17)
+    return resolve_scope(session, family_id=F17)
 
 
-def extract_r1(connection: sqlite3.Connection):
+def extract_r1(session: Session):
     """Extract report R1 with the offline fixture extractor."""
-    return extract_report(f17(connection), R1, extractor=FixtureExtractor())
+    return extract_report(f17(session), R1, extractor=FixtureExtractor())
 
 
 # --- laboratory identity, stored and read -----------------------------------
 
 
-def test_seeded_records_carry_the_issuing_laboratory(connection: sqlite3.Connection):
-    scope = f17(connection)
+def test_seeded_records_carry_the_issuing_laboratory(session: Session):
+    scope = f17(session)
 
     documents = {meta.document_id: meta.laboratory_id for meta in scope.document_meta()}
     assert documents[R1] == DEMO_LABORATORY
@@ -78,19 +78,19 @@ def test_seeded_records_carry_the_issuing_laboratory(connection: sqlite3.Connect
     assert amendment.amendment_id == A1
     assert amendment.laboratory_id == DEMO_LABORATORY
 
-    f71 = resolve_scope(connection, family_id=F71)
+    f71 = resolve_scope(session, family_id=F71)
     assert [meta.laboratory_id for meta in f71.document_meta()] == [F71_LABORATORY]
 
 
-def test_a_report_read_carries_its_laboratory(connection: sqlite3.Connection):
-    scope = f17(connection)
+def test_a_report_read_carries_its_laboratory(session: Session):
+    scope = f17(session)
 
     assert scope.read_document(R1).laboratory_id == DEMO_LABORATORY
     assert scope.read_amendment(A1).laboratory_id == DEMO_LABORATORY
 
 
-def test_the_events_carry_the_stored_laboratory(connection: sqlite3.Connection):
-    scope = f17(connection)
+def test_the_events_carry_the_stored_laboratory(session: Session):
+    scope = f17(session)
 
     report = extract_report(scope, R1, extractor=FixtureExtractor()).event
     amendment = extract_amendment(scope, A1, extractor=FixtureExtractor()).event
@@ -106,10 +106,10 @@ def test_the_events_carry_the_stored_laboratory(connection: sqlite3.Connection):
 
 
 def test_a_record_without_laboratory_identity_stays_unknown(
-    connection: sqlite3.Connection, set_laboratory
+    session: Session, set_laboratory
 ):
     set_laboratory("report", R1, None)
-    scope = f17(connection)
+    scope = f17(session)
 
     report = extract_report(scope, R1, extractor=FixtureExtractor()).event
     amendment = extract_amendment(scope, A1, extractor=FixtureExtractor()).event
@@ -124,10 +124,10 @@ def test_a_record_without_laboratory_identity_stays_unknown(
 
 
 def test_a_second_laboratory_is_a_mismatch(
-    connection: sqlite3.Connection, set_laboratory
+    session: Session, set_laboratory
 ):
     set_laboratory("amendment", A1, OTHER_LABORATORY)
-    scope = f17(connection)
+    scope = f17(session)
 
     report = extract_report(scope, R1, extractor=FixtureExtractor()).event
     amendment = extract_amendment(scope, A1, extractor=FixtureExtractor()).event
@@ -157,9 +157,9 @@ def test_a_matching_laboratory_key_is_compared_without_case_or_padding():
 
 
 def test_r1_documents_the_absence_of_a_second_causal_finding(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    event = extract_r1(connection).event
+    event = extract_r1(session).event
 
     assert event.additional_findings == []
     assert event.additional_findings_status == "none_documented"
@@ -170,11 +170,11 @@ def test_r1_documents_the_absence_of_a_second_causal_finding(
 
 
 def test_a_second_causal_finding_keeps_its_classification_and_evidence(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, TWO_FINDING_R1)
 
-    result = extract_r1(connection)
+    result = extract_r1(session)
 
     assert result.issues == []
     event = result.event
@@ -188,11 +188,11 @@ def test_a_second_causal_finding_keeps_its_classification_and_evidence(
 
 
 def test_a_second_benign_finding_leaves_the_single_variant_rule(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, BENIGN_SECOND_R1)
 
-    event = extract_r1(connection).event
+    event = extract_r1(session).event
 
     (finding,) = event.additional_findings
     assert (finding.variant_key, finding.classification) == ("V31", "benign")
@@ -202,8 +202,8 @@ def test_a_second_benign_finding_leaves_the_single_variant_rule(
     )
 
 
-def test_an_absence_claim_with_no_quote_is_not_believed(connection: sqlite3.Connection):
-    scope = f17(connection)
+def test_an_absence_claim_with_no_quote_is_not_believed(session: Session):
+    scope = f17(session)
     claimed = ExtractionDraft(
         variant_key="V17",
         classification="likely pathogenic",
@@ -227,16 +227,16 @@ def test_an_absence_claim_with_no_quote_is_not_believed(connection: sqlite3.Conn
 
 
 def test_a_report_silent_about_further_findings_needs_a_specialist(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    event = extract_report(f17(connection), R6, extractor=FixtureExtractor()).event
+    event = extract_report(f17(session), R6, extractor=FixtureExtractor()).event
 
     assert event.additional_findings_status == "not_stated"
     assert single_variant_verdict(event) == "specialist_review"
 
 
 def test_a_finding_with_an_unverifiable_quote_is_dropped(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, TWO_FINDING_R1)
     invented = ExtractionDraft(
@@ -253,7 +253,7 @@ def test_a_finding_with_an_unverifiable_quote_is_dropped(
     )
 
     result = extract_report(
-        f17(connection),
+        f17(session),
         R1,
         extractor=replaced_draft(R1, TWO_FINDING_R1, invented),
     )
@@ -267,7 +267,7 @@ def test_a_finding_with_an_unverifiable_quote_is_dropped(
 
 
 def test_a_finding_whose_classification_is_unsupported_cannot_be_settled(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, BENIGN_SECOND_R1)
     overstated = ExtractionDraft(
@@ -284,7 +284,7 @@ def test_a_finding_whose_classification_is_unsupported_cannot_be_settled(
     )
 
     result = extract_report(
-        f17(connection),
+        f17(session),
         R1,
         extractor=replaced_draft(R1, BENIGN_SECOND_R1, overstated),
     )
@@ -299,7 +299,7 @@ def test_a_finding_whose_classification_is_unsupported_cannot_be_settled(
 
 
 def test_a_documented_finding_and_documented_absence_needs_a_human(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, CONTRADICTORY_R1)
     contradictory = ExtractionDraft(
@@ -322,7 +322,7 @@ def test_a_documented_finding_and_documented_absence_needs_a_human(
     )
 
     result = extract_report(
-        f17(connection),
+        f17(session),
         R1,
         extractor=replaced_draft(R1, CONTRADICTORY_R1, contradictory),
     )
@@ -335,7 +335,7 @@ def test_a_documented_finding_and_documented_absence_needs_a_human(
 
 
 def test_an_open_reading_of_further_findings_is_ambiguous(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R1, BENIGN_SECOND_R1)
     open_reading = ExtractionDraft(
@@ -346,7 +346,7 @@ def test_an_open_reading_of_further_findings_is_ambiguous(
     )
 
     result = extract_report(
-        f17(connection),
+        f17(session),
         R1,
         extractor=replaced_draft(R1, BENIGN_SECOND_R1, open_reading),
     )
@@ -413,9 +413,9 @@ def test_a_finding_cannot_cite_evidence_outside_the_event_pool():
 
 
 def test_f71_laboratory_metadata_never_reaches_an_f17_event(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = f17(connection)
+    scope = f17(session)
     extractor = FixtureExtractor()
 
     events = [

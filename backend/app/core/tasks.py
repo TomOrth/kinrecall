@@ -21,17 +21,21 @@ worklist row, and every row is a description of what a human read.
 """
 
 import json
-import sqlite3
 from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import Literal, get_args
 from urllib.parse import quote
 
 from pydantic import BaseModel
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import load_only
+from sqlmodel import Session, select
 
 from app.core.access import FamilyScope, RecordNotFound
 from app.core.domain import EvidenceRef, Span
 from app.core.route_engine import PersonReview, Route
+from app.storage import models
 
 #: What a counselor decided about one routed review.
 #: assign  - the relative's record goes to the review queue
@@ -152,19 +156,23 @@ def evidence_for(
 
 
 def _row_for_key(
-    connection: sqlite3.Connection,
+    session: Session,
     *,
     family_id: str,
     amendment_id: str,
     person_id: str,
     review_type: str,
-) -> sqlite3.Row | None:
+) -> models.ReviewTask | None:
     """The current row for one key, or None when nothing is assigned."""
-    return connection.execute(
-        "SELECT * FROM review_tasks WHERE family_id = ? AND amendment_id = ? "
-        "AND person_id = ? AND review_type = ? AND superseded_at IS NULL",
-        (family_id, amendment_id, person_id, review_type),
-    ).fetchone()
+    return session.exec(
+        select(models.ReviewTask).where(
+            models.ReviewTask.family_id == family_id,
+            models.ReviewTask.amendment_id == amendment_id,
+            models.ReviewTask.person_id == person_id,
+            models.ReviewTask.review_type == review_type,
+            models.ReviewTask.superseded_at.is_(None),
+        )
+    ).first()
 
 
 def current_task_id(
@@ -176,17 +184,17 @@ def current_task_id(
 ) -> str | None:
     """The task ID already assigned for one key, or None."""
     row = _row_for_key(
-        scope.connection,
+        scope.session,
         family_id=scope.family_id,
         amendment_id=amendment_id,
         person_id=person_id,
         review_type=review_type,
     )
-    return None if row is None else row["task_id"]
+    return None if row is None else row.task_id
 
 
 def _same_decision(
-    row: sqlite3.Row, *, reviewer: str, owner: str, decision: str
+    row: models.ReviewTask, *, reviewer: str, owner: str, decision: str
 ) -> bool:
     """Whether an existing task row already records this exact decision.
 
@@ -200,9 +208,9 @@ def _same_decision(
         True when the row matches all three fields.
     """
     return (
-        row["reviewer"] == reviewer
-        and row["owner"] == owner
-        and row["decision"] == decision
+        row.reviewer == reviewer
+        and row.owner == owner
+        and row.decision == decision
     )
 
 
@@ -232,11 +240,11 @@ def record_decision(
     if decision not in DECISIONS:
         raise ValueError(f"{decision} is not a review decision")
 
-    connection = scope.connection
+    session = scope.session
     task_id = task_id_for(amendment_id, person_id, review_type)
     for attempt in (0, 1):
         current = _row_for_key(
-            connection,
+            session,
             family_id=scope.family_id,
             amendment_id=amendment_id,
             person_id=person_id,
@@ -255,41 +263,38 @@ def record_decision(
             if _same_decision(
                 current, reviewer=reviewer, owner=owner, decision=decision
             ):
-                return current["task_id"]
-            connection.execute(
-                "UPDATE review_tasks SET superseded_at = ? WHERE record_id = ?",
-                (_now(), current["record_id"]),
+                return current.task_id
+            session.execute(
+                update(models.ReviewTask)
+                .where(models.ReviewTask.record_id == current.record_id)
+                .values(superseded_at=_now())
             )
             action = "replaced"
             #: The evidence is frozen once per task. A later decision is about
             #: the same review, so it keeps the sources the reviewer was shown.
-            source_refs = json.loads(current["source_refs"])
-            evidence = json.loads(current["evidence"])
+            source_refs = json.loads(current.source_refs)
+            evidence = json.loads(current.evidence)
 
         try:
-            connection.execute(
-                "INSERT INTO review_tasks (task_id, amendment_id, family_id, "
-                "person_id, review_type, reviewer, owner, decision, source_refs, "
-                "evidence, action, recorded_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    task_id,
-                    amendment_id,
-                    scope.family_id,
-                    person_id,
-                    review_type,
-                    reviewer,
-                    owner,
-                    decision,
-                    json.dumps(source_refs),
-                    json.dumps(evidence),
-                    action,
-                    _now(),
-                ),
+            session.add(
+                models.ReviewTask(
+                    task_id=task_id,
+                    amendment_id=amendment_id,
+                    family_id=scope.family_id,
+                    person_id=person_id,
+                    review_type=review_type,
+                    reviewer=reviewer,
+                    owner=owner,
+                    decision=decision,
+                    source_refs=json.dumps(source_refs),
+                    evidence=json.dumps(evidence),
+                    action=action,
+                    recorded_at=_now(),
+                )
             )
-            connection.commit()
-        except sqlite3.IntegrityError:
-            connection.rollback()
+            session.commit()
+        except IntegrityError:
+            session.rollback()
             if attempt:
                 raise
             continue
@@ -297,46 +302,44 @@ def record_decision(
     raise AssertionError("record_decision exhausted its attempts")  # pragma: no cover
 
 
-def _record(row: sqlite3.Row) -> ReviewDecisionRecord:
+def _record(row: models.ReviewTask) -> ReviewDecisionRecord:
     """Parse one stored decision row into its typed record.
 
     Args:
-        row: Row from `review_decisions`.
+        row: Row from `review_tasks`.
 
     Returns:
         The decision record with decoded source refs and evidence snapshots.
     """
     return ReviewDecisionRecord(
-        task_id=row["task_id"],
-        action=row["action"],
-        reviewer=row["reviewer"],
-        owner=row["owner"],
-        decision=row["decision"],
-        source_refs=json.loads(row["source_refs"]),
+        task_id=row.task_id,
+        action=row.action,
+        reviewer=row.reviewer,
+        owner=row.owner,
+        decision=row.decision,
+        source_refs=json.loads(row.source_refs),
         evidence=[
             EvidenceSnapshot.model_validate(snapshot)
-            for snapshot in json.loads(row["evidence"])
+            for snapshot in json.loads(row.evidence)
         ],
-        recorded_at=datetime.fromisoformat(row["recorded_at"]),
+        recorded_at=datetime.fromisoformat(row.recorded_at),
         superseded_at=(
-            datetime.fromisoformat(row["superseded_at"])
-            if row["superseded_at"]
-            else None
+            datetime.fromisoformat(row.superseded_at) if row.superseded_at else None
         ),
     )
 
 
-def _task(rows: list[sqlite3.Row]) -> ReviewTask:
+def _task(rows: list[models.ReviewTask]) -> ReviewTask:
     """One task from its history, with the current decision first."""
-    row = next(row for row in rows if row["superseded_at"] is None)
+    row = next(row for row in rows if row.superseded_at is None)
     current = _record(row)
     history = [_record(entry) for entry in rows]
     return ReviewTask(
         task_id=current.task_id,
-        family_id=row["family_id"],
-        amendment_id=row["amendment_id"],
-        person_id=row["person_id"],
-        review_type=row["review_type"],
+        family_id=row.family_id,
+        amendment_id=row.amendment_id,
+        person_id=row.person_id,
+        review_type=row.review_type,
         owner=current.owner,
         reviewer=current.reviewer,
         decision=current.decision,
@@ -350,11 +353,14 @@ def _task(rows: list[sqlite3.Row]) -> ReviewTask:
 
 def read_task(scope: FamilyScope, *, task_id: str) -> ReviewTask:
     """One task and its full history, or a record-not-found error."""
-    rows = scope.connection.execute(
-        "SELECT * FROM review_tasks WHERE task_id = ? AND family_id = ? "
-        "ORDER BY record_id",
-        (task_id, scope.family_id),
-    ).fetchall()
+    rows = scope.session.exec(
+        select(models.ReviewTask)
+        .where(
+            models.ReviewTask.task_id == task_id,
+            models.ReviewTask.family_id == scope.family_id,
+        )
+        .order_by(models.ReviewTask.record_id)
+    ).all()
     if not rows:
         raise RecordNotFound(f"task {task_id} is not in the selected family")
     return _task(list(rows))
@@ -362,14 +368,18 @@ def read_task(scope: FamilyScope, *, task_id: str) -> ReviewTask:
 
 def list_tasks(scope: FamilyScope) -> list[ReviewTask]:
     """Every task in one family, current decision first."""
-    rows = scope.connection.execute(
-        "SELECT * FROM review_tasks WHERE family_id = ? "
-        "ORDER BY person_id, review_type, record_id",
-        (scope.family_id,),
-    ).fetchall()
-    grouped: dict[str, list[sqlite3.Row]] = {}
+    rows = scope.session.exec(
+        select(models.ReviewTask)
+        .where(models.ReviewTask.family_id == scope.family_id)
+        .order_by(
+            models.ReviewTask.person_id,
+            models.ReviewTask.review_type,
+            models.ReviewTask.record_id,
+        )
+    ).all()
+    grouped: dict[str, list[models.ReviewTask]] = {}
     for row in rows:
-        grouped.setdefault(row["task_id"], []).append(row)
+        grouped.setdefault(row.task_id, []).append(row)
     return [_task(group) for group in grouped.values()]
 
 
@@ -385,13 +395,24 @@ def attach_assignments(
     no longer produces is listed with the documents it was assigned with, so
     a counselor's earlier decision stays visible next to the new preview.
     """
-    rows = scope.connection.execute(
-        "SELECT task_id, person_id, review_type, source_refs "
-        "FROM review_tasks WHERE amendment_id = ? AND family_id = ? "
-        "AND superseded_at IS NULL ORDER BY person_id, review_type",
-        (amendment_id, scope.family_id),
-    ).fetchall()
-    stored = {(row["person_id"], row["review_type"]): row for row in rows}
+    rows = scope.session.exec(
+        select(models.ReviewTask)
+        .options(
+            load_only(
+                models.ReviewTask.task_id,
+                models.ReviewTask.person_id,
+                models.ReviewTask.review_type,
+                models.ReviewTask.source_refs,
+            )
+        )
+        .where(
+            models.ReviewTask.amendment_id == amendment_id,
+            models.ReviewTask.family_id == scope.family_id,
+            models.ReviewTask.superseded_at.is_(None),
+        )
+        .order_by(models.ReviewTask.person_id, models.ReviewTask.review_type)
+    ).all()
+    stored = {(row.person_id, row.review_type): row for row in rows}
     routed: set[tuple[str, str]] = set()
     assigned: list[PersonReview] = []
     for review in reviews:
@@ -399,21 +420,21 @@ def attach_assignments(
         routed.add(key)
         row = stored.get(key)
         assigned.append(
-            review.model_copy(update={"task_id": row["task_id"]}) if row else review
+            review.model_copy(update={"task_id": row.task_id}) if row else review
         )
     for key, row in stored.items():
         if key in routed:
             continue
         assigned.append(
             PersonReview(
-                person_id=row["person_id"],
-                route=row["review_type"],
+                person_id=row.person_id,
+                route=row.review_type,
                 reason=(
                     "an assigned review for this relative stays open; the current "
                     "input no longer routes it this way"
                 ),
-                citations=json.loads(row["source_refs"]),
-                task_id=row["task_id"],
+                citations=json.loads(row.source_refs),
+                task_id=row.task_id,
                 historical=True,
             )
         )

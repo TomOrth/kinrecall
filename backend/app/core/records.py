@@ -12,10 +12,11 @@ browser. Every read and write goes through a `FamilyScope`, so another family's
 record is rejected before its text is read or written.
 """
 
-import sqlite3
 from datetime import datetime, timezone
 
 from pydantic import BaseModel
+from sqlalchemy import update
+from sqlmodel import Session, select
 
 from app.core.access import Amendment, Document, FamilyScope
 from app.extraction.fixtures import (
@@ -25,6 +26,7 @@ from app.extraction.fixtures import (
     UNEXPLAINED_DISCHARGE_R3,
     V18_AMENDMENT,
 )
+from app.storage import db, models
 from app.storage.seed_data import DEMO_SEED
 
 #: The stored text of each seeded report, keyed by document ID.
@@ -130,7 +132,7 @@ def _now() -> str:
 
 
 def append_text_version(
-    connection: sqlite3.Connection,
+    session: Session,
     *,
     family_id: str,
     record_kind: str,
@@ -142,20 +144,30 @@ def append_text_version(
     Idempotent: replacing a record with the text it already shows writes no
     row. The caller owns the transaction.
     """
-    current = connection.execute(
-        "SELECT version_id, text FROM record_versions "
-        "WHERE record_kind = ? AND record_id = ? AND family_id = ? "
-        "ORDER BY version_id DESC LIMIT 1",
-        (record_kind, record_id, family_id),
-    ).fetchone()
-    if current is not None and current["text"] == text:
-        return current["version_id"]
-    cursor = connection.execute(
-        "INSERT INTO record_versions (record_kind, record_id, family_id, text, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (record_kind, record_id, family_id, text, _now()),
+    current = session.exec(
+        select(models.RecordVersion)
+        .where(
+            models.RecordVersion.record_kind == record_kind,
+            models.RecordVersion.record_id == record_id,
+            models.RecordVersion.family_id == family_id,
+        )
+        .order_by(models.RecordVersion.version_id.desc())
+        .limit(1)
+    ).first()
+    if current is not None and current.text == text:
+        assert current.version_id is not None
+        return current.version_id
+    version = models.RecordVersion(
+        record_kind=record_kind,
+        record_id=record_id,
+        family_id=family_id,
+        text=text,
+        created_at=_now(),
     )
-    return int(cursor.lastrowid)
+    session.add(version)
+    session.flush()
+    assert version.version_id is not None
+    return version.version_id
 
 
 def replace_text(
@@ -172,19 +184,22 @@ def replace_text(
     copy of the sources.
     """
     record = scope.read_record(record_id)
-    with scope.connection:
+    with db.transaction(scope.session):
         append_text_version(
-            scope.connection,
+            scope.session,
             family_id=scope.family_id,
             record_kind=record.record_kind,
             record_id=record_id,
             text=text,
         )
         if record.record_kind == "amendment":
-            scope.connection.execute(
-                "UPDATE amendments SET status = 'uploaded' "
-                "WHERE amendment_id = ? AND family_id = ?",
-                (record_id, scope.family_id),
+            scope.session.execute(
+                update(models.Amendment)
+                .where(
+                    models.Amendment.amendment_id == record_id,
+                    models.Amendment.family_id == scope.family_id,
+                )
+                .values(status="uploaded")
             )
     if record.record_kind == "report":
         return scope.read_document(record_id)

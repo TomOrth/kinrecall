@@ -14,6 +14,7 @@ record claims nothing.
 from datetime import date
 
 import pytest
+from sqlmodel import select
 
 from app.core.access import RecordNotFound, resolve_scope
 from app.core.review import assign_review, preview_amendment
@@ -23,6 +24,7 @@ from app.core.route_engine import (
     RouteContext,
     route_person,
 )
+from app.storage import models
 from app.extraction.fixtures import (
     CONFLICTING_REPORT_AMENDMENT,
     DECLINED_R2,
@@ -47,19 +49,19 @@ def reviews_for(preview, person_id):
     return [review for review in preview.reviews if review.person_id == person_id]
 
 
-def preview(connection):
+def preview(session):
     """Preview the F17 fixture amendment through the real extractor."""
     return preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
 
-def test_a_hypothetical_plan_is_missing_evidence(connection, replace_report):
+def test_a_hypothetical_plan_is_missing_evidence(session, replace_report):
     """A plan the clinic considered is not a discharge it carried out."""
     replace_report("R3", HYPOTHETICAL_DISCHARGE_R3)
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "missing_evidence"
@@ -67,12 +69,12 @@ def test_a_hypothetical_plan_is_missing_evidence(connection, replace_report):
 
 
 def test_a_discharge_with_no_stated_reason_keeps_the_gap_visible(
-    connection, replace_report
+    session, replace_report
 ):
     """A missing reason is shown as missing, never filled in by the app."""
     replace_report("R3", UNEXPLAINED_DISCHARGE_R3)
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "missing_evidence"
@@ -82,7 +84,7 @@ def test_a_discharge_with_no_stated_reason_keeps_the_gap_visible(
 
 
 def test_no_route_reason_reads_as_a_diagnosis_or_clinical_advice(
-    connection, replace_report
+    session, replace_report
 ):
     """Every reason describes a record. None diagnoses or prescribes care."""
     scenarios = [
@@ -92,10 +94,10 @@ def test_no_route_reason_reads_as_a_diagnosis_or_clinical_advice(
         ("R3", HYPOTHETICAL_DISCHARGE_R3),
         ("R3", NORMAL_SCAN_R3),
     ]
-    reasons = [review.reason for review in preview(connection).reviews]
+    reasons = [review.reason for review in preview(session).reviews]
     for record_id, text in scenarios:
         replace_report(record_id, text)
-        reasons.extend(review.reason for review in preview(connection).reviews)
+        reasons.extend(review.reason for review in preview(session).reviews)
 
     for reason in reasons:
         lowered = reason.lower()
@@ -109,18 +111,18 @@ def test_no_route_reason_reads_as_a_diagnosis_or_clinical_advice(
             assert forbidden not in lowered, (forbidden, reason)
 
 
-def test_a_normal_scan_is_missing_evidence(connection, replace_report):
+def test_a_normal_scan_is_missing_evidence(session, replace_report):
     """A normal scan is not a genetic result, so no reliance is documented."""
     replace_report("R3", NORMAL_SCAN_R3)
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "missing_evidence"
     assert "R3" in maya[0].citations
 
 
-def test_a_withdrawn_result_needs_manual_review(connection, add_report):
+def test_a_withdrawn_result_needs_manual_review(session, add_report):
     add_report(
         document_id="R7",
         family_id=FAMILY_F17,
@@ -130,7 +132,7 @@ def test_a_withdrawn_result_needs_manual_review(connection, add_report):
         text=WITHDRAWN_RESULT_NOTE,
     )
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "manual_review"
@@ -139,11 +141,11 @@ def test_a_withdrawn_result_needs_manual_review(connection, add_report):
     )
 
 
-def test_a_result_for_another_finding_needs_manual_review(connection, replace_report):
+def test_a_result_for_another_finding_needs_manual_review(session, replace_report):
     """The only stored result is not the targeted one, so a human must read it."""
     replace_report("R2", V18_RESULT_R2)
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "manual_review"
@@ -152,11 +154,11 @@ def test_a_result_for_another_finding_needs_manual_review(connection, replace_re
 
 
 def test_a_result_dated_after_its_discharge_needs_manual_review(
-    connection, redate_report
+    session, redate_report
 ):
     redate_report("R3", date(2020, 1, 6))
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "manual_review"
@@ -164,19 +166,19 @@ def test_a_result_dated_after_its_discharge_needs_manual_review(
 
 
 def test_a_discharge_dated_after_the_amendment_is_not_a_prior_decision(
-    connection, redate_report
+    session, redate_report
 ):
     """The worklist holds earlier decisions, so a later one is not on it."""
     redate_report("R3", date(2027, 6, 1))
 
-    assert reviews_for(preview(connection), MAYA) == []
+    assert reviews_for(preview(session), MAYA) == []
 
 
-def test_a_siblings_result_never_backs_this_relative(connection, move_report):
+def test_a_siblings_result_never_backs_this_relative(session, move_report):
     """R2 is Eli's after the move, so Maya's chain cannot cite it."""
     move_report("R2", ELI)
 
-    current = preview(connection)
+    current = preview(session)
     maya = reviews_for(current, MAYA)
     eli = reviews_for(current, ELI)
 
@@ -186,11 +188,11 @@ def test_a_siblings_result_never_backs_this_relative(connection, move_report):
     assert eli[0].citations == ["R4", "R5"]
 
 
-def test_a_later_discharge_supersedes_an_earlier_resumption(connection, redate_report):
+def test_a_later_discharge_supersedes_an_earlier_resumption(session, redate_report):
     """Historical surveillance cannot outrank a discharge that followed it."""
     redate_report("R5", date(2020, 1, 5))
 
-    eli = reviews_for(preview(connection), ELI)
+    eli = reviews_for(preview(session), ELI)
 
     assert len(eli) == 1
     assert eli[0].route == "review_discharge", (
@@ -201,19 +203,19 @@ def test_a_later_discharge_supersedes_an_earlier_resumption(connection, redate_r
 
 
 def test_a_discharge_without_the_later_note_is_a_discharge_review(
-    connection, drop_reports
+    session, drop_reports
 ):
     """Eli's own letter states the finding was absent, so it is a review."""
     drop_reports("R5")
 
-    eli = reviews_for(preview(connection), ELI)
+    eli = reviews_for(preview(session), ELI)
 
     assert len(eli) == 1
     assert eli[0].route == "review_discharge"
     assert eli[0].citations == ["R1", "R4", "A1"]
 
 
-def test_a_record_that_cannot_be_read_needs_manual_review(connection, add_report):
+def test_a_record_that_cannot_be_read_needs_manual_review(session, add_report):
     add_report(
         document_id="R9",
         family_id=FAMILY_F17,
@@ -223,7 +225,7 @@ def test_a_record_that_cannot_be_read_needs_manual_review(connection, add_report
         text="A note with no recorded extraction draft.",
     )
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     assert len(maya) == 1
     assert maya[0].route == "manual_review"
@@ -231,15 +233,15 @@ def test_a_record_that_cannot_be_read_needs_manual_review(connection, add_report
 
 
 def test_a_relative_whose_record_claims_nothing_is_not_on_the_worklist(
-    connection, drop_reports
+    session, drop_reports
 ):
     """No stored claim about the finding means nothing for a counselor to read."""
     drop_reports("R2", "R3", "R4", "R5", "R6")
 
-    assert preview(connection).reviews == []
+    assert preview(session).reviews == []
 
 
-def test_the_source_patient_is_never_routed(connection, add_report):
+def test_the_source_patient_is_never_routed(session, add_report):
     """A plan on the source case's own record does not make it a relative."""
     add_report(
         document_id="R8",
@@ -250,13 +252,13 @@ def test_the_source_patient_is_never_routed(connection, add_report):
         text=RESUMED_SURVEILLANCE_NOTE,
     )
 
-    current = preview(connection)
+    current = preview(session)
 
     assert reviews_for(current, PARENT) == []
     assert PARENT not in {review.person_id for review in current.reviews}
 
 
-def test_the_source_patient_cannot_be_assigned_a_review(connection, add_report):
+def test_the_source_patient_cannot_be_assigned_a_review(session, add_report):
     """The assignment path enforces the same exclusion as the routing path."""
     add_report(
         document_id="R8",
@@ -269,53 +271,49 @@ def test_the_source_patient_cannot_be_assigned_a_review(connection, add_report):
 
     with pytest.raises(RecordNotFound):
         assign_review(
-            resolve_scope(connection, family_id=FAMILY_F17),
+            resolve_scope(session, family_id=FAMILY_F17),
             amendment_id=AMENDMENT_A1,
             person_id=PARENT,
             review_type="reconcile_active",
             owner="counselor.demo",
             reviewer="counselor.demo",
         )
-    assert connection.execute("SELECT COUNT(*) FROM review_tasks").fetchone()[0] == 0
+    assert session.exec(select(models.ReviewTask)).all() == []
 
 
 def test_a_conflicting_report_reference_lists_no_relatives(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     """A gate that cannot show the report match opens no worklist."""
     replace_amendment(AMENDMENT_A1, CONFLICTING_REPORT_AMENDMENT)
 
-    current = preview(connection)
+    current = preview(session)
 
     assert current.gate is not None
     assert current.gate.reason == "conflicting_identity"
     assert current.reviews == []
 
 
-def test_every_route_states_a_reason_and_cites_stored_sources(connection):
-    current = preview(connection)
+def test_every_route_states_a_reason_and_cites_stored_sources(session):
+    current = preview(session)
 
     assert {review.person_id for review in current.reviews} == {MAYA, ELI, "F17-P4"}
     for review in current.reviews:
         assert review.reason, f"{review.person_id} has no reason"
     cited = {citation for review in current.reviews for citation in review.citations}
-    stored = {
-        row["document_id"]
-        for row in connection.execute("SELECT document_id FROM reports")
-    } | {
-        row["amendment_id"]
-        for row in connection.execute("SELECT amendment_id FROM amendments")
-    }
+    stored = set(session.exec(select(models.Report.document_id)).all()) | set(
+        session.exec(select(models.Amendment.amendment_id)).all()
+    )
     assert cited <= stored, f"unresolvable citations: {cited - stored}"
     assert PARENT not in {review.person_id for review in current.reviews}
 
 
 def test_an_assigned_review_survives_input_that_no_longer_routes_it(
-    connection, replace_report
+    session, replace_report
 ):
     """A replay never silently erases a counselor's task."""
     task_id = assign_review(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         person_id=MAYA,
         review_type="review_discharge",
@@ -324,7 +322,7 @@ def test_an_assigned_review_survives_input_that_no_longer_routes_it(
     )
     replace_report("R3", ORTHOPEDIC_R3)
 
-    maya = reviews_for(preview(connection), MAYA)
+    maya = reviews_for(preview(session), MAYA)
 
     routes = {review.route: review for review in maya}
     assert routes["missing_evidence"].task_id is None
