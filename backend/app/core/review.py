@@ -39,6 +39,8 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from sqlalchemy import and_
+from sqlmodel import select
 
 from app.core.access import ConflictingIdentity, FamilyScope, RecordNotFound
 from app.core.domain import (
@@ -64,6 +66,7 @@ from app.extraction import (
     extract_report,
 )
 from app.extraction.fixtures import FixtureExtractor
+from app.storage import models
 
 
 def _offline_extractor() -> Extractor:
@@ -504,14 +507,20 @@ def source_person_id(scope: FamilyScope, *, amendment_id: str) -> str | None:
     already reports as `report_mismatch`. The lookup stays inside the family,
     so it can never name a person from another roster.
     """
-    row = scope.connection.execute(
-        "SELECT reports.person_id FROM amendments "
-        "JOIN reports ON reports.document_id = amendments.names_report_id "
-        "AND reports.family_id = amendments.family_id "
-        "WHERE amendments.amendment_id = ? AND amendments.family_id = ?",
-        (amendment_id, scope.family_id),
-    ).fetchone()
-    return None if row is None else row["person_id"]
+    return scope.session.exec(
+        select(models.Report.person_id)
+        .join(
+            models.Amendment,
+            and_(
+                models.Report.document_id == models.Amendment.names_report_id,
+                models.Report.family_id == models.Amendment.family_id,
+            ),
+        )
+        .where(
+            models.Amendment.amendment_id == amendment_id,
+            models.Amendment.family_id == scope.family_id,
+        )
+    ).first()
 
 
 def assign_review(

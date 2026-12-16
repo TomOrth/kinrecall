@@ -11,21 +11,21 @@ from app.core.access import (
     resolve_scope,
 )
 from app.core.bundles import FamilyBundle, export_bundle, import_bundle
-from app.deps import ConnectionDep, ScopeDep
+from app.deps import ScopeDep, SessionDep
 from app.schemas import FamilySummary
 
 router = APIRouter(prefix="/api/families", tags=["families"])
 
 
 @router.get("", response_model=list[FamilySummary])
-def families(connection: ConnectionDep) -> list[FamilySummary]:
+def families(session: SessionDep) -> list[FamilySummary]:
     """Every family ID in the roster, and nothing else.
 
     A counselor picks a family before any text is read, so the listing
     carries IDs only: no people, no documents, no amendment status.
     """
     return [
-        FamilySummary(family_id=family_id) for family_id in list_families(connection)
+        FamilySummary(family_id=family_id) for family_id in list_families(session)
     ]
 
 
@@ -33,7 +33,7 @@ def families(connection: ConnectionDep) -> list[FamilySummary]:
 def import_family(
     bundle: FamilyBundle,
     family_id: str,
-    connection: ConnectionDep,
+    session: SessionDep,
 ) -> FamilyBundle:
     """Upload one family's data as a bundle, then read it back.
 
@@ -43,8 +43,8 @@ def import_family(
     """
     if bundle.family_id != family_id:
         raise InvalidBundle("the bundle names another family than the request")
-    import_bundle(connection, bundle=bundle)
-    scope = resolve_scope(connection, family_id=family_id)
+    import_bundle(session, bundle=bundle)
+    scope = resolve_scope(session, family_id=family_id)
     return export_bundle(scope)
 
 

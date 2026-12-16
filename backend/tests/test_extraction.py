@@ -5,10 +5,11 @@ adapter. Identity comes from the stored row, a quote the source does not
 contain is rejected, and extraction writes nothing.
 """
 
-import sqlite3
 from datetime import date
 
 import pytest
+from sqlalchemy import text
+from sqlmodel import Session
 from pydantic import ValidationError
 
 from app.core.access import ConflictingIdentity, resolve_scope
@@ -44,22 +45,19 @@ def drafts(*, text: str = R2_TEXT, **overrides: ExtractionDraft) -> FixtureExtra
     )
 
 
-def table_counts(connection: sqlite3.Connection) -> dict[str, int]:
+def table_counts(session: Session) -> dict[str, int]:
     """Row count per table in the open database."""
-    tables = [
-        row["name"]
-        for row in connection.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
-        )
-    ]
+    tables = session.scalars(
+        text("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    ).all()
     return {
-        table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        table: session.scalar(text(f"SELECT COUNT(*) FROM {table}"))
         for table in tables
     }
 
 
-def test_r2_end_to_end(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_r2_end_to_end(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     extractor = FixtureExtractor()
 
     result = extract_report(scope, R2, extractor=extractor)
@@ -90,8 +88,8 @@ def test_r2_end_to_end(connection: sqlite3.Connection):
     assert extractor.requests[0].text == source.original_text
 
 
-def test_identity_comes_from_the_stored_row(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_identity_comes_from_the_stored_row(session: Session):
+    scope = resolve_scope(session, family_id=F17)
 
     with pytest.raises(ValidationError):
         ExtractionDraft(
@@ -105,8 +103,8 @@ def test_identity_comes_from_the_stored_row(connection: sqlite3.Connection):
     assert (event.document_id, event.family_id, event.person_id) == (R2, F17, MAYA)
 
 
-def test_a_fabricated_quote_is_rejected_and_surfaced(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_fabricated_quote_is_rejected_and_surfaced(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     altered = ExtractionDraft(
         variant_key="V17",
         test_result="negative",
@@ -126,9 +124,9 @@ def test_a_fabricated_quote_is_rejected_and_surfaced(connection: sqlite3.Connect
 
 
 def test_an_altered_quotation_keeps_only_the_verbatim_ones(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     mixed = ExtractionDraft(
         variant_key="V17",
         test_result="negative",
@@ -141,8 +139,8 @@ def test_an_altered_quotation_keeps_only_the_verbatim_ones(
     assert [issue.detail for issue in result.issues] == ["Testing for V17 was declined."]
 
 
-def test_a_reflowed_quote_is_not_verbatim(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_reflowed_quote_is_not_verbatim(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     reflowed = ExtractionDraft(
         variant_key="V17",
         test_result="negative",
@@ -158,8 +156,8 @@ def test_a_reflowed_quote_is_not_verbatim(connection: sqlite3.Connection):
     ]
 
 
-def test_a_missing_required_field_is_surfaced(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_a_missing_required_field_is_surfaced(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     incomplete = ExtractionDraft(variant_key="V17", quotes=[R2_TEXT])
 
     result = extract_report(scope, R2, extractor=drafts(R2=incomplete))
@@ -170,8 +168,8 @@ def test_a_missing_required_field_is_surfaced(connection: sqlite3.Connection):
     ]
 
 
-def test_an_ambiguous_reading_is_surfaced_not_decided(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_an_ambiguous_reading_is_surfaced_not_decided(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     recalled = ExtractionDraft(
         plan="We have requested the original report.",
         uncertainty="Family recalls a normal test elsewhere.",
@@ -197,9 +195,9 @@ def test_an_ambiguous_reading_is_surfaced_not_decided(connection: sqlite3.Connec
 
 
 def test_an_unauthorized_document_never_reaches_the_adapter(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     extractor = FixtureExtractor()
 
     with pytest.raises(ConflictingIdentity):
@@ -208,22 +206,22 @@ def test_an_unauthorized_document_never_reaches_the_adapter(
     assert extractor.requests == [], "no text may reach an adapter before the check"
 
 
-def test_extraction_writes_nothing(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
-    before = table_counts(connection)
+def test_extraction_writes_nothing(session: Session):
+    scope = resolve_scope(session, family_id=F17)
+    before = table_counts(session)
 
     extractor = FixtureExtractor()
     for meta in scope.document_meta():
         extract_report(scope, meta.document_id, extractor=extractor)
     extract_amendment(scope, "A1", extractor=extractor)
 
-    assert table_counts(connection) == before, "extraction cannot create a task"
+    assert table_counts(session) == before, "extraction cannot create a task"
 
 
 def test_a1_extracts_the_report_reference_and_both_classifications(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_amendment(scope, "A1", extractor=FixtureExtractor())
     event = result.event
@@ -238,9 +236,9 @@ def test_a1_extracts_the_report_reference_and_both_classifications(
 
 
 def test_a_variant_the_document_does_not_name_is_dropped(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     wrong_variant = ExtractionDraft(
         variant_key="V18",
         test_result="negative",
@@ -257,8 +255,8 @@ def test_a_variant_the_document_does_not_name_is_dropped(
     assert result.event.claim_evidence["test_result"][0].quote == R2_TEXT
 
 
-def test_an_unrelated_quotation_supports_no_claim(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_an_unrelated_quotation_supports_no_claim(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     unrelated = ExtractionDraft(
         variant_key="V18",
         test_result="positive",
@@ -276,9 +274,9 @@ def test_an_unrelated_quotation_supports_no_claim(connection: sqlite3.Connection
 
 
 def test_an_inverted_test_result_is_flagged_and_the_supported_claim_kept(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     inverted = ExtractionDraft(
         variant_key="V17",
         test_result="positive",
@@ -295,11 +293,11 @@ def test_an_inverted_test_result_is_flagged_and_the_supported_claim_kept(
 
 
 def test_a_negated_term_does_not_support_the_claim(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     text = "Targeted familial analysis for V17 was not negative."
     replace_report(R2, text)
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     negated = ExtractionDraft(
         variant_key="V17",
         test_result="negative",
@@ -316,9 +314,9 @@ def test_a_negated_term_does_not_support_the_claim(
 
 
 def test_a_claim_never_borrows_support_from_a_longer_identifier(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     partial_id = ExtractionDraft(
         variant_key="V1",
         test_result="negative",
@@ -334,9 +332,9 @@ def test_a_claim_never_borrows_support_from_a_longer_identifier(
 
 
 def test_a_classification_does_not_borrow_support_from_a_longer_term(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     r1_quote = "Our finding V17 in MYBPC3 is classified as likely pathogenic."
     shorter_term = ExtractionDraft(
         variant_key="V17",
@@ -360,9 +358,9 @@ def test_a_classification_does_not_borrow_support_from_a_longer_term(
 
 
 def test_a_report_reference_the_letter_changes_is_surfaced(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     retargeted = ExtractionDraft(
         variant_key="V17",
         names_report_id="R9",
@@ -389,8 +387,8 @@ def test_a_report_reference_the_letter_changes_is_surfaced(
     ], "the quote does not state R9, so the reference needs a human too"
 
 
-def test_every_seeded_record_extracts_without_an_issue(connection: sqlite3.Connection):
-    scope = resolve_scope(connection, family_id=F17)
+def test_every_seeded_record_extracts_without_an_issue(session: Session):
+    scope = resolve_scope(session, family_id=F17)
     extractor = FixtureExtractor()
 
     for meta in scope.document_meta():
@@ -405,9 +403,9 @@ def test_every_seeded_record_extracts_without_an_issue(connection: sqlite3.Conne
 
 
 def test_a_fixture_for_another_family_works_in_its_own_scope(
-    connection: sqlite3.Connection,
+    session: Session,
 ):
-    scope = resolve_scope(connection, family_id="F71")
+    scope = resolve_scope(session, family_id="F71")
 
     result = extract_report(scope, "R71-1", extractor=FixtureExtractor())
 
@@ -416,9 +414,9 @@ def test_a_fixture_for_another_family_works_in_its_own_scope(
 
 
 def test_fixture_versions_follow_amendment_content(
-    connection: sqlite3.Connection, replace_amendment
+    session: Session, replace_amendment
 ):
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     extractor = FixtureExtractor()
     original_text = scope.read_amendment("A1").original_text
 
@@ -436,10 +434,10 @@ def test_fixture_versions_follow_amendment_content(
 
 
 def test_unknown_fixture_content_is_an_explicit_issue(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     replace_report(R2, "Targeted familial analysis for V19 was negative.")
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_report(scope, R2, extractor=FixtureExtractor())
 
@@ -458,7 +456,7 @@ def test_unknown_fixture_content_is_an_explicit_issue(
     ],
 )
 def test_modified_regression_reports_have_recorded_drafts(
-    connection: sqlite3.Connection,
+    session: Session,
     replace_report,
     document_id: str,
     text: str,
@@ -466,7 +464,7 @@ def test_modified_regression_reports_have_recorded_drafts(
     expected: str,
 ):
     replace_report(document_id, text)
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_report(scope, document_id, extractor=FixtureExtractor())
 
@@ -475,10 +473,10 @@ def test_modified_regression_reports_have_recorded_drafts(
 
 
 def test_format_only_amendment_has_its_own_recorded_draft(
-    connection: sqlite3.Connection, replace_amendment
+    session: Session, replace_amendment
 ):
     replace_amendment("A1", FORMAT_ONLY_AMENDMENT)
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
 
     result = extract_amendment(scope, "A1", extractor=FixtureExtractor())
 
@@ -527,12 +525,12 @@ def test_a_test_result_reads_a_distant_negator():
 
 
 def test_a_single_finding_phrase_documents_absence(
-    connection: sqlite3.Connection, replace_report
+    session: Session, replace_report
 ):
     """A report that says "single familial finding" states no other one."""
     text = "HCM. Single familial finding V17 classified as likely pathogenic."
     replace_report("R1", text)
-    scope = resolve_scope(connection, family_id=F17)
+    scope = resolve_scope(session, family_id=F17)
     draft = ExtractionDraft(
         variant_key="V17",
         classification="likely pathogenic",

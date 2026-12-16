@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from sqlmodel import select
 
 from app.eval.archive import load_archive
 from app.eval.benchmark import (
@@ -21,7 +22,7 @@ from app.eval.benchmark import (
     predict_case,
     write_predictions,
 )
-from app.storage import db
+from app.storage import db, models
 
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 ARCHIVE = load_archive(EVAL_DIR)
@@ -121,24 +122,16 @@ def test_predictions_cover_every_child_and_no_parent(split: str, expected: int):
 def test_one_run_stores_only_that_cases_rows():
     found = case("K210")
 
-    connection = db.open_memory()
+    session = db.open_memory()
     try:
-        load_case(connection, found)
-        families = {
-            row["family_id"]
-            for row in connection.execute("SELECT family_id FROM families")
-        }
-        people = {
-            row["person_id"] for row in connection.execute("SELECT person_id FROM people")
-        }
-        documents = {
-            row["document_id"]
-            for row in connection.execute(
-                "SELECT document_id FROM reports UNION SELECT amendment_id FROM amendments"
-            )
-        }
+        load_case(session, found)
+        families = set(session.exec(select(models.Family.family_id)).all())
+        people = set(session.exec(select(models.Person.person_id)).all())
+        documents = set(session.exec(select(models.Report.document_id)).all()) | set(
+            session.exec(select(models.Amendment.amendment_id)).all()
+        )
     finally:
-        connection.close()
+        session.close()
 
     assert families == {found.family_id}
     assert people == {found.index_person, *(r.person_id for r in found.relatives)}

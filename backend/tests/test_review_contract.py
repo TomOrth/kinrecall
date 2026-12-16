@@ -34,9 +34,9 @@ def reviews_for(preview, person_id):
     return [review for review in preview.reviews if review.person_id == person_id]
 
 
-def test_case_01_maya_gets_one_review_with_four_sources(connection):
+def test_case_01_maya_gets_one_review_with_four_sources(session):
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -53,10 +53,10 @@ def test_case_01_maya_gets_one_review_with_four_sources(connection):
     )
 
 
-def test_case_02_v18_in_the_same_gene_reports_a_mismatch(connection, replace_amendment):
+def test_case_02_v18_in_the_same_gene_reports_a_mismatch(session, replace_amendment):
     replace_amendment(AMENDMENT_A1, V18_AMENDMENT)
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -70,9 +70,9 @@ def test_case_02_v18_in_the_same_gene_reports_a_mismatch(connection, replace_ame
     assert preview.reviews == [], "V18 must not match the V17 discharge"
 
 
-def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
+def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(session):
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
     maya = reviews_for(preview, MAYA)
@@ -81,7 +81,7 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
     )
 
     task_id = assign_review(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         person_id=MAYA,
         review_type="review_discharge",
@@ -89,7 +89,7 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
         reviewer="counselor.demo",
     )
     replay = assign_review(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         person_id=MAYA,
         review_type="review_discharge",
@@ -101,7 +101,7 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
     )
 
     replayed_preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
     maya = reviews_for(replayed_preview, MAYA)
@@ -109,9 +109,9 @@ def test_case_03_replaying_a1_after_assignment_adds_no_duplicate(connection):
     assert maya[0].task_id == task_id, "the preview must show the existing assignment"
 
 
-def test_case_04_eli_reconciles_the_later_plan(connection):
+def test_case_04_eli_reconciles_the_later_plan(session):
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -126,10 +126,10 @@ def test_case_04_eli_reconciles_the_later_plan(connection):
     )
 
 
-def test_case_05_jo_alone_requests_the_original_evidence(connection, drop_reports):
+def test_case_05_jo_alone_requests_the_original_evidence(session, drop_reports):
     drop_reports("R2", "R3", "R4", "R5")
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -145,11 +145,11 @@ def test_case_05_jo_alone_requests_the_original_evidence(connection, drop_report
 
 
 def test_case_06_an_unrelated_discharge_flags_the_missing_hcm_plan(
-    connection, replace_report
+    session, replace_report
 ):
     replace_report("R3", ORTHOPEDIC_R3)
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -162,11 +162,11 @@ def test_case_06_an_unrelated_discharge_flags_the_missing_hcm_plan(
 
 
 def test_case_07_a_declined_test_against_a_discharge_needs_manual_review(
-    connection, replace_report
+    session, replace_report
 ):
     replace_report("R2", DECLINED_R2)
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -181,7 +181,7 @@ def test_case_07_a_declined_test_against_a_discharge_needs_manual_review(
     )
 
 
-def test_case_08_an_f71_lookalike_never_reaches_the_preview(connection, add_report):
+def test_case_08_an_f71_lookalike_never_reaches_the_preview(session, add_report):
     add_report(
         document_id="R71-2",
         family_id="F71",
@@ -194,7 +194,7 @@ def test_case_08_an_f71_lookalike_never_reaches_the_preview(connection, add_repo
         ),
     )
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
     payload = preview.model_dump_json()
@@ -212,11 +212,11 @@ def test_case_08_an_f71_lookalike_never_reaches_the_preview(connection, add_repo
 
 
 def test_case_09_a_formatting_only_correction_is_not_a_downgrade(
-    connection, replace_amendment
+    session, replace_amendment
 ):
     replace_amendment(AMENDMENT_A1, FORMAT_ONLY_AMENDMENT)
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 
@@ -227,11 +227,11 @@ def test_case_09_a_formatting_only_correction_is_not_a_downgrade(
 
 
 def test_case_10_a_second_causal_finding_defers_to_a_specialist(
-    connection, replace_report
+    session, replace_report
 ):
     replace_report("R1", TWO_FINDING_R1)
     preview = preview_amendment(
-        resolve_scope(connection, family_id=FAMILY_F17),
+        resolve_scope(session, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
     )
 

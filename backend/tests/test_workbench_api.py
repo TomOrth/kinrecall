@@ -6,7 +6,6 @@ recorded amendment wordings can be loaded, and how to replace that text. Each
 one is authorized by the same `FamilyScope` as the rest of the API.
 """
 
-from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -34,8 +33,8 @@ def client(tmp_path: Path) -> TestClient:
     """Test client over a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
-    with closing(db.connect(settings.database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(settings.database_path) as session:
+        seed_database(session)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
 

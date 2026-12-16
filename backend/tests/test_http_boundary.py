@@ -1,6 +1,5 @@
 """The HTTP boundary: input validation, verbatim storage and app wiring."""
 
-from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -25,8 +24,8 @@ def seeded_settings(tmp_path: Path) -> Settings:
     """Settings pointing at a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
-    with closing(db.connect(settings.database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(settings.database_path) as session:
+        seed_database(session)
     return settings
 
 

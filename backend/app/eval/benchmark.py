@@ -23,7 +23,6 @@ Run from `backend/`:
 import argparse
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 from collections import Counter
@@ -31,12 +30,13 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
+from sqlmodel import Session
 
 from app.core.access import resolve_scope
 from app.core.review import preview_amendment
 from app.eval.archive import EvalArchive, EvalCase, Split, load_archive
 from app.eval.extraction import EvalExtractor, report_reference
-from app.storage import db
+from app.storage import db, models
 
 #: The eval archive's one-laboratory assumption, supplied as stored metadata.
 EVAL_LABORATORY_ID = "eval-single-lab"
@@ -72,77 +72,76 @@ class Prediction(BaseModel):
     evidence: list[str]
 
 
-def load_case(connection: sqlite3.Connection, case: EvalCase) -> None:
+def load_case(session: Session, case: EvalCase) -> None:
     """Write one case's roster and documents into an empty database."""
-    with connection:
-        connection.execute(
-            "INSERT INTO families (family_id) VALUES (?)", (case.family_id,)
+    with db.transaction(session):
+        session.add(models.Family(family_id=case.family_id))
+        session.add(
+            models.Person(
+                person_id=case.index_person,
+                family_id=case.family_id,
+                display_name=case.index_person,
+            )
         )
-        people = [(case.index_person, case.family_id, case.index_person)]
-        people += [
-            (relative.person_id, case.family_id, relative.person_id)
-            for relative in case.relatives
-        ]
-        connection.executemany(
-            "INSERT INTO people (person_id, family_id, display_name) VALUES (?,?,?)",
-            people,
-        )
-        connection.executemany(
-            "INSERT INTO roster_links (person_id, relative_person_id, relationship) "
-            "VALUES (?,?,?)",
-            [
-                (relative.person_id, case.index_person, relative.relationship)
-                for relative in case.relatives
-            ],
-        )
+        for relative in case.relatives:
+            session.add(
+                models.Person(
+                    person_id=relative.person_id,
+                    family_id=case.family_id,
+                    display_name=relative.person_id,
+                )
+            )
+        session.flush()
+        for relative in case.relatives:
+            session.add(
+                models.RosterLink(
+                    person_id=relative.person_id,
+                    relative_person_id=case.index_person,
+                    relationship=relative.relationship,
+                )
+            )
         for document in case.documents:
             location = f"eval#{document.doc_id}"
             if document.kind == "amendment":
-                connection.execute(
-                    "INSERT INTO amendments (amendment_id, family_id, "
-                    "names_report_id, status, document_date, original_text, "
-                    "source_location, laboratory_id) VALUES (?,?,?,?,?,?,?,?)",
-                    (
-                        document.doc_id,
-                        case.family_id,
-                        report_reference(document.text),
-                        "staged",
-                        document.date.isoformat(),
-                        document.text,
-                        location,
-                        EVAL_LABORATORY_ID,
-                    ),
+                session.add(
+                    models.Amendment(
+                        amendment_id=document.doc_id,
+                        family_id=case.family_id,
+                        names_report_id=report_reference(document.text),
+                        status="staged",
+                        document_date=document.date.isoformat(),
+                        original_text=document.text,
+                        source_location=location,
+                        laboratory_id=EVAL_LABORATORY_ID,
+                    )
                 )
                 continue
-            connection.execute(
-                "INSERT INTO reports (document_id, family_id, person_id, "
-                "document_type, document_date, original_text, source_location, "
-                "laboratory_id) VALUES (?,?,?,?,?,?,?,?)",
-                (
-                    document.doc_id,
-                    case.family_id,
-                    document.person_id,
-                    DOCUMENT_TYPES[document.kind],
-                    document.date.isoformat(),
-                    document.text,
-                    location,
-                    EVAL_LABORATORY_ID,
-                ),
+            session.add(
+                models.Report(
+                    document_id=document.doc_id,
+                    family_id=case.family_id,
+                    person_id=document.person_id,
+                    document_type=DOCUMENT_TYPES[document.kind],
+                    document_date=document.date.isoformat(),
+                    original_text=document.text,
+                    source_location=location,
+                    laboratory_id=EVAL_LABORATORY_ID,
+                )
             )
 
 
 def predict_case(case: EvalCase) -> list[Prediction]:
     """One prediction per listed child, from a database built for this run only."""
-    connection = db.open_memory()
+    session = db.open_memory()
     try:
-        load_case(connection, case)
+        load_case(session, case)
         preview = preview_amendment(
-            resolve_scope(connection, family_id=case.family_id),
+            resolve_scope(session, family_id=case.family_id),
             amendment_id=case.amendment.doc_id,
             extractor=EvalExtractor(),
         )
     finally:
-        connection.close()
+        session.close()
 
     if preview.gate is None or preview.gate.status != "qualifies":
         return [

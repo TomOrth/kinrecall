@@ -4,11 +4,12 @@ import sqlite3
 import subprocess
 import sys
 import sysconfig
-from contextlib import closing
 from pathlib import Path
 
+from sqlmodel import select
+
 from app.core.access import resolve_scope
-from app.storage import db
+from app.storage import db, models
 from app.storage.seed import seed_database
 from app.storage.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
 
@@ -26,8 +27,8 @@ def test_seed_loads_f17_reports_and_stages_amendment(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        counts = seed_database(connection)
+    with db.session_scope(database_path) as session:
+        counts = seed_database(session)
 
     assert counts == {
         "families": 2,
@@ -59,8 +60,8 @@ def test_seed_binds_the_issuing_laboratory(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
 
     connection = sqlite3.connect(database_path)
     try:
@@ -90,15 +91,15 @@ def test_seed_is_idempotent(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
     before = [
         seeded_rows(database_path, table)
         for table in ("families", "people", "roster_links", "reports", "amendments")
     ]
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
     after = [
         seeded_rows(database_path, table)
         for table in ("families", "people", "roster_links", "reports", "amendments")
@@ -111,25 +112,24 @@ def test_reset_restores_edited_history(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
     before = [
         seeded_rows(database_path, table)
         for table in ("families", "people", "roster_links", "reports", "amendments")
     ]
 
-    connection = db.connect(database_path)
     from app.core.records import replace_text
 
-    replace_text(
-        resolve_scope(connection, family_id="F17"),
-        record_id="R4",
-        text="edited",
-    )
-    connection.close()
+    with db.session_scope(database_path) as session:
+        replace_text(
+            resolve_scope(session, family_id="F17"),
+            record_id="R4",
+            text="edited",
+        )
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection, reset=True)
+    with db.session_scope(database_path) as session:
+        seed_database(session, reset=True)
     after = [
         seeded_rows(database_path, table)
         for table in ("families", "people", "roster_links", "reports", "amendments")
@@ -144,22 +144,28 @@ def test_reset_clears_a_recorded_decision(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
-        connection.execute(
-            "INSERT INTO review_tasks (task_id, amendment_id, family_id, person_id, "
-            "review_type, reviewer, owner, decision, source_refs, evidence, action, "
-            "recorded_at) VALUES ('A1-F17-P2-review_discharge', 'A1', 'F17', "
-            "'F17-P2', 'review_discharge', 'Dr Ada Chen', 'Inherited heart service', "
-            "'assign', '[]', '[]', 'assigned', '2026-12-15T10:00:00+00:00')"
+    with db.session_scope(database_path) as session:
+        seed_database(session)
+        session.add(
+            models.ReviewTask(
+                task_id="A1-F17-P2-review_discharge",
+                amendment_id="A1",
+                family_id="F17",
+                person_id="F17-P2",
+                review_type="review_discharge",
+                reviewer="Dr Ada Chen",
+                owner="Inherited heart service",
+                decision="assign",
+                source_refs="[]",
+                evidence="[]",
+                action="assigned",
+                recorded_at="2026-12-15T10:00:00+00:00",
+            )
         )
-        connection.commit()
 
-    with closing(db.connect(database_path)) as connection, connection:
-        counts = seed_database(connection, reset=True)
-        remaining = connection.execute("SELECT COUNT(*) FROM review_tasks").fetchone()[
-            0
-        ]
+    with db.session_scope(database_path) as session:
+        counts = seed_database(session, reset=True)
+        remaining = len(session.exec(select(models.ReviewTask)).all())
 
     assert counts["people"] == 5
     assert remaining == 0
@@ -169,8 +175,8 @@ def test_f71_roster_stays_out_of_f17(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
 
     f71_rows = [
         row
@@ -199,8 +205,8 @@ def test_roster_links_use_person_ids(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with closing(db.connect(database_path)) as connection, connection:
-        seed_database(connection)
+    with db.session_scope(database_path) as session:
+        seed_database(session)
 
     links = seeded_rows(database_path, "roster_links")
     maya = next(link for link in links if link[0] == "F17-P2")

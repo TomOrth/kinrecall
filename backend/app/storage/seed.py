@@ -12,83 +12,100 @@ records after local edits.
 """
 
 import argparse
-import sqlite3
 from pathlib import Path
 
+from sqlalchemy import delete, func
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlmodel import Session, select
+
 from app.config import Settings
-from app.storage import db
+from app.storage import db, models
 from app.storage.seed_data import DEMO_SEED
 
 
-def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[str, int]:
+def seed_database(session: Session, reset: bool = False) -> dict[str, int]:
     """Write the demo fixtures. Returns the row count per table."""
-    with connection:
+    with db.transaction(session):
         if reset:
             # A recorded decision references the family, the amendment and the
             # person, so it has to go before any of them.
-            for table in (
-                "review_tasks",
-                "record_versions",
-                "amendments",
-                "reports",
-                "roster_links",
-                "people",
-                "families",
+            for model in (
+                models.ReviewTask,
+                models.RecordVersion,
+                models.Amendment,
+                models.Report,
+                models.RosterLink,
+                models.Person,
+                models.Family,
             ):
-                connection.execute(f"DELETE FROM {table}")
+                session.execute(delete(model))
 
-        connection.executemany(
-            "INSERT INTO families (family_id) VALUES (:family_id) "
-            "ON CONFLICT(family_id) DO NOTHING",
-            [family.model_dump() for family in DEMO_SEED.families],
+        session.execute(
+            sqlite_insert(models.Family)
+            .values(
+                [{"family_id": family.family_id} for family in DEMO_SEED.families]
+            )
+            .on_conflict_do_nothing()
         )
-        connection.executemany(
-            "INSERT INTO people (person_id, family_id, display_name) "
-            "VALUES (:person_id, :family_id, :display_name) "
-            "ON CONFLICT(person_id) DO UPDATE SET "
-            "family_id = excluded.family_id, display_name = excluded.display_name",
+        people = sqlite_insert(models.Person)
+        db.execute_rows(
+            session,
+            people.on_conflict_do_update(
+                index_elements=["person_id"],
+                set_={
+                    "family_id": people.excluded.family_id,
+                    "display_name": people.excluded.display_name,
+                },
+            ),
             [person.model_dump() for person in DEMO_SEED.people],
         )
-        connection.executemany(
-            "INSERT INTO roster_links (person_id, relative_person_id, relationship) "
-            "VALUES (:person_id, :relative_person_id, :relationship) "
-            "ON CONFLICT(person_id, relative_person_id, relationship) DO NOTHING",
+        links = sqlite_insert(models.RosterLink)
+        db.execute_rows(
+            session,
+            links.on_conflict_do_nothing(
+                index_elements=["person_id", "relative_person_id", "relationship"]
+            ),
             [link.model_dump() for link in DEMO_SEED.roster_links],
         )
-        connection.executemany(
-            "INSERT INTO reports (document_id, family_id, person_id, document_type, "
-            "document_date, original_text, source_location, laboratory_id) "
-            "VALUES (:document_id, :family_id, :person_id, :document_type, "
-            ":document_date, :original_text, :source_location, :laboratory_id) "
-            "ON CONFLICT(document_id) DO UPDATE SET "
-            "family_id = excluded.family_id, person_id = excluded.person_id, "
-            "document_type = excluded.document_type, "
-            "document_date = excluded.document_date, "
-            "source_location = excluded.source_location, "
-            "laboratory_id = excluded.laboratory_id",
+        reports = sqlite_insert(models.Report)
+        db.execute_rows(
+            session,
+            reports.on_conflict_do_update(
+                index_elements=["document_id"],
+                set_={
+                    "family_id": reports.excluded.family_id,
+                    "person_id": reports.excluded.person_id,
+                    "document_type": reports.excluded.document_type,
+                    "document_date": reports.excluded.document_date,
+                    "source_location": reports.excluded.source_location,
+                    "laboratory_id": reports.excluded.laboratory_id,
+                },
+            ),
             [_row(report) for report in DEMO_SEED.reports],
         )
-        connection.executemany(
-            "INSERT INTO amendments (amendment_id, family_id, names_report_id, "
-            "status, document_date, original_text, source_location, laboratory_id) "
-            "VALUES (:amendment_id, :family_id, :names_report_id, :status, "
-            ":document_date, :original_text, :source_location, :laboratory_id) "
-            "ON CONFLICT(amendment_id) DO UPDATE SET "
-            "family_id = excluded.family_id, "
-            "names_report_id = excluded.names_report_id, "
-            "status = excluded.status, "
-            "document_date = excluded.document_date, "
-            "source_location = excluded.source_location, "
-            "laboratory_id = excluded.laboratory_id",
+        amendments = sqlite_insert(models.Amendment)
+        db.execute_rows(
+            session,
+            amendments.on_conflict_do_update(
+                index_elements=["amendment_id"],
+                set_={
+                    "family_id": amendments.excluded.family_id,
+                    "names_report_id": amendments.excluded.names_report_id,
+                    "status": amendments.excluded.status,
+                    "document_date": amendments.excluded.document_date,
+                    "source_location": amendments.excluded.source_location,
+                    "laboratory_id": amendments.excluded.laboratory_id,
+                },
+            ),
             [_row(amendment) for amendment in DEMO_SEED.amendments],
         )
 
     return {
-        "families": _count(connection, "families"),
-        "people": _count(connection, "people"),
-        "roster_links": _count(connection, "roster_links"),
-        "reports": _count(connection, "reports"),
-        "amendments": _count(connection, "amendments"),
+        "families": _count(session, models.Family),
+        "people": _count(session, models.Person),
+        "roster_links": _count(session, models.RosterLink),
+        "reports": _count(session, models.Report),
+        "amendments": _count(session, models.Amendment),
     }
 
 
@@ -99,17 +116,17 @@ def _row(model) -> dict[str, str]:
     return row
 
 
-def _count(connection: sqlite3.Connection, table: str) -> int:
+def _count(session: Session, model) -> int:
     """Count the rows in one demo table.
 
     Args:
-        connection: Open database connection.
-        table: Table name from the seeded schema.
+        session: Open database session.
+        model: SQLModel table to count.
 
     Returns:
         The row count.
     """
-    return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+    return session.exec(select(func.count()).select_from(model)).one()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,11 +154,8 @@ def main(argv: list[str] | None = None) -> int:
 
     database_path = args.database or Settings().database_path
     db.initialize(database_path)
-    connection = db.connect(database_path)
-    try:
-        counts = seed_database(connection, reset=args.reset)
-    finally:
-        connection.close()
+    with db.session_scope(database_path) as session:
+        counts = seed_database(session, reset=args.reset)
 
     summary = ", ".join(f"{table}={count}" for table, count in counts.items())
     print(f"Seeded {database_path}: {summary}")

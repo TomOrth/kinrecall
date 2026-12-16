@@ -22,11 +22,12 @@ documents are stored and shown verbatim, and a preview reports
 `unsupported_fixture` until the Fireworks adapter is configured.
 """
 
-import sqlite3
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlmodel import Session, select
 
 from app.core.access import (
     Amendment,
@@ -38,6 +39,7 @@ from app.core.access import (
 )
 from app.core.domain import DocumentType
 from app.core.records import append_text_version
+from app.storage import db, models
 
 
 class BundlePerson(BaseModel):
@@ -95,7 +97,7 @@ class FamilyBundle(BaseModel):
     amendments: list[BundleAmendment] = Field(default_factory=list)
 
 
-def import_bundle(connection: sqlite3.Connection, *, bundle: FamilyBundle) -> None:
+def import_bundle(session: Session, *, bundle: FamilyBundle) -> None:
     """Validate one bundle, then upsert its rows into its own family.
 
     Nothing is written before every row passes, so a rejected bundle leaves
@@ -103,93 +105,119 @@ def import_bundle(connection: sqlite3.Connection, *, bundle: FamilyBundle) -> No
     rows, so an upload that is retried after a crash converges instead of
     duplicating.
     """
-    _validate(connection, bundle)
+    _validate(session, bundle)
 
-    with connection:
-        connection.execute(
-            "INSERT INTO families (family_id) VALUES (?) "
-            "ON CONFLICT(family_id) DO NOTHING",
-            (bundle.family_id,),
+    with db.transaction(session):
+        session.execute(
+            sqlite_insert(models.Family)
+            .values(family_id=bundle.family_id)
+            .on_conflict_do_nothing()
         )
-        connection.executemany(
-            "INSERT INTO people (person_id, family_id, display_name) "
-            "VALUES (?, ?, ?) "
-            "ON CONFLICT(person_id) DO UPDATE SET "
-            "family_id = excluded.family_id, display_name = excluded.display_name",
+        people = sqlite_insert(models.Person)
+        db.execute_rows(
+            session,
+            people.on_conflict_do_update(
+                index_elements=["person_id"],
+                set_={
+                    "family_id": people.excluded.family_id,
+                    "display_name": people.excluded.display_name,
+                },
+            ),
             [
-                (person.person_id, bundle.family_id, person.display_name)
+                {
+                    "person_id": person.person_id,
+                    "family_id": bundle.family_id,
+                    "display_name": person.display_name,
+                }
                 for person in bundle.people
             ],
         )
-        connection.executemany(
-            "INSERT INTO roster_links (person_id, relative_person_id, relationship) "
-            "VALUES (?, ?, ?) "
-            "ON CONFLICT(person_id, relative_person_id, relationship) DO NOTHING",
+        links = sqlite_insert(models.RosterLink)
+        db.execute_rows(
+            session,
+            links.on_conflict_do_nothing(
+                index_elements=[
+                    "person_id",
+                    "relative_person_id",
+                    "relationship",
+                ]
+            ),
             [
-                (link.person_id, link.relative_person_id, link.relationship)
+                {
+                    "person_id": link.person_id,
+                    "relative_person_id": link.relative_person_id,
+                    "relationship": link.relationship,
+                }
                 for link in bundle.links
             ],
         )
-        connection.executemany(
-            "INSERT INTO reports (document_id, family_id, person_id, document_type, "
-            "document_date, original_text, source_location, laboratory_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(document_id) DO UPDATE SET "
-            "family_id = excluded.family_id, person_id = excluded.person_id, "
-            "document_type = excluded.document_type, "
-            "document_date = excluded.document_date, "
-            "source_location = excluded.source_location, "
-            "laboratory_id = excluded.laboratory_id",
+        reports = sqlite_insert(models.Report)
+        db.execute_rows(
+            session,
+            reports.on_conflict_do_update(
+                index_elements=["document_id"],
+                set_={
+                    "family_id": reports.excluded.family_id,
+                    "person_id": reports.excluded.person_id,
+                    "document_type": reports.excluded.document_type,
+                    "document_date": reports.excluded.document_date,
+                    "source_location": reports.excluded.source_location,
+                    "laboratory_id": reports.excluded.laboratory_id,
+                },
+            ),
             [
-                (
-                    document.document_id,
-                    bundle.family_id,
-                    document.person_id,
-                    document.document_type,
-                    document.document_date.isoformat(),
-                    document.original_text,
-                    document.source_location,
-                    document.laboratory_id,
-                )
+                {
+                    "document_id": document.document_id,
+                    "family_id": bundle.family_id,
+                    "person_id": document.person_id,
+                    "document_type": document.document_type,
+                    "document_date": document.document_date.isoformat(),
+                    "original_text": document.original_text,
+                    "source_location": document.source_location,
+                    "laboratory_id": document.laboratory_id,
+                }
                 for document in bundle.documents
             ],
         )
         for document in bundle.documents:
             append_text_version(
-                connection,
+                session,
                 family_id=bundle.family_id,
                 record_kind="report",
                 record_id=document.document_id,
                 text=document.original_text,
             )
-        connection.executemany(
-            "INSERT INTO amendments (amendment_id, family_id, names_report_id, "
-            "status, document_date, original_text, source_location, laboratory_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(amendment_id) DO UPDATE SET "
-            "family_id = excluded.family_id, "
-            "names_report_id = excluded.names_report_id, "
-            "status = excluded.status, "
-            "document_date = excluded.document_date, "
-            "source_location = excluded.source_location, "
-            "laboratory_id = excluded.laboratory_id",
+        amendments = sqlite_insert(models.Amendment)
+        db.execute_rows(
+            session,
+            amendments.on_conflict_do_update(
+                index_elements=["amendment_id"],
+                set_={
+                    "family_id": amendments.excluded.family_id,
+                    "names_report_id": amendments.excluded.names_report_id,
+                    "status": amendments.excluded.status,
+                    "document_date": amendments.excluded.document_date,
+                    "source_location": amendments.excluded.source_location,
+                    "laboratory_id": amendments.excluded.laboratory_id,
+                },
+            ),
             [
-                (
-                    amendment.amendment_id,
-                    bundle.family_id,
-                    amendment.names_report_id,
-                    amendment.status,
-                    amendment.document_date.isoformat(),
-                    amendment.original_text,
-                    amendment.source_location,
-                    amendment.laboratory_id,
-                )
+                {
+                    "amendment_id": amendment.amendment_id,
+                    "family_id": bundle.family_id,
+                    "names_report_id": amendment.names_report_id,
+                    "status": amendment.status,
+                    "document_date": amendment.document_date.isoformat(),
+                    "original_text": amendment.original_text,
+                    "source_location": amendment.source_location,
+                    "laboratory_id": amendment.laboratory_id,
+                }
                 for amendment in bundle.amendments
             ],
         )
         for amendment in bundle.amendments:
             append_text_version(
-                connection,
+                session,
                 family_id=bundle.family_id,
                 record_kind="amendment",
                 record_id=amendment.amendment_id,
@@ -259,44 +287,44 @@ def _bundle_amendment(amendment: Amendment) -> BundleAmendment:
     )
 
 
-def _validate(connection: sqlite3.Connection, bundle: FamilyBundle) -> None:
+def _validate(session: Session, bundle: FamilyBundle) -> None:
     """Reject a bundle the roster cannot hold, before any row is written."""
     _reject_duplicates(bundle)
 
     _reject_cross_family_ids(
-        connection,
+        session,
         bundle_family=bundle.family_id,
-        table="people",
+        model=models.Person,
         key="person_id",
         ids=[person.person_id for person in bundle.people],
     )
     _reject_cross_family_ids(
-        connection,
+        session,
         bundle_family=bundle.family_id,
-        table="reports",
+        model=models.Report,
         key="document_id",
         ids=[document.document_id for document in bundle.documents],
     )
     _reject_cross_family_ids(
-        connection,
+        session,
         bundle_family=bundle.family_id,
-        table="amendments",
+        model=models.Amendment,
         key="amendment_id",
         ids=[amendment.amendment_id for amendment in bundle.amendments],
     )
     _reject_cross_kind_ids(
-        connection,
+        session,
         bundle_family=bundle.family_id,
-        incoming_table="reports",
-        other_table="amendments",
+        incoming_model=models.Report,
+        other_model=models.Amendment,
         other_key="amendment_id",
         ids=[document.document_id for document in bundle.documents],
     )
     _reject_cross_kind_ids(
-        connection,
+        session,
         bundle_family=bundle.family_id,
-        incoming_table="amendments",
-        other_table="reports",
+        incoming_model=models.Amendment,
+        other_model=models.Report,
         other_key="document_id",
         ids=[amendment.amendment_id for amendment in bundle.amendments],
     )
@@ -304,10 +332,12 @@ def _validate(connection: sqlite3.Connection, bundle: FamilyBundle) -> None:
     # A document or an edge may name a person the family already holds, so
     # the authorized set is the bundle's people plus the stored ones.
     known = {person.person_id for person in bundle.people}
-    stored = connection.execute(
-        "SELECT person_id FROM people WHERE family_id = ?", (bundle.family_id,)
-    ).fetchall()
-    known.update(row["person_id"] for row in stored)
+    stored = session.exec(
+        select(models.Person.person_id).where(
+            models.Person.family_id == bundle.family_id
+        )
+    ).all()
+    known.update(stored)
 
     for document in bundle.documents:
         if document.person_id not in known:
@@ -340,35 +370,33 @@ def _reject_duplicates(bundle: FamilyBundle) -> None:
 
 
 def _reject_cross_family_ids(
-    connection: sqlite3.Connection,
+    session: Session,
     *,
     bundle_family: str,
-    table: str,
+    model,
     key: str,
     ids: list[str],
 ) -> None:
     """An ID that already belongs to another family cannot be re-homed."""
     if not ids:
         return
-    placeholders = ", ".join("?" for _ in ids)
-    rows = connection.execute(
-        f"SELECT {key} AS record_id, family_id FROM {table} "
-        f"WHERE {key} IN ({placeholders})",
-        ids,
-    ).fetchall()
-    for row in rows:
-        if row["family_id"] != bundle_family:
+    column = getattr(model, key)
+    rows = session.exec(
+        select(column, model.family_id).where(column.in_(ids))
+    ).all()
+    for record_id, family_id in rows:
+        if family_id != bundle_family:
             raise ConflictingIdentity(
-                f"{table} {row['record_id']} is not part of the selected family"
+                f"{model.__tablename__} {record_id} is not part of the selected family"
             )
 
 
 def _reject_cross_kind_ids(
-    connection: sqlite3.Connection,
+    session: Session,
     *,
     bundle_family: str,
-    incoming_table: str,
-    other_table: str,
+    incoming_model,
+    other_model,
     other_key: str,
     ids: list[str],
 ) -> None:
@@ -380,17 +408,17 @@ def _reject_cross_kind_ids(
     """
     if not ids:
         return
-    placeholders = ", ".join("?" for _ in ids)
-    rows = connection.execute(
-        f"SELECT {other_key} AS record_id, family_id FROM {other_table} "
-        f"WHERE {other_key} IN ({placeholders})",
-        ids,
-    ).fetchall()
-    for row in rows:
-        if row["family_id"] != bundle_family:
+    column = getattr(other_model, other_key)
+    rows = session.exec(
+        select(column, other_model.family_id).where(column.in_(ids))
+    ).all()
+    for record_id, family_id in rows:
+        if family_id != bundle_family:
             raise ConflictingIdentity(
-                f"{other_table} {row['record_id']} is not part of the selected family"
+                f"{other_model.__tablename__} {record_id} is not part of the "
+                "selected family"
             )
         raise InvalidBundle(
-            f"{incoming_table} {row['record_id']} shares an ID with {other_table}"
+            f"{incoming_model.__tablename__} {record_id} shares an ID with "
+            f"{other_model.__tablename__}"
         )
