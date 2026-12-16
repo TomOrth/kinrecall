@@ -28,7 +28,7 @@ not read. A `RelativeEvent` decides every word a route cares about once:
 `targets_finding` and `test_result`.
 
 `plan_kind` is the only place a plan's wording is read, and it is a fixed
-vocabulary in `app.domain` (`PLAN_TERMS`), not model output. A model reply
+vocabulary in `app.core.domain` (`PLAN_TERMS`), not model output. A model reply
 supplies the plan text; the route kind comes from code, so no inference
 decides a route.
 

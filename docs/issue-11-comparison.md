@@ -41,7 +41,7 @@ and "not detected".
 Commands run from the repository root:
 
 ```sh
-cd backend && uv run python -m app.eval_compare
+cd backend && uv run python -m app.eval.compare
 cd eval && python3 score.py challenge challenge_predictions.jsonl
 cd eval && python3 score.py challenge keyword_challenge_predictions.jsonl
 cd eval && python3 score.py dev dev_predictions.jsonl

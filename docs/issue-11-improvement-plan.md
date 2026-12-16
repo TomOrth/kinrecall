@@ -97,7 +97,7 @@ inspection no longer finds amendment-only `missing_evidence` rows.
 Work:
 
 1. Run `uv run pytest`.
-2. Run `uv run python -m app.eval_compare` and record dev, challenge and
+2. Run `uv run python -m app.eval.compare` and record dev, challenge and
    unseen as iteration results.
 3. Record the new engine file hashes and commit the frozen rules.
 4. Author a fresh unseen split with new families and paraphrases. Do not copy

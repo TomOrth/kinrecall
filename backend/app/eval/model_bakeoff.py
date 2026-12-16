@@ -7,7 +7,7 @@ variant's calls finish, never before and never into a prompt. The runner writes
 
 Run from `backend/`:
 
-    uv run python -m app.eval_model_bakeoff --split dev
+    uv run python -m app.eval.model_bakeoff --split dev
 """
 
 import argparse
@@ -17,11 +17,16 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
-from app.eval_archive import EvalCase, load_archive
-from app.eval_benchmark import Prediction
-from app.eval_compare import model_split_result, pricing_from_settings, read_answers
-from app.eval_model import FireworksRouteModel, ModelCallResult, ModelPricing, RouteModel
-from app.eval_report import MethodSplitResult
+from app.eval.archive import EvalCase, load_archive
+from app.eval.benchmark import Prediction
+from app.eval.compare import model_split_result, pricing_from_settings, read_answers
+from app.eval.model import (
+    FireworksRouteModel,
+    ModelCallResult,
+    ModelPricing,
+    RouteModel,
+)
+from app.eval.report import MethodSplitResult
 
 DECISION_RULE = (
     "Pick the variant with the highest dev routes correct. Break ties by "
@@ -181,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     eval_dir = args.eval_dir or root / "eval"
     output = args.output or root / "docs" / "issue-14-bakeoff.json"
     settings = Settings()

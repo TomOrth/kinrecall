@@ -7,7 +7,7 @@ The expanded set keeps the same two-layer contract as the 5-family pilot:
   and expected routes.
 - ``facts.json`` is the concrete structured family layer generated from the
   provenance and scenarios. It contains no rendered note text.
-- The renderer in ``app.eval_clinvar`` produces the varied notes, inputs and
+- The renderer in ``app.eval.clinvar`` produces the varied notes, inputs and
   answers from ``facts.json``.
 
 Every family is paired into a downgrade run and a format-only run, and both
@@ -16,7 +16,7 @@ software testing only and are not clinician reviewed.
 
 Run from ``backend/``:
 
-    uv run python -m app.eval_clinvar_expand --write --run
+    uv run python -m app.eval.clinvar_expand --write --run
 """
 
 import argparse
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from app.eval_clinvar import (
+from app.eval.clinvar import (
     CLASSIFICATION_CANONICAL,
     DocumentFact,
     FamilyFact,
@@ -277,7 +277,7 @@ def write_expanded(expanded_dir: Path) -> dict[str, int]:
 
 
 def default_expanded_dir() -> Path:
-    return Path(__file__).resolve().parents[2] / "eval-clinvar-expanded"
+    return Path(__file__).resolve().parents[3] / "eval-clinvar-expanded"
 
 
 def main(argv: list[str] | None = None) -> int:

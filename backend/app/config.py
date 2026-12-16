@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -25,6 +25,20 @@ class Settings(BaseSettings):
     fireworks_input_usd_per_mtok: float | None = None
     fireworks_output_usd_per_mtok: float | None = None
     eval_report_path: Path = Path("docs/eval-report.json")
+    #: Origins the frontend may come from. Anything else is refused by CORS.
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+    @model_validator(mode="after")
+    def fireworks_adapter_needs_a_key(self) -> "Settings":
+        """A live adapter without a key fails at startup, not per request."""
+        if self.extraction_adapter == "fireworks" and not self.fireworks_api_key:
+            raise ValueError(
+                "extraction_adapter=fireworks needs KINRECALL_FIREWORKS_API_KEY"
+            )
+        return self
 
     @field_validator("database_path")
     @classmethod

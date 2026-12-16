@@ -30,9 +30,9 @@ that assumes one cause.
 
 | PR | Branch | Depends on | One change | Files it may touch |
 | --- | --- | --- | --- | --- |
-| PR 1 | `issue-14-bakeoff` | trunk | Add a dev-only 2x2 prompt/setting bakeoff for the single model call | `backend/app/eval_model.py`, `backend/app/eval_model_bakeoff.py` (new), `backend/tests/test_eval_model.py`, `backend/tests/test_eval_model_bakeoff.py` (new), `docs/issue-14-bakeoff.json` (new) |
-| PR 2 | `issue-14-winner` | PR 1 | Adopt the winning prompt/setting and regenerate the evaluation report on the existing splits | `backend/app/eval_model.py`, `backend/app/config.py` (only if the default effort changes), `backend/tests/test_eval_model.py`, `docs/eval-report.json`, `docs/issue-14-evaluation.md`, `README.md` |
-| PR 3 | `issue-14-fresh-set` | PR 2 (freeze) | Author one new unseen split after the freeze and score it once | `eval-unseen-3/` (new), `backend/app/eval_compare.py`, `backend/tests/test_eval_compare.py`, `docs/eval-report.json`, `docs/issue-14-evaluation.md`, `README.md` |
+| PR 1 | `issue-14-bakeoff` | trunk | Add a dev-only 2x2 prompt/setting bakeoff for the single model call | `backend/app/eval/model.py`, `backend/app/eval/model_bakeoff.py` (new), `backend/tests/test_eval_model.py`, `backend/tests/test_eval_model_bakeoff.py` (new), `docs/issue-14-bakeoff.json` (new) |
+| PR 2 | `issue-14-winner` | PR 1 | Adopt the winning prompt/setting and regenerate the evaluation report on the existing splits | `backend/app/eval/model.py`, `backend/app/config.py` (only if the default effort changes), `backend/tests/test_eval_model.py`, `docs/eval-report.json`, `docs/issue-14-evaluation.md`, `README.md` |
+| PR 3 | `issue-14-fresh-set` | PR 2 (freeze) | Author one new unseen split after the freeze and score it once | `eval-unseen-3/` (new), `backend/app/eval/compare.py`, `backend/tests/test_eval_compare.py`, `docs/eval-report.json`, `docs/issue-14-evaluation.md`, `README.md` |
 
 Dependency graph: PR 1 -> PR 2 -> PR 3. PR 1 branches from trunk and is
 independent. PR 2 waits for PR 1. PR 3 waits for PR 2. No parallel PRs.
@@ -45,8 +45,8 @@ the labels stay independent of the model. PR 1 changes no product interaction.
 
 Depends on: nothing.
 
-Files: `backend/app/eval_model.py`, new
-`backend/app/eval_model_bakeoff.py`, `backend/tests/test_eval_model.py`, new
+Files: `backend/app/eval/model.py`, new
+`backend/app/eval/model_bakeoff.py`, `backend/tests/test_eval_model.py`, new
 `backend/tests/test_eval_model_bakeoff.py`, new
 `docs/issue-14-bakeoff.json`.
 
@@ -102,7 +102,7 @@ Verification:
 - [x] Unit: the bakeoff runner, driven by a fake model, runs four variants on a
   tiny case set, computes metrics after predictions, and writes no answer text
   into a prompt.
-- [x] Live: run `cd backend && uv run python -m app.eval_model_bakeoff --split dev`
+- [x] Live: run `cd backend && uv run python -m app.eval.model_bakeoff --split dev`
   with the Fireworks key. Pass predicate: 44 calls attempted, 0 out-of-scope
   citations, all four variants have a metrics row, and the control reproduces
   the trunk dev baseline within one run's spread.
@@ -116,7 +116,7 @@ Verification:
 
 Depends on: PR 1 merged.
 
-Files: `backend/app/eval_model.py`, `backend/app/config.py` (only if the
+Files: `backend/app/eval/model.py`, `backend/app/config.py` (only if the
 default reasoning effort changes), `backend/tests/test_eval_model.py`,
 `docs/eval-report.json`, `docs/issue-14-evaluation.md`, `README.md`.
 
@@ -129,7 +129,7 @@ Work:
   variant only if a test or the bakeoff runner needs it.
 - If the winner uses the model default reasoning effort, set the default in
   `config.py`; if it uses `low`, keep `low`.
-- Run `cd backend && uv run python -m app.eval_compare` once with the model and
+- Run `cd backend && uv run python -m app.eval.compare` once with the model and
   setting recorded in the report.
 - Keep the existing provenance flags. All four splits have been read, so every
   model row stays a repeat run and none is presented as a fresh holdout.
@@ -160,7 +160,7 @@ Verification:
 
 Depends on: PR 2 merged and the report frozen.
 
-Files: `eval-unseen-3/` (new), `backend/app/eval_compare.py`,
+Files: `eval-unseen-3/` (new), `backend/app/eval/compare.py`,
 `backend/tests/test_eval_compare.py`, `docs/eval-report.json`,
 `docs/issue-14-evaluation.md`, `README.md`.
 

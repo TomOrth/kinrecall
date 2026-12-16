@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.domain import (
+from app.core.domain import (
     AmendmentEvent,
     ClinicalEvent,
     EvidenceRef,

@@ -1,7 +1,8 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
-from app import db
+from app.storage import db
 
 
 def test_initialize_creates_database(tmp_path):
@@ -10,7 +11,7 @@ def test_initialize_creates_database(tmp_path):
     db.initialize(database_path)
 
     assert database_path.exists()
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         row = connection.execute(
             "SELECT value FROM app_meta WHERE key = 'schema_version'"
         ).fetchone()
@@ -22,7 +23,7 @@ def test_initialize_creates_domain_tables(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         tables = {
             row[0]
             for row in connection.execute(
@@ -45,7 +46,7 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         connection.execute("ALTER TABLE reports DROP COLUMN laboratory_id")
         connection.execute("ALTER TABLE amendments DROP COLUMN laboratory_id")
         connection.execute(
@@ -55,7 +56,7 @@ def test_initialize_adds_laboratory_identity_to_an_older_database(tmp_path):
 
     db.initialize(database_path)
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         for table in ("reports", "amendments"):
             columns = {
                 row[1]
@@ -76,7 +77,7 @@ def test_initialize_keeps_an_earlier_review_task_as_its_first_decision(tmp_path)
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         connection.executescript(
             "DROP TABLE review_tasks;"
             "CREATE TABLE review_tasks ("
@@ -103,7 +104,7 @@ def test_initialize_keeps_an_earlier_review_task_as_its_first_decision(tmp_path)
 
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         row = connection.execute(
             "SELECT reviewer, owner, decision, source_refs, action, evidence "
             "FROM review_tasks"
@@ -129,7 +130,7 @@ def test_a_report_without_a_laboratory_is_stored_as_null(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO people (person_id, family_id, display_name) "
@@ -151,7 +152,7 @@ def test_staged_document_may_revise_no_report(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, status, "
@@ -159,7 +160,7 @@ def test_staged_document_may_revise_no_report(tmp_path):
             "VALUES ('A2', 'F17', NULL, 'staged', '2026-12-14', 'Report unchanged.', 'seed/f17#A2')"
         )
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         row = connection.execute(
             "SELECT names_report_id FROM amendments WHERE amendment_id = 'A2'"
         ).fetchone()
@@ -171,7 +172,7 @@ def test_staged_document_may_name_an_absent_report(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         connection.execute("INSERT INTO families (family_id) VALUES ('F17')")
         connection.execute(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, status, "

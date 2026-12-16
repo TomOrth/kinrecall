@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.domain import DocumentType
+from app.core.domain import DocumentType
 
 #: Unique string that appears only in F71 content.
 F71_LEAKAGE_MARKER = "F71-LEAK-CHECK-4KQ9"

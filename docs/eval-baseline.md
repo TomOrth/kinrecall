@@ -22,8 +22,8 @@ Dev route counts: `review_discharge` 8, `reconcile_active` 4, `manual_review` 4,
 
 ```sh
 cd backend
-uv run python -m app.eval_benchmark --split dev --score
-uv run python -m app.eval_benchmark --split challenge --score
+uv run python -m app.eval.benchmark --split dev --score
+uv run python -m app.eval.benchmark --split challenge --score
 ```
 
 ## What each split means

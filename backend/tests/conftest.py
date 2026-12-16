@@ -5,21 +5,22 @@ No network call, no model call, no wall clock.
 """
 
 import sqlite3
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from app import db
-from app.records import append_text_version
-from app.seed import seed_database
+from app.core.records import append_text_version
+from app.storage import db
+from app.storage.seed import seed_database
 
 
 @pytest.fixture
 def database_path(tmp_path: Path) -> Path:
     path = tmp_path / "kinrecall.db"
     db.initialize(path)
-    with db.connect(path) as connection:
+    with closing(db.connect(path)) as connection, connection:
         seed_database(connection)
     return path
 

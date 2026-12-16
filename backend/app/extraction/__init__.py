@@ -30,8 +30,8 @@ The issuing laboratory is ingestion metadata. It reaches the adapter as
 context and comes back on the event from the stored row, never from the reply.
 
 This module reads the database and never writes to it, so extraction cannot
-assign a review or create a task. The adapters live in `app.fireworks` and
-`app.extraction_fixtures`; `app.model.build_extractor` picks one.
+assign a review or create a task. The adapters live in `app.extraction.fireworks` and
+`app.extraction.fixtures`; `app.extraction.model.build_extractor` picks one.
 """
 
 import re
@@ -40,8 +40,8 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.access import Amendment, Document, FamilyScope
-from app.domain import (
+from app.core.access import Amendment, Document, FamilyScope
+from app.core.domain import (
     AMENDMENT_CLAIM_FIELDS,
     CLAIM_FIELDS,
     FINDING_CLAIM_FIELDS,
@@ -182,9 +182,7 @@ class ExtractionDraft(BaseModel):
     def amendment_claim_fields(self) -> list[str]:
         """The amendment claims this draft states."""
         return [
-            name
-            for name in AMENDMENT_CLAIM_FIELDS
-            if getattr(self, name) is not None
+            name for name in AMENDMENT_CLAIM_FIELDS if getattr(self, name) is not None
         ]
 
 
@@ -210,6 +208,8 @@ class Extractor(Protocol):
     name: str
 
     def extract(self, source: ExtractionInput) -> ExtractionDraft: ...
+
+    def close(self) -> None: ...
 
 
 class ReportExtraction(BaseModel):
@@ -628,28 +628,31 @@ def _verify_draft_claims(
     """
     claim_evidence: dict[str, list[EvidenceRef]] = {}
     if fields and references:
-        claim_issues, claim_evidence = verify_claims(
-            source, draft, references, fields
-        )
+        claim_issues, claim_evidence = verify_claims(source, draft, references, fields)
         issues += claim_issues
         draft = draft.model_copy(
-            update={
-                field: None for field in fields if field not in claim_evidence
-            }
+            update={field: None for field in fields if field not in claim_evidence}
         )
     if fields and not references:
-        return draft, claim_evidence, ExtractionIssue(
-            code="unverified_quote",
-            record_id=source.record_id,
-            detail="no quote survived verification, so no claim was kept",
+        return (
+            draft,
+            claim_evidence,
+            ExtractionIssue(
+                code="unverified_quote",
+                record_id=source.record_id,
+                detail="no quote survived verification, so no claim was kept",
+            ),
         )
     if fields and not remaining(draft):
-        return draft, claim_evidence, ExtractionIssue(
-            code="unsupported_claim",
-            record_id=source.record_id,
-            detail=(
-                "no claim was supported by a surviving quote, "
-                "so no claim was kept"
+        return (
+            draft,
+            claim_evidence,
+            ExtractionIssue(
+                code="unsupported_claim",
+                record_id=source.record_id,
+                detail=(
+                    "no claim was supported by a surviving quote, so no claim was kept"
+                ),
             ),
         )
     return draft, claim_evidence, None
@@ -729,9 +732,7 @@ def extract_amendment(
     source = amendment_input(amendment)
     draft, issues = _draft(extractor, source)
     if draft is None:
-        return AmendmentExtraction(
-            amendment_id=amendment_id, event=None, issues=issues
-        )
+        return AmendmentExtraction(amendment_id=amendment_id, event=None, issues=issues)
     references, quote_issues = verify_quotes(source, draft.quotes)
     issues += quote_issues
     issues += _missing_fields(source, AMENDMENT_REQUIRED_FIELDS, draft)
@@ -753,8 +754,12 @@ def extract_amendment(
             )
         )
 
-    if references and draft.names_report_id is not None and not any(
-        _contains_token(ref.quote, draft.names_report_id) for ref in references
+    if (
+        references
+        and draft.names_report_id is not None
+        and not any(
+            _contains_token(ref.quote, draft.names_report_id) for ref in references
+        )
     ):
         issues.append(
             ExtractionIssue(
@@ -762,7 +767,7 @@ def extract_amendment(
                 record_id=amendment_id,
                 field="names_report_id",
                 detail=(
-                    f'no surviving quote states names_report_id '
+                    f"no surviving quote states names_report_id "
                     f'"{draft.names_report_id}"'
                 ),
             )
@@ -908,8 +913,7 @@ def _claim_names(
     names: dict[tuple[int, int], list[str]] = {}
     sources = [event.claim_evidence]
     sources += [
-        finding.claim_evidence
-        for finding in getattr(event, "additional_findings", [])
+        finding.claim_evidence for finding in getattr(event, "additional_findings", [])
     ]
     for claim_evidence in sources:
         for claim, references in claim_evidence.items():

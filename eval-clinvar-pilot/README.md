@@ -18,7 +18,7 @@ notes.
 | --- | --- |
 | `provenance.json` | Archive URLs, release dates, checksums, selection rules, the five historical events and the excluded version-only count |
 | `facts.json` | Structured family facts, document fact templates and expected routes, authored before any note text |
-| `inputs/{dev,challenge}.jsonl` | Rendered cases, written by `app.eval_clinvar` |
+| `inputs/{dev,challenge}.jsonl` | Rendered cases, written by `app.eval.clinvar` |
 | `answers/{dev,challenge}.jsonl` | Rendered expected routes and source references |
 | `report.json` | Raw counts, paired changes and scorer output for this pilot |
 | `score.py` | A copy of the supplied scorer, used with the split names `dev` and `challenge` |
@@ -28,7 +28,7 @@ notes.
 From `backend/`:
 
 ```sh
-uv run python -m app.eval_clinvar --write --run
+uv run python -m app.eval.clinvar --write --run
 ```
 
 `--write` validates the provenance and structured facts, renders the inputs and

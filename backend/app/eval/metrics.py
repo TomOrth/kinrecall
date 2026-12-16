@@ -7,12 +7,13 @@ latency probes live here so `eval_compare` stays focused on report assembly.
 import statistics
 import time
 
-from app import db
-from app.eval_archive import EvalCase
-from app.eval_benchmark import Prediction, load_case
-from app.eval_extraction import EvalExtractor
-from app.eval_keyword import keyword_predictions
-from app.review import assign_review, preview_amendment
+from app.core.access import resolve_scope
+from app.core.review import assign_review, preview_amendment
+from app.eval.archive import EvalCase
+from app.eval.benchmark import Prediction, load_case
+from app.eval.extraction import EvalExtractor
+from app.eval.keyword import keyword_predictions
+from app.storage import db
 
 
 def route_metrics(
@@ -92,10 +93,10 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
         connection = db.open_memory()
         try:
             load_case(connection, case)
+            scope = resolve_scope(connection, family_id=case.family_id)
             preview = preview_amendment(
-                connection,
+                scope,
                 amendment_id=case.amendment.doc_id,
-                family_id=case.family_id,
                 extractor=EvalExtractor(),
             )
             if preview.gate is None or preview.gate.status != "qualifies":
@@ -104,7 +105,7 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
             for review in preview.reviews:
                 routed_reviews += 1
                 first = assign_review(
-                    connection,
+                    scope,
                     amendment_id=case.amendment.doc_id,
                     person_id=review.person_id,
                     review_type=review.route,
@@ -114,7 +115,7 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
                     extractor=EvalExtractor(),
                 )
                 second = assign_review(
-                    connection,
+                    scope,
                     amendment_id=case.amendment.doc_id,
                     person_id=review.person_id,
                     review_type=review.route,
@@ -145,9 +146,7 @@ def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
     }
 
 
-def latency_probe(
-    cases: tuple[EvalCase, ...], repeats: int = 5
-) -> dict[str, object]:
+def latency_probe(cases: tuple[EvalCase, ...], repeats: int = 5) -> dict[str, object]:
     """Time amendment staging plus preview, and the keyword search.
 
     One warm-up run per case is discarded. The limiter is in-process SQLite
@@ -185,13 +184,10 @@ def _kinrecall_once(case: EvalCase) -> float:
     try:
         load_case(connection, case)
         preview_amendment(
-            connection,
+            resolve_scope(connection, family_id=case.family_id),
             amendment_id=case.amendment.doc_id,
-            family_id=case.family_id,
             extractor=EvalExtractor(),
         )
     finally:
         connection.close()
     return (time.perf_counter_ns() - start) / 1_000_000
-
-

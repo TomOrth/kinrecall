@@ -1,9 +1,8 @@
 """The keyword baseline reads authorized records only and emits archive rows."""
 
-from app.eval_archive import EvalCase, load_archive
-from app.eval_keyword import keyword_hit, keyword_predictions
-
-from tests.test_eval_benchmark import EVAL_DIR, ARCHIVE
+from app.eval.archive import EvalCase, load_archive
+from app.eval.keyword import keyword_hit, keyword_predictions
+from tests.test_eval_benchmark import ARCHIVE, EVAL_DIR
 
 CASE = EvalCase.model_validate(
     {

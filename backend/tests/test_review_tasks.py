@@ -12,19 +12,20 @@ model call, and no wall clock in an expected value.
 
 import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
-from app.access import RecordNotFound
 from app.config import Settings
+from app.core.access import RecordNotFound, resolve_scope
+from app.core.review import assign_review, preview_amendment
+from app.core.tasks import list_tasks, read_task, record_decision, task_id_for
 from app.main import create_app
-from app.review import assign_review, preview_amendment
-from app.seed import seed_database
-from app.seed_data import DEMO_SEED, F71_LEAKAGE_MARKER
-from app.tasks import list_tasks, read_task, task_id_for
+from app.storage import db
+from app.storage.seed import seed_database
+from app.storage.seed_data import DEMO_SEED, F71_LEAKAGE_MARKER
 
 AMENDMENT_A1 = "A1"
 FAMILY_F17 = "F17"
@@ -55,7 +56,7 @@ def assign(
     decision: str = "assign",
 ) -> str:
     return assign_review(
-        connection,
+        resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         person_id=person_id,
         review_type=review_type,
@@ -74,11 +75,17 @@ def stored_rows(connection: sqlite3.Connection) -> list[dict]:
 
 def test_a_preview_creates_no_task(connection):
     """Dropping an amendment in front of a counselor writes nothing."""
-    preview_amendment(connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17)
-    preview_amendment(connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17)
+    preview_amendment(
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
+    )
+    preview_amendment(
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
+    )
 
     assert stored_rows(connection) == []
-    assert list_tasks(connection, family_id=FAMILY_F17) == []
+    assert list_tasks(resolve_scope(connection, family_id=FAMILY_F17)) == []
 
 
 def test_a_replaced_amendment_hides_no_decision_and_changes_no_row(
@@ -90,7 +97,8 @@ def test_a_replaced_amendment_hides_no_decision_and_changes_no_row(
     replace_amendment(AMENDMENT_A1, V18_TEXT)
 
     preview = preview_amendment(
-        connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
     )
 
     assert preview.gate.status == "outside_trigger"
@@ -110,17 +118,21 @@ def test_restoring_the_amendment_shows_the_same_task_and_history(
     """Replace the input, restore it, and the one task is still the one task."""
     task_id = assign(connection)
     replace_amendment(AMENDMENT_A1, V18_TEXT)
-    preview_amendment(connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17)
+    preview_amendment(
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
+    )
     replace_amendment(AMENDMENT_A1, A1_TEXT)
 
     preview = preview_amendment(
-        connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
     )
 
     assert preview.gate.status == "qualifies"
     maya = [review for review in preview.reviews if review.person_id == MAYA]
     assert [review.task_id for review in maya] == [task_id]
-    task = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    task = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=task_id)
     assert len(task.history) == 1, "restoring the input must not add a decision"
     assert len(stored_rows(connection)) == 1
 
@@ -131,7 +143,7 @@ def test_an_assignment_records_who_decided_what_and_when(connection):
         connection, reviewer="reviewer.a", owner="counselor.b", decision="defer"
     )
 
-    task = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    task = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=task_id)
 
     assert task.task_id == task_id_for(AMENDMENT_A1, MAYA, "review_discharge")
     assert task.reviewer == "reviewer.a"
@@ -145,7 +157,7 @@ def test_an_assignment_records_who_decided_what_and_when(connection):
 def test_every_citation_is_frozen_with_its_own_verbatim_text(connection):
     """Each excerpt is the stored source's own text, at the span it came from."""
     task_id = assign(connection)
-    task = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    task = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=task_id)
 
     assert [snapshot.reference.document_id for snapshot in task.evidence] == (
         task.source_refs
@@ -161,15 +173,19 @@ def test_every_citation_is_frozen_with_its_own_verbatim_text(connection):
             f"{reference.document_id} excerpt is not the stored text"
         )
         assert reference.span is not None
-        assert source["original_text"][
-            reference.span.start : reference.span.end
-        ] == reference.quote, "the span must select the quoted text"
+        assert (
+            source["original_text"][reference.span.start : reference.span.end]
+            == reference.quote
+        ), "the span must select the quoted text"
 
 
 def test_an_excerpt_survives_the_source_being_replaced(connection, replace_report):
     """The frozen copy is what makes the task auditable later."""
     task_id = assign(connection)
-    original = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    original = read_task(
+        resolve_scope(connection, family_id=FAMILY_F17),
+        task_id=task_id,
+    )
     frozen_r3 = next(
         snapshot
         for snapshot in original.evidence
@@ -177,7 +193,7 @@ def test_an_excerpt_survives_the_source_being_replaced(connection, replace_repor
     )
 
     replace_report("R3", "Discharged from orthopedics after a knee review.")
-    after = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    after = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=task_id)
     kept_r3 = next(
         snapshot
         for snapshot in after.evidence
@@ -199,7 +215,7 @@ def test_repeating_a_decision_writes_no_second_record(connection):
     second = assign(connection)
 
     assert second == first
-    task = read_task(connection, family_id=FAMILY_F17, task_id=first)
+    task = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=first)
     assert len(task.history) == 1
     assert len(stored_rows(connection)) == 1
 
@@ -212,7 +228,7 @@ def test_a_later_decision_supersedes_and_keeps_the_earlier_one(connection):
     )
 
     assert again == task_id, "a decision change is the same task, not a new one"
-    task = read_task(connection, family_id=FAMILY_F17, task_id=task_id)
+    task = read_task(resolve_scope(connection, family_id=FAMILY_F17), task_id=task_id)
     assert task.reviewer == "reviewer.b"
     assert task.owner == "counselor.b"
     assert task.decision == "dismiss"
@@ -269,7 +285,7 @@ def test_a_task_survives_a_restart(database_path: Path):
 
     reader = db.connect(database_path)
     try:
-        task = read_task(reader, family_id=FAMILY_F17, task_id=task_id)
+        task = read_task(resolve_scope(reader, family_id=FAMILY_F17), task_id=task_id)
     finally:
         reader.close()
 
@@ -286,7 +302,7 @@ def test_distinct_keys_are_distinct_tasks(connection):
     jo = assign(connection, person_id="F17-P4", review_type="missing_evidence")
 
     assert len({maya, eli, jo}) == 3
-    assert len(list_tasks(connection, family_id=FAMILY_F17)) == 3
+    assert len(list_tasks(resolve_scope(connection, family_id=FAMILY_F17))) == 3
 
 
 def test_an_assignment_changes_nothing_outside_the_task_table(connection):
@@ -327,7 +343,7 @@ def test_an_unrouted_review_cannot_be_assigned(connection):
 def client(tmp_path: Path) -> TestClient:
     settings = Settings(database_path=tmp_path / "kinrecall-api.db")
     db.initialize(settings.database_path)
-    with db.connect(settings.database_path) as connection:
+    with closing(db.connect(settings.database_path)) as connection, connection:
         seed_database(connection)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -348,7 +364,7 @@ def assignment(**overrides) -> dict:
 
 def test_the_api_records_then_serves_one_task(client: TestClient):
     created = client.post(f"/api/families/{FAMILY_F17}/reviews", json=assignment())
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     task = created.json()
     assert task["reviewer"] == "reviewer.a"
     assert task["decision"] == "assign"
@@ -394,3 +410,93 @@ def test_the_api_rejects_a_decision_outside_the_vocabulary(client: TestClient):
     )
 
     assert response.status_code == 422
+
+
+def test_an_unknown_decision_is_refused(connection: sqlite3.Connection):
+    scope = resolve_scope(connection, family_id=FAMILY_F17)
+
+    with pytest.raises(ValueError):
+        assign_review(
+            scope,
+            amendment_id=AMENDMENT_A1,
+            person_id=MAYA,
+            review_type="review_discharge",
+            owner="counselor.demo",
+            reviewer="counselor.demo",
+            decision="approve",
+        )
+    with pytest.raises(ValueError):
+        record_decision(
+            scope,
+            amendment_id=AMENDMENT_A1,
+            person_id=MAYA,
+            review_type="review_discharge",
+            reviewer="counselor.demo",
+            owner="counselor.demo",
+            decision="approve",
+        )
+
+
+def test_a_decision_without_cited_evidence_cannot_be_recorded(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=FAMILY_F17)
+
+    with pytest.raises(ValueError):
+        record_decision(
+            scope,
+            amendment_id=AMENDMENT_A1,
+            person_id=MAYA,
+            review_type="review_discharge",
+            reviewer="counselor.demo",
+            owner="counselor.demo",
+            citations=None,
+        )
+    assert stored_rows(connection) == []
+
+
+def test_a_task_id_owned_by_another_review_is_not_reused(
+    connection: sqlite3.Connection,
+):
+    """A task ID belongs to one review key; a collision is refused, not merged."""
+    scope = resolve_scope(connection, family_id=FAMILY_F17)
+    owned = task_id_for(AMENDMENT_A1, MAYA, "review_discharge")
+    with connection:
+        connection.execute(
+            "INSERT INTO review_tasks (task_id, amendment_id, family_id, person_id, "
+            "review_type, reviewer, owner, decision, source_refs, evidence, action, "
+            "recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                owned,
+                AMENDMENT_A1,
+                FAMILY_F17,
+                ELI,
+                "reconcile_active",
+                "counselor.demo",
+                "counselor.demo",
+                "assign",
+                "[]",
+                "[]",
+                "assigned",
+                "2026-01-01T00:00:00+00:00",
+            ),
+        )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        record_decision(
+            scope,
+            amendment_id=AMENDMENT_A1,
+            person_id=MAYA,
+            review_type="review_discharge",
+            reviewer="counselor.demo",
+            owner="counselor.demo",
+            citations=["R1"],
+        )
+    assert len(stored_rows(connection)) == 1
+
+
+def test_a_task_outside_the_family_is_not_found(connection: sqlite3.Connection):
+    scope = resolve_scope(connection, family_id=FAMILY_F17)
+
+    with pytest.raises(RecordNotFound):
+        read_task(scope, task_id=task_id_for(AMENDMENT_A1, MAYA, "review_discharge"))

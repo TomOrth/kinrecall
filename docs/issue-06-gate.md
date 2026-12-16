@@ -1,7 +1,7 @@
 # The amendment gate: does this amendment trigger review at all
 
 Recorded 2026-12-15. `#6` implements `gate_amendment` in
-`backend/app/review.py`. The per-relative routes stay stubs for `#7`, so a
+`backend/app/core/review.py`. The per-relative routes stay stubs for `#7`, so a
 preview that qualifies still lists no relatives.
 
 ## The question the gate answers
@@ -37,7 +37,7 @@ reclassified") or only reports what a public database lists states no
 completed revision of the laboratory's own report, so the extractor states no
 prior or revised classification, and the gate answers
 `incomplete_extraction`. The gate does not decide that from the words. The
-recorded drafts for those two letters are in `app/extraction_fixtures.py`
+recorded drafts for those two letters are in `app/extraction/fixtures.py`
 (`HYPOTHETICAL_AMENDMENT`, `DATABASE_UPDATE_AMENDMENT`), and the tests assert
 the verdict on the typed facts they produce.
 
@@ -48,7 +48,7 @@ reports that disagreement as `ambiguous` on `names_report_id`, and a reference
 no surviving quote states as `unsupported_claim`. The gate turns the first into
 `conflicting_identity` and the second into `unsupported_evidence`, so an
 unproven report match cannot qualify. `CONFLICTING_REPORT_AMENDMENT` and
-`UNREFERENCED_REPORT_AMENDMENT` in `app/extraction_fixtures.py` record the two
+`UNREFERENCED_REPORT_AMENDMENT` in `app/extraction/fixtures.py` record the two
 letters.
 
 Checks 5 and 6 are what bind the amendment to the exact original finding. A

@@ -4,16 +4,17 @@ The routes authorize the family in the path before any route body runs, and
 every response is built from one FamilyScope.
 """
 
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
 from app.config import Settings
 from app.main import create_app
-from app.seed import seed_database
-from app.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
+from app.storage import db
+from app.storage.seed import seed_database
+from app.storage.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
 
 F17 = "F17"
 F71 = "F71"
@@ -26,7 +27,7 @@ F71_DOCUMENT = "R71-1"
 def client(tmp_path: Path) -> TestClient:
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
-    with db.connect(settings.database_path) as connection:
+    with closing(db.connect(settings.database_path)) as connection, connection:
         seed_database(connection)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -82,11 +83,10 @@ def test_the_export_carries_one_family_only(client: TestClient):
     assert F71_PERSON not in response.text
     assert F71_LABORATORY not in response.text
 
-    assert {
-        document["laboratory_id"] for document in body["documents"]
-    } == {DEMO_LABORATORY, None}, (
-        "the export carries the issuing laboratory, and a missing one is null"
-    )
+    assert {document["laboratory_id"] for document in body["documents"]} == {
+        DEMO_LABORATORY,
+        None,
+    }, "the export carries the issuing laboratory, and a missing one is null"
     assert body["amendments"][0]["laboratory_id"] == DEMO_LABORATORY
     assert {
         (link["person_id"], link["relative_person_id"]) for link in body["links"]
@@ -95,9 +95,9 @@ def test_the_export_carries_one_family_only(client: TestClient):
         ("F17-P3", "F17-P1"),
         ("F17-P4", "F17-P1"),
     }, "the export carries the roster edges, so it can be uploaded again"
-    assert all(
-        "family_id" not in person for person in body["people"]
-    ), "the bundle's family ID is stated once, at the top"
+    assert all("family_id" not in person for person in body["people"]), (
+        "the bundle's family ID is stated once, at the top"
+    )
 
 
 def test_a_preview_authorizes_the_amendment_first(client: TestClient):
@@ -118,3 +118,30 @@ def test_a_preview_authorizes_the_amendment_first(client: TestClient):
         "F17-P4",
     }, "the endpoint must serve the routes, not only the gate verdict"
     assert all(review["reason"] for review in body["reviews"])
+
+
+def test_the_family_reads_serve_people_documents_amendments_and_versions(
+    client: TestClient,
+):
+    people = client.get(f"/api/families/{F17}/people")
+    assert people.status_code == 200
+    assert MAYA in [person["person_id"] for person in people.json()]
+
+    documents = client.get(f"/api/families/{F17}/documents")
+    assert documents.status_code == 200
+    assert {document["document_id"] for document in documents.json()} == {
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+    }
+
+    amendment = client.get(f"/api/families/{F17}/amendments/A1")
+    assert amendment.status_code == 200
+    assert amendment.json()["amendment_id"] == "A1"
+
+    versions = client.get(f"/api/families/{F17}/records/A1/text-versions")
+    assert versions.status_code == 200
+    assert versions.json()[0]["record_id"] == "A1"

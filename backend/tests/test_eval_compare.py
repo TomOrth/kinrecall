@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from app.eval_archive import EvalCase, load_split
-from app.eval_benchmark import Prediction
-from app.eval_compare import (
+from app.eval.archive import EvalCase, load_split
+from app.eval.benchmark import Prediction
+from app.eval.compare import (
     cross_family_counts,
     duplicate_task_probe,
     latency_probe,
@@ -168,7 +168,7 @@ def test_unseen_families_do_not_overlap_the_supplied_archive():
 
 
 def test_unavailable_model_row_marks_every_measure_explicitly():
-    from app.eval_compare import _unavailable_result
+    from app.eval.compare import _unavailable_result
 
     result = _unavailable_result("model", "dev", "no key")
 
@@ -187,9 +187,9 @@ def test_unavailable_model_row_marks_every_measure_explicitly():
 
 
 def test_model_row_counts_errors_and_marks_unconfigured_cost_unavailable():
-    from app.eval_compare import _model_result
-    from app.eval_model import ModelCallResult
-    from app.eval_benchmark import Prediction
+    from app.eval.benchmark import Prediction
+    from app.eval.compare import _model_result
+    from app.eval.model import ModelCallResult
 
     case = make_case()
     answers = {
@@ -225,7 +225,7 @@ def test_model_row_counts_errors_and_marks_unconfigured_cost_unavailable():
 
 
 def test_split_info_flags_challenge_reuse_and_fresh_repeats():
-    from app.eval_compare import split_info
+    from app.eval.compare import split_info
 
     infos = {info.name: info for info in split_info(load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR))}
 
@@ -245,8 +245,8 @@ def test_split_info_flags_challenge_reuse_and_fresh_repeats():
 
 
 def test_failures_carry_the_case_documents_for_inspection():
-    from app.eval_compare import build_failures, load_splits
-    from app.eval_benchmark import Prediction
+    from app.eval.benchmark import Prediction
+    from app.eval.compare import build_failures, load_splits
 
     loaded = load_splits(ROOT / "eval", UNSEEN_DIR, FRESH_DIR, UNSEEN3_DIR)
     case = make_case()
@@ -302,7 +302,7 @@ def test_failures_carry_the_case_documents_for_inspection():
 
 
 def test_offline_result_exposes_operational_counts_and_latency_scope():
-    from app.eval_compare import _offline_result
+    from app.eval.compare import _offline_result
 
     case = make_case()
     answers = {
@@ -338,7 +338,7 @@ def test_offline_result_exposes_operational_counts_and_latency_scope():
 
 
 def test_unseen3_is_reused_after_reading_not_a_fresh_holdout():
-    from app.eval_compare import split_info
+    from app.eval.compare import split_info
 
     infos = {
         info.name: info

@@ -6,7 +6,7 @@ verification. This page records what that check proves and what it cannot.
 ## The rules
 
 For each claim field the adapter returns, `verify_claims` in
-`backend/app/extraction.py` searches the surviving quotes for the claim's
+`backend/app/extraction/__init__.py` searches the surviving quotes for the claim's
 value. The match depends on the field.
 
 - `variant_key` and `names_report_id` match as whole tokens. V1 inside V17

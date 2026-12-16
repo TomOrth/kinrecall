@@ -160,8 +160,8 @@ the view works offline.
 
 ```sh
 cd backend && uv run pytest
-cd backend && uv run python -m app.eval_model_bakeoff --split dev
-cd backend && uv run python -m app.eval_compare
+cd backend && uv run python -m app.eval.model_bakeoff --split dev
+cd backend && uv run python -m app.eval.compare
 cd frontend && pnpm test
 cd frontend && pnpm build
 cd frontend && pnpm e2e

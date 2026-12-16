@@ -2,17 +2,17 @@
 
 import pytest
 
-from app.eval_archive import EvalCase
-from app.eval_benchmark import Prediction
-from app.eval_model import ModelCallResult
-from app.eval_model_bakeoff import (
+from app.eval.archive import EvalCase
+from app.eval.benchmark import Prediction
+from app.eval.model import ModelCallResult
+from app.eval.model_bakeoff import (
     VARIANTS,
     BakeoffVariant,
     build_variants,
     choose_variant,
     collect_calls,
 )
-from app.eval_report import Measure, MethodSplitResult
+from app.eval.report import Measure, MethodSplitResult
 
 CASE = EvalCase.model_validate(
     {

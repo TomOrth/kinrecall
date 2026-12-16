@@ -16,22 +16,16 @@ still carries the family ID.
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import ClassVar, Literal
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain import DocumentType
+from app.core.domain import DocumentType
+from app.errors import ApiError
 
 
-class AccessError(Exception):
+class AccessError(ApiError):
     """A request that the authorized roster does not permit."""
-
-    code: ClassVar[str]
-    status_code: ClassVar[int]
-
-    def __init__(self, detail: str) -> None:
-        super().__init__(detail)
-        self.detail = detail
 
 
 class NotAuthorized(AccessError):
@@ -125,9 +119,11 @@ class RosterLink(BaseModel):
     only the relationships the roster states.
     """
 
-    person_id: str
-    relative_person_id: str
-    relationship: str
+    model_config = ConfigDict(extra="forbid")
+
+    person_id: str = Field(min_length=1)
+    relative_person_id: str = Field(min_length=1)
+    relationship: str = Field(min_length=1)
 
 
 class FamilyRoster(BaseModel):
@@ -274,14 +270,10 @@ class FamilyScope:
             "SELECT original_text FROM reports WHERE document_id = ? AND family_id = ?",
             (document_id, self.family_id),
         ).fetchone()
-        if base is None:  # pragma: no cover - the two reads share one connection
-            raise RecordNotFound(f"document {document_id} is not in the roster")
         text, chosen = self._text_for(
             "report", document_id, base["original_text"], version_id
         )
-        return Document(
-            **meta.model_dump(), original_text=text, version_id=chosen
-        )
+        return Document(**meta.model_dump(), original_text=text, version_id=chosen)
 
     def roster(self) -> FamilyRoster:
         """Every person in this family, and every edge inside it.
@@ -334,14 +326,10 @@ class FamilyScope:
             "WHERE amendment_id = ? AND family_id = ?",
             (amendment_id, self.family_id),
         ).fetchone()
-        if base is None:  # pragma: no cover - the two reads share one connection
-            raise RecordNotFound(f"amendment {amendment_id} is not in the roster")
         text, chosen = self._text_for(
             "amendment", amendment_id, base["original_text"], version_id
         )
-        return Amendment(
-            **meta.model_dump(), original_text=text, version_id=chosen
-        )
+        return Amendment(**meta.model_dump(), original_text=text, version_id=chosen)
 
     def read_record(
         self, record_id: str, *, version_id: int | None = None
@@ -416,6 +404,18 @@ class FamilyScope:
                 f"{kind} {record_id} is not part of the selected family"
             )
         return row
+
+
+def list_families(connection: sqlite3.Connection) -> list[str]:
+    """Every family ID in the roster, in a stable order.
+
+    The listing carries IDs and nothing else, so no family's text or people
+    reach a request that has not selected one.
+    """
+    rows = connection.execute(
+        "SELECT family_id FROM families ORDER BY family_id"
+    ).fetchall()
+    return [row["family_id"] for row in rows]
 
 
 def resolve_scope(

@@ -6,17 +6,18 @@ shape the import accepts is the shape the export emits.
 """
 
 import copy
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
 from app.config import Settings
 from app.main import create_app
-from app.seed import seed_database
-from app.seed_data import F71_LEAKAGE_MARKER
+from app.storage import db
+from app.storage.seed import seed_database
+from app.storage.seed_data import F71_LEAKAGE_MARKER
 
 F17 = "F17"
 F99 = "F99"
@@ -26,7 +27,7 @@ F99 = "F99"
 def client(tmp_path: Path) -> TestClient:
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
-    with db.connect(settings.database_path) as connection:
+    with closing(db.connect(settings.database_path)) as connection, connection:
         seed_database(connection)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -73,9 +74,7 @@ def new_family_bundle(export: dict[str, Any]) -> dict[str, Any]:
     texts = bundle["documents"] + bundle["amendments"]
     for record in texts:
         record["original_text"] = (
-            record["original_text"]
-            .replace("F17", F99)
-            .replace("R1", "R91")
+            record["original_text"].replace("F17", F99).replace("R1", "R91")
         )
     return bundle
 
@@ -239,3 +238,37 @@ def test_a_report_may_not_reuse_another_familys_amendment_id(client: TestClient)
     assert response.status_code == 409
     assert response.json()["code"] == "conflicting_ids"
     assert F99 not in [row["family_id"] for row in client.get("/api/families").json()]
+
+
+def test_a_bundle_of_people_only_is_accepted(client: TestClient):
+    bundle = new_family_bundle(exported_f17(client))
+    bundle["documents"] = []
+    bundle["amendments"] = []
+
+    response = client.post(f"/api/families/{F99}/import", json=bundle)
+
+    assert response.status_code == 200
+    assert response.json()["documents"] == []
+    assert response.json()["amendments"] == []
+
+
+def test_a_report_may_not_reuse_an_amendment_id_stored_in_the_family(
+    client: TestClient,
+):
+    amendments_only = new_family_bundle(exported_f17(client))
+    amendments_only["documents"] = []
+    amendments_only["amendments"] = [amendments_only["amendments"][0]]
+    amendments_only["amendments"][0]["amendment_id"] = "X1"
+    amendments_only["amendments"][0]["names_report_id"] = None
+    first = client.post(f"/api/families/{F99}/import", json=amendments_only)
+    assert first.status_code == 200
+
+    documents_only = new_family_bundle(exported_f17(client))
+    documents_only["amendments"] = []
+    documents_only["documents"] = [documents_only["documents"][0]]
+    documents_only["documents"][0]["document_id"] = "X1"
+
+    second = client.post(f"/api/families/{F99}/import", json=documents_only)
+
+    assert second.status_code == 400
+    assert second.json()["code"] == "invalid_bundle"

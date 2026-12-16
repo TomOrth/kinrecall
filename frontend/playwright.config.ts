@@ -28,7 +28,7 @@ export default defineConfig({
       command: [
         `cd ../backend`,
         `rm -f ${DATABASE}`,
-        `KINRECALL_DATABASE_PATH=${DATABASE} uv run python -m app.seed`,
+        `KINRECALL_DATABASE_PATH=${DATABASE} uv run python -m app.storage.seed`,
         `KINRECALL_DATABASE_PATH=${DATABASE} uv run uvicorn app.main:app --port ${API_PORT}`,
       ].join(" && "),
       url: `http://127.0.0.1:${API_PORT}/api/health`,

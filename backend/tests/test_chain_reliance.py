@@ -6,8 +6,8 @@ predictor, so the chain, not the document, is what joins a discharge such as
 "In view of that result" to the result it points at.
 """
 
-from app.eval_benchmark import predict_case
-from app.eval_archive import EvalCase
+from app.eval.archive import EvalCase
+from app.eval.benchmark import predict_case
 
 REPORT = {
     "doc_id": "D1",

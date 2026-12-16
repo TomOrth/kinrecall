@@ -78,14 +78,14 @@ Run the seed command from `backend/`. It creates the database when it is missing
 
 ```sh
 cd backend
-uv run python -m app.seed
+uv run python -m app.storage.seed
 ```
 
 Seeding upserts by primary key, so running it twice leaves identical rows. Use `--reset` to delete the seeded rows first and restore the original records after local edits. Use `--database` to seed another file.
 
 ```sh
-uv run python -m app.seed --reset
-uv run python -m app.seed --database /tmp/kinrecall-demo.db
+uv run python -m app.storage.seed --reset
+uv run python -m app.storage.seed --database /tmp/kinrecall-demo.db
 ```
 
 The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amendments` table with status `staged`. A1 stays out of the `reports` table until an upload step accepts it. F71 holds one lookalike letter that carries the unique string `F71-LEAK-CHECK-4KQ9`, which tests use to prove F71 content stays out of an F17 view.
@@ -124,7 +124,7 @@ One bundle is one family: the people, the explicit roster edges, the stored docu
 
 The whole bundle is validated before a row is written, so a rejected upload leaves the database as it was. An ID that already belongs to another family is refused with `409 conflicting_ids` instead of being re-homed, and a malformed bundle is `400 invalid_bundle`. Importing the same bundle twice writes the same rows.
 
-Extraction is unchanged. The offline adapter holds drafts only for recorded record IDs and exact texts, so an uploaded family's documents are stored and shown verbatim, and a preview reports `unsupported_fixture` with `Amendment not read` on the change band. With `KINRECALL_FIREWORKS_API_KEY` set, the Fireworks adapter reads uploaded texts live and the routes are computed. `backend/app/bundles.py` owns the shape, the import and the export. `docs/issue-16-upload.md` records the decisions.
+Extraction is unchanged. The offline adapter holds drafts only for recorded record IDs and exact texts, so an uploaded family's documents are stored and shown verbatim, and a preview reports `unsupported_fixture` with `Amendment not read` on the change band. With `KINRECALL_FIREWORKS_API_KEY` set, the Fireworks adapter reads uploaded texts live and the routes are computed. `backend/app/core/bundles.py` owns the shape, the import and the export. `docs/issue-16-upload.md` records the decisions.
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
@@ -145,7 +145,7 @@ The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` genera
 | `amendments` | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch |
 | `review_tasks` | One row per recorded decision: the reviewer, the owner, the decision, the review type, the cited document IDs, a frozen copy of each cited source, the time and whether a later decision replaced it. A row is current while `superseded_at` is null |
 
-`backend/app/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief and all ten pass. `docs/issue-06-gate.md` records the gate's decisions.
+`backend/app/core/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief and all ten pass. `docs/issue-06-gate.md` records the gate's decisions.
 
 The gate reads typed facts, never the prose a second time. A check per question runs in a fixed order, and the first check that answers stops the workflow, so the reason a counselor sees is the first thing that did not agree.
 
@@ -162,7 +162,7 @@ The gate reads typed facts, never the prose a second time. A check per question 
 
 A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. The gate also reads extraction's issues: a letter that names a different report than the stored row, states no report reference, or gives a report reference no quote states, cannot qualify, so an unproven match never opens a worklist. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
 
-`backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
+`backend/app/core/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
 
 `laboratory_id` is the laboratory that issued the record, taken from ingestion metadata and stored on `reports` and `amendments`. `NULL` means the record carries no laboratory identity. `domain.match_laboratory` compares an amendment with the report it names and answers `same`, `different` or `unknown`, so a missing key never counts as a match.
 
@@ -170,7 +170,7 @@ A report may state findings beyond the primary one. Each one is a `Finding` with
 
 ## Route each relative
 
-`backend/app/routes.py` answers what each relative's record shows. A qualified amendment becomes one `RelativeChain` per relative: that relative's documents as typed facts in date order, plus any document extraction could not read. `ROUTE_CHECKS` is an ordered tuple, so the first check that answers decides the route.
+`backend/app/core/route_engine.py` answers what each relative's record shows. A qualified amendment becomes one `RelativeChain` per relative: that relative's documents as typed facts in date order, plus any document extraction could not read. `ROUTE_CHECKS` is an ordered tuple, so the first check that answers decides the route.
 
 | Route | What the record shows |
 | --- | --- |
@@ -187,7 +187,7 @@ A plan's wording is read in one place, `domain.plan_kind`, which maps a fixed vo
 
 A stated reason may point at the family finding without repeating its key, as in "the family variant was excluded" or "owing to that exclusion". A reason that names a different key is about that key, so it backs no reliance on the amended finding.
 
-`assign_review` in `backend/app/review.py` records one explicit human decision through `backend/app/tasks.py`, which owns the durable task layer. The reviewer, the decision, the owner, the time and a frozen copy of every cited source are the record. The task ID is derived from the amendment, person and review type, so repeating the same decision returns the stored ID and writes nothing. A different decision supersedes the current row and keeps both in the history. A partial unique index on the family, amendment, person and review type allows exactly one current row per key, so a retry, a second connection or a restart converges on the same task. `docs/issue-09-review-tasks.md` records the decisions, the mutation checks and the API surface.
+`assign_review` in `backend/app/core/review.py` records one explicit human decision through `backend/app/core/tasks.py`, which owns the durable task layer. The reviewer, the decision, the owner, the time and a frozen copy of every cited source are the record. The task ID is derived from the amendment, person and review type, so repeating the same decision returns the stored ID and writes nothing. A different decision supersedes the current row and keeps both in the history. A partial unique index on the family, amendment, person and review type allows exactly one current row per key, so a retry, a second connection or a restart converges on the same task. `docs/issue-09-review-tasks.md` records the decisions, the mutation checks and the API surface.
 
 ## Run the eval benchmark
 
@@ -196,8 +196,8 @@ The supplied `KinRecall-Eval` archive ships at `eval/`: 12 fictional families, 1
 Run from `backend/`.
 
 ```sh
-uv run python -m app.eval_benchmark --split dev --score
-uv run python -m app.eval_benchmark --split challenge --score
+uv run python -m app.eval.benchmark --split dev --score
+uv run python -m app.eval.benchmark --split challenge --score
 ```
 
 The command writes `predictions-<split>.jsonl` with one line per listed child: `case_id`, `person_id`, `route` and the evidence document IDs. The parent is never predicted, and a citation outside the index person and that child is refused. Set `--output` to write elsewhere and `KINRECALL_EVAL_DIR` to read another copy of the archive.
@@ -213,33 +213,33 @@ The dev wording was iterated against dev, so that number is not an unbiased esti
 `#11` adds a keyword baseline and a fresh unseen paraphrase set. Run both systems on every split from `backend/`:
 
 ```sh
-uv run python -m app.eval_compare
+uv run python -m app.eval.compare
 ```
 
 The baseline searches the same family-scoped records for the index variant key plus the literal word "negative". The fresh unseen split lives in `eval-unseen/` and is scored separately. The comparison report is `docs/issue-11-comparison.md`. It covers five-route accuracy, binary prior discharge counts, the five paired changes, manual evidence inspection, invalid IDs, duplicate tasks, cross-family disclosures and upload-to-first-review latency. All of it is local synthetic testing with clinically unreviewed labels, and the runs use deterministic offline extraction, not live model calls.
 
 `docs/issue-11-iteration-2.md` records the follow-up fixes: discharge and negative-result verb forms, deictic discharge reasons that point at a result in an earlier document of the same relative's chain, and fallback `missing_evidence` citations that include the relative's own records. After those changes the same command scores 18/18 on challenge and 12/12 on the first unseen set. A second fresh set in `eval-unseen-2/`, authored after the rules were frozen, now scores 12/12 after the plan vocabulary learned "continues under" and the deictic "given that"; binary prior discharge TP 3, FP 0 and FN 0.
 
-`#14` adds a third comparator: one Fireworks chat completion per isolated synthetic family case with the same family-scoped documents and five-route schema, and no answer key, case ID or family ID in the prompt. A dev-only 2x2 bakeoff in `backend/app/eval_model_bakeoff.py` selected the grouped prompt layout with `reasoning_effort=low`; the control layout stays available for comparison. The comparison writes `docs/eval-report.json` and the app serves it at `GET /api/eval/report`. Open `Evaluation` in the top bar to read split provenance flags, per-method routes correct, prior-discharge counts, errors, evidence-supplied and unsupported/out-of-scope ID counts, cross-family counts, duplicate-task counts, the labeled latency measure, tokens and cost, the paired changes and an expandable list of failures with each case's amendment and documents. A measure that was not taken renders as `unavailable` with its reason, never as zero. Offline methods have no model tokens or inference cost; the model's cost stays unavailable until both `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` and `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` are set. `eval-unseen-3/` is the third unseen split, authored after the grouped prompt was frozen and scored once, then read while fixing route gaps, so it is flagged `reused_after_reading` and is no longer a fresh holdout; `--rerun` adds the repeat-run flag. `docs/issue-14-evaluation.md` records the bakeoff, the run, the model that actually ran, the paired results and the limits.
+`#14` adds a third comparator: one Fireworks chat completion per isolated synthetic family case with the same family-scoped documents and five-route schema, and no answer key, case ID or family ID in the prompt. A dev-only 2x2 bakeoff in `backend/app/eval/model_bakeoff.py` selected the grouped prompt layout with `reasoning_effort=low`; the control layout stays available for comparison. The comparison writes `docs/eval-report.json` and the app serves it at `GET /api/eval/report`. Open `Evaluation` in the top bar to read split provenance flags, per-method routes correct, prior-discharge counts, errors, evidence-supplied and unsupported/out-of-scope ID counts, cross-family counts, duplicate-task counts, the labeled latency measure, tokens and cost, the paired changes and an expandable list of failures with each case's amendment and documents. A measure that was not taken renders as `unavailable` with its reason, never as zero. Offline methods have no model tokens or inference cost; the model's cost stays unavailable until both `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` and `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` are set. `eval-unseen-3/` is the third unseen split, authored after the grouped prompt was frozen and scored once, then read while fixing route gaps, so it is flagged `reused_after_reading` and is no longer a fresh holdout; `--rerun` adds the repeat-run flag. `docs/issue-14-evaluation.md` records the bakeoff, the run, the model that actually ran, the paired results and the limits.
 
-`#15` adds a separate 5-family ClinVar-inspired pilot in `eval-clinvar-pilot/` and a 203-family expanded set in `eval-clinvar-expanded/`. Real historical reclassification events are recorded in `provenance.json` as inspiration, authored scenario templates and expected routes live in `scenarios.json`, structured family facts live in `facts.json`, and `backend/app/eval_clinvar.py` renders the varied notes. The pilot results are reported separately in `docs/issue-15-clinvar-pilot.md`; the expanded results are reported separately in `docs/issue-15-expansion.md`. Neither set is mixed into the supplied or unseen splits.
+`#15` adds a separate 5-family ClinVar-inspired pilot in `eval-clinvar-pilot/` and a 203-family expanded set in `eval-clinvar-expanded/`. Real historical reclassification events are recorded in `provenance.json` as inspiration, authored scenario templates and expected routes live in `scenarios.json`, structured family facts live in `facts.json`, and `backend/app/eval/clinvar.py` renders the varied notes. The pilot results are reported separately in `docs/issue-15-clinvar-pilot.md`; the expanded results are reported separately in `docs/issue-15-expansion.md`. Neither set is mixed into the supplied or unseen splits.
 
 ```sh
 cd backend
-uv run python -m app.eval_clinvar --write --run
-uv run python -m app.eval_clinvar_expand --write --run
+uv run python -m app.eval.clinvar --write --run
+uv run python -m app.eval.clinvar_expand --write --run
 ```
 
 ## Extract typed facts
 
-`backend/app/extraction.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
+`backend/app/extraction/__init__.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
 
 | Adapter | When it runs |
 | --- | --- |
-| `FixtureExtractor` in `backend/app/extraction_fixtures.py` | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
-| `FireworksExtractor` in `backend/app/fireworks.py` | When `KINRECALL_FIREWORKS_API_KEY` is set. Sends one document to a chat completion pinned to the draft JSON schema |
+| `FixtureExtractor` in `backend/app/extraction/fixtures.py` | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
+| `FireworksExtractor` in `backend/app/extraction/fireworks.py` | When `KINRECALL_FIREWORKS_API_KEY` is set. Sends one document to a chat completion pinned to the draft JSON schema |
 
-`backend/app/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path. Offline fixtures cover only recorded document versions. They do not run model inference or handle new content. The Fireworks adapter performs live model inference for new content.
+`backend/app/extraction/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path. Offline fixtures cover only recorded document versions. They do not run model inference or handle new content. The Fireworks adapter performs live model inference for new content.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -271,7 +271,7 @@ A surviving quote must also state the claim it supports. `ClinicalEvent` and `Am
 
 ## Family isolation
 
-A counselor works one family at a time. `backend/app/access.py` holds the only object that can read stored text, a `FamilyScope`. `resolve_scope` builds it from trusted metadata: the selected family plus any person, document or amendment ID the request names. An ID from another family is rejected before any text is read, and the rejection names the record, never the family it belongs to.
+A counselor works one family at a time. `backend/app/core/access.py` holds the only object that can read stored text, a `FamilyScope`. `resolve_scope` builds it from trusted metadata: the selected family plus any person, document or amendment ID the request names. An ID from another family is rejected before any text is read, and the rejection names the record, never the family it belongs to.
 
 Metadata and text are separate reads. A listing returns `DocumentMeta` and never selects `original_text`. `read_document` authorizes the document row first, then loads its text in a second query that still carries the family ID.
 
@@ -299,7 +299,7 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 
 A rejected request returns `403` with `"code":"not_authorized"` for an unselected or unknown family, `409` with `"code":"conflicting_ids"` for an ID from another family, and `404` with `"code":"not_found"` for an ID that is not in the roster at all. Requesting `R71-1` under F17 returns `409` and no F71 text.
 
-`backend/app/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then runs the gate with the extractor its settings choose.
+`backend/app/extraction/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then runs the gate with the extractor its settings choose.
 
 ## Test and build
 
@@ -316,33 +316,43 @@ After installation, tests and startup work offline without API keys.
 ## Project layout
 
 ```
-backend/app/access.py       FamilyScope: the only reader of stored text, and the roster
-backend/app/amendments.py   The pasted amendment text, and the wordings it can be replayed with
-backend/app/config.py       Settings read from KINRECALL_ environment variables
-backend/app/db.py           SQLite connection, schema setup, health probe
-backend/app/domain.py       Pydantic typed events, findings, evidence references and spans
-backend/app/eval_archive.py Eval archive boundary: typed cases and roster validation
-backend/app/eval_benchmark.py  One case per fresh database, predictions and the run command
-backend/app/eval_compare.py  KinRecall vs keyword baseline, scoring and extra measurements
-backend/app/eval_extraction.py  Deterministic adapter for the eval documents
-backend/app/eval_keyword.py  Keyword baseline: variant key plus the literal word "negative"
-backend/app/eval_model.py   Single model call comparator: prompts, route schema and reply parsing
-backend/app/eval_model_bakeoff.py  Dev-only 2x2 prompt/setting bakeoff
-backend/app/eval_report.py  The compact evaluation report shape, writer and reader
-backend/app/clinvar_archive.py  Stream two ClinVar snapshots and find matching reclassifications
-backend/app/eval_clinvar.py  Validate, render and run the ClinVar-inspired synthetic pilot
-backend/app/eval_clinvar_expand.py  Build the expanded 203-family set from provenance and authored scenarios
-backend/app/extraction.py   One document in, one typed event or its issues out, and one record's quote spans
-backend/app/extraction_fixtures.py  Offline adapter with the recorded drafts
-backend/app/fireworks.py    Fireworks structured-output adapter
-backend/app/model.py        Scoped model requests, the recording stub, adapter choice
-backend/app/review.py       Amendment preview contract: the gate, the preview and assignment
-backend/app/tasks.py        Durable decisions: frozen evidence, idempotent records, history
-backend/app/bundles.py     One family's bundle: the upload shape, the import and the export
-backend/app/routes.py       Per-relative routes over one dated evidence chain
-backend/app/seed.py         Seed command for the resettable demo history
-backend/app/seed_data.py    F17 and F71 synthetic fixtures
-backend/app/main.py         App factory, CORS, health and family-scoped routes
+backend/app/                The FastAPI service
+  main.py                   Composition root: settings, lifespan, CORS, error handler
+  config.py                 Settings read from KINRECALL_ environment variables
+  deps.py                   Request providers: connection, settings, extractor, authorized scope
+  errors.py                 The shared error envelope base
+  schemas.py                Request and response models for the HTTP boundary
+  routers/                  One APIRouter per resource: health, families, records, reviews
+  core/                     Domain model, authorization and workflow over one family
+    access.py               FamilyScope: the only reader of stored text, and the roster
+    domain.py               Pydantic typed events, findings, evidence references and spans
+    bundles.py              One family's bundle: the upload shape, the import and the export
+    records.py              Recorded text versions and replacements
+    route_engine.py         Per-relative routes over one dated evidence chain
+    review.py               Amendment preview contract: the gate, the preview and assignment
+    tasks.py                Durable decisions: frozen evidence, idempotent records, history
+  extraction/               Typed document extraction
+    __init__.py             One document in, one typed event or its issues out, and one record's quote spans
+    fixtures.py             Offline adapter with the recorded drafts
+    fireworks.py            Fireworks structured-output adapter
+    model.py                Scoped model requests, the recording stub, adapter choice
+  storage/                  SQLite storage
+    db.py                   SQLite connection, schema setup, health probe
+    seed.py                 Seed command for the resettable demo history
+    seed_data.py            F17 and F71 synthetic fixtures
+  eval/                     The evaluation pipeline and its CLI entry points
+    archive.py              Eval archive boundary: typed cases and roster validation
+    benchmark.py            One case per fresh database, predictions and the run command
+    compare.py              KinRecall vs keyword baseline, scoring and extra measurements
+    extraction.py           Deterministic adapter for the eval documents
+    keyword.py              Keyword baseline: variant key plus the literal word "negative"
+    metrics.py              Route metrics, duplicate-task probe and timing
+    model.py                Single model call comparator: prompts, route schema and reply parsing
+    model_bakeoff.py        Dev-only 2x2 prompt/setting bakeoff
+    report.py               The compact evaluation report shape, writer and reader
+    clinvar_archive.py      Stream two ClinVar snapshots and find matching reclassifications
+    clinvar.py              Validate, render and run the ClinVar-inspired synthetic pilot
+    clinvar_expand.py       Build the expanded 203-family set from provenance and authored scenarios
 backend/tests/              pytest suite, including tests/conftest.py offline fixtures
 backend/.env.example        Fireworks adapter settings
 eval/                       The supplied KinRecall-Eval archive: inputs, answers, score.py

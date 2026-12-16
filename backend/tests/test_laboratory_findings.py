@@ -12,8 +12,8 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.access import resolve_scope
-from app.domain import (
+from app.core.access import resolve_scope
+from app.core.domain import (
     ClinicalEvent,
     EvidenceRef,
     Finding,
@@ -27,13 +27,13 @@ from app.extraction import (
     extract_amendment,
     extract_report,
 )
-from app.extraction_fixtures import (
+from app.extraction.fixtures import (
     BENIGN_SECOND_R1,
     TWO_FINDING_R1,
     FixtureExtractor,
     fixture_key,
 )
-from app.seed_data import DEMO_LABORATORY, F71_LABORATORY, OTHER_LABORATORY
+from app.storage.seed_data import DEMO_LABORATORY, F71_LABORATORY, OTHER_LABORATORY
 
 F17 = "F17"
 F71 = "F71"

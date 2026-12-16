@@ -7,7 +7,7 @@ known database.
 
 ## The shape
 
-One bundle is one family. `backend/app/bundles.py` owns it.
+One bundle is one family. `backend/app/core/bundles.py` owns it.
 
 | Field | Holds |
 | --- | --- |

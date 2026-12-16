@@ -115,7 +115,13 @@ class FireworksExtractor:
     ) -> None:
         self.model = model
         self._api_key = api_key
+        self._owns_client = client is None
         self._client = client or httpx.Client(timeout=timeout)
+
+    def close(self) -> None:
+        """Release the connection pool this adapter opened, if it owns one."""
+        if self._owns_client:
+            self._client.close()
 
     def extract(self, source: ExtractionInput) -> ExtractionDraft:
         body = {
