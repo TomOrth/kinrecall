@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.eval_report import (
+from app.eval.report import (
     EvaluationReport,
     Measure,
     MethodInfo,
@@ -89,7 +89,7 @@ def test_a_missing_report_names_the_command_that_writes_it(tmp_path: Path):
 
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
-    assert "app.eval_compare" in response.json()["detail"]
+    assert "app.eval.compare" in response.json()["detail"]
 
 
 def test_a_malformed_report_is_refused_at_the_boundary(tmp_path: Path):

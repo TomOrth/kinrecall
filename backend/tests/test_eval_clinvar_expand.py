@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from app.eval_archive import load_archive, load_split
-from app.eval_benchmark import predict_archive
-from app.eval_clinvar import load_facts, load_provenance, render_pilot, validate_facts
-from app.eval_clinvar_expand import (
+from app.eval.archive import load_archive, load_split
+from app.eval.benchmark import predict_archive
+from app.eval.clinvar import load_facts, load_provenance, render_pilot, validate_facts
+from app.eval.clinvar_expand import (
     ExpandedError,
     build_facts,
     load_scenarios,

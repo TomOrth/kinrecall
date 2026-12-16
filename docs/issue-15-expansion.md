@@ -15,7 +15,7 @@ patient records, clinical safety or benefit.
 
 `eval-clinvar-expanded/provenance.json` records seven monthly ClinVar
 `submission_summary` snapshots and six adjacent comparison windows. The module
-`backend/app/clinvar_archive.py` streamed the files, filtered to an HCM-focused
+`backend/app/eval/clinvar_archive.py` streamed the files, filtered to an HCM-focused
 37-gene set, indexed by SCV base accession, and compared each window.
 
 | Window | Matching downgrades | Selected after condition filter | Version-only excluded | Other changed excluded |
@@ -82,9 +82,9 @@ family templates that choose three child archetypes each. `facts.json` is
 generated from the provenance and scenarios before any note text exists. Each
 concrete document fact carries a fact key and a phrasing key, not note text.
 
-`backend/app/eval_clinvar_expand.py` maps each provenance event to one family
+`backend/app/eval/clinvar_expand.py` maps each provenance event to one family
 and each family template to three children, then uses the shared renderer in
-`backend/app/eval_clinvar.py` to produce the varied notes. Labels do not depend
+`backend/app/eval/clinvar.py` to produce the varied notes. Labels do not depend
 on the evaluated model or on its output.
 
 The 203 families produce 406 runs and 1,218 decisions:
@@ -110,7 +110,7 @@ echocardiogram. Both splits contain all five routes.
 Commands run from `backend/`:
 
 ```sh
-uv run python -m app.eval_clinvar_expand --write --run
+uv run python -m app.eval.clinvar_expand --write --run
 ```
 
 The command writes `eval-clinvar-expanded/report.json` and the prediction

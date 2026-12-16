@@ -17,9 +17,10 @@ import sqlite3
 
 import pytest
 
-from app.access import ConflictingIdentity
-from app.domain import is_trigger_downgrade, normalize_term
-from app.extraction_fixtures import (
+from app.core.access import ConflictingIdentity, resolve_scope
+from app.core.domain import is_trigger_downgrade, normalize_term
+from app.core.review import gate_amendment, preview_amendment
+from app.extraction.fixtures import (
     AMBIGUOUS_R1,
     BENIGN_SECOND_R1,
     CONFLICTING_REPORT_AMENDMENT,
@@ -31,8 +32,7 @@ from app.extraction_fixtures import (
     UNREFERENCED_REPORT_AMENDMENT,
     FixtureExtractor,
 )
-from app.review import gate_amendment, preview_amendment
-from app.seed_data import DEMO_LABORATORY, F71_LEAKAGE_MARKER, OTHER_LABORATORY
+from app.storage.seed_data import DEMO_LABORATORY, F71_LEAKAGE_MARKER, OTHER_LABORATORY
 
 AMENDMENT_A1 = "A1"
 FAMILY_F17 = "F17"
@@ -43,9 +43,8 @@ F71_DOCUMENT = "R71-1"
 
 def gate(connection: sqlite3.Connection, extractor=None):
     return gate_amendment(
-        connection,
+        resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
-        family_id=FAMILY_F17,
         extractor=extractor,
     )
 
@@ -115,9 +114,7 @@ def test_an_unreadable_amendment_is_an_incomplete_extraction(
     assert verdict.reason == "incomplete_extraction"
 
 
-def test_a_letter_naming_another_report_cannot_qualify(
-    connection, replace_amendment
-):
+def test_a_letter_naming_another_report_cannot_qualify(connection, replace_amendment):
     """Extraction and the stored row disagree, so no match can be shown."""
     replace_amendment(AMENDMENT_A1, CONFLICTING_REPORT_AMENDMENT)
 
@@ -158,7 +155,8 @@ def test_an_amendment_with_no_report_reference_cannot_qualify(
     assert verdict.reason == "unsupported_evidence"
     assert "names_report_id" in (verdict.detail or "")
     preview = preview_amendment(
-        connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
     )
     assert preview.reviews == [], "no relative is routed without a proven reference"
 
@@ -207,9 +205,7 @@ def test_a_prior_classification_the_report_does_not_state_is_a_mismatch(
     )
 
 
-def test_an_amendment_from_another_laboratory_is_a_mismatch(
-    connection, set_laboratory
-):
+def test_an_amendment_from_another_laboratory_is_a_mismatch(connection, set_laboratory):
     set_laboratory("amendment", AMENDMENT_A1, OTHER_LABORATORY)
 
     verdict = gate(connection)
@@ -219,9 +215,7 @@ def test_an_amendment_from_another_laboratory_is_a_mismatch(
     assert verdict.report_laboratory == DEMO_LABORATORY
 
 
-def test_a_missing_laboratory_defers_instead_of_matching(
-    connection, set_laboratory
-):
+def test_a_missing_laboratory_defers_instead_of_matching(connection, set_laboratory):
     set_laboratory("report", R1, None)
 
     verdict = gate(connection)
@@ -271,7 +265,8 @@ def test_a_report_from_another_family_is_a_mismatch_and_is_never_read(
 def test_an_amendment_from_another_family_is_rejected(connection: sqlite3.Connection):
     with pytest.raises(ConflictingIdentity):
         gate_amendment(
-            connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F71
+            resolve_scope(connection, family_id=FAMILY_F71),
+            amendment_id=AMENDMENT_A1,
         )
 
 

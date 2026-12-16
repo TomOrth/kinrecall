@@ -19,8 +19,8 @@ from typing import Protocol
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from app.eval_archive import EvalCase, EvalDocument
-from app.eval_benchmark import (
+from app.eval.archive import EvalCase, EvalDocument
+from app.eval.benchmark import (
     NO_ROUTE_FALLBACK,
     EvalRoute,
     Prediction,
@@ -89,7 +89,7 @@ GROUPED_SYSTEM_PROMPT = SYSTEM_PROMPT + (
 
 PROMPT_VARIANTS = ("control", "grouped")
 
-#: Chosen on dev by the 2x2 bakeoff in `app.eval_model_bakeoff`.
+#: Chosen on dev by the 2x2 bakeoff in `app.eval.model_bakeoff`.
 DEFAULT_PROMPT_VARIANT = "grouped"
 
 #: The reply shape the model call is constrained to. One route per child.

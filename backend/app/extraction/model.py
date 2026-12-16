@@ -14,11 +14,11 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
-from app.access import FamilyScope
 from app.config import Settings
+from app.core.access import FamilyScope
 from app.extraction import Extractor
-from app.extraction_fixtures import FixtureExtractor
-from app.fireworks import FireworksExtractor
+from app.extraction.fireworks import FireworksExtractor
+from app.extraction.fixtures import FixtureExtractor
 
 
 class ModelRequest(BaseModel):
@@ -66,9 +66,5 @@ def build_extractor(settings: Settings) -> Extractor:
     if settings.fireworks_api_key:
         return FireworksExtractor(
             api_key=settings.fireworks_api_key, model=settings.fireworks_model
-        )
-    if settings.extraction_adapter == "fireworks":
-        raise ValueError(
-            "extraction_adapter=fireworks needs KINRECALL_FIREWORKS_API_KEY"
         )
     return FixtureExtractor()

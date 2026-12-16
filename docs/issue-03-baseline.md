@@ -9,7 +9,7 @@ result against the V18 failure below.
 
 ## What the tests pin down
 
-`backend/app/review.py` holds the contract. One amendment goes in, one
+`backend/app/core/review.py` holds the contract. One amendment goes in, one
 preview comes out.
 
 | Part | Meaning |

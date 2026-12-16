@@ -44,20 +44,15 @@ def review_tasks_ddl(table: str) -> str:
     return f"""
     CREATE TABLE IF NOT EXISTS {table} (
         record_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        -- Derived from the key, so every decision for one review shares it.
         task_id TEXT NOT NULL,
         amendment_id TEXT NOT NULL REFERENCES amendments (amendment_id),
         family_id TEXT NOT NULL REFERENCES families (family_id),
         person_id TEXT NOT NULL REFERENCES people (person_id),
         review_type TEXT NOT NULL,
-        -- Who made the decision, and who now owns the work it created.
         reviewer TEXT NOT NULL,
         owner TEXT NOT NULL,
         decision TEXT NOT NULL CHECK (decision IN ('assign', 'dismiss', 'defer')),
-        -- The document IDs the counselor was shown, in date order.
         source_refs TEXT NOT NULL,
-        -- The same citations frozen with their verbatim text and span, so the
-        -- task still shows what the reviewer read after the source changes.
         evidence TEXT NOT NULL,
         action TEXT NOT NULL CHECK (action IN ('assigned', 'replaced')),
         recorded_at TEXT NOT NULL,

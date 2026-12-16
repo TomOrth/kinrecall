@@ -3,8 +3,8 @@
  *
  * Every response is parsed into a typed value, so a body the app cannot
  * understand becomes one error instead of a half-rendered pane. The shapes
- * mirror `backend/app/schemas.py`, `app/access.py`, `app/routes.py` and
- * `app/tasks.py`. Nothing here decides a route or a classification: the
+ * mirror `backend/app/schemas.py`, `app/core/access.py`,
+ * `app/core/route_engine.py` and `app/core/tasks.py`. Nothing here decides a route or a classification: the
  * server does, and this module only carries the answer.
  */
 

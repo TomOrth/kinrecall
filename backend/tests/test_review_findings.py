@@ -9,19 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from app.access import resolve_scope
-from app.domain import (
+from app.core.access import resolve_scope
+from app.core.domain import (
     plan_kind,
     points_at_prior_statement,
     states_finding_absence,
 )
-from app.eval_archive import load_split
-from app.eval_benchmark import predict_case
-from app.eval_compare import read_answers
+from app.core.records import recorded_versions
+from app.core.review import preview_amendment
+from app.core.tasks import task_id_for
+from app.eval.archive import load_split
+from app.eval.benchmark import predict_case
+from app.eval.compare import read_answers
 from app.extraction import record_evidence, stated_test_result
-from app.extraction_fixtures import ORTHOPEDIC_R3, V18_AMENDMENT, FixtureExtractor
-from app.review import preview_amendment
-from app.tasks import task_id_for
+from app.extraction.fixtures import ORTHOPEDIC_R3, V18_AMENDMENT, FixtureExtractor
 
 ROOT = Path(__file__).resolve().parents[2]
 F17 = "F17"
@@ -43,12 +44,14 @@ def test_replacing_an_amendment_appends_a_version_and_preview_can_target_either(
     ).fetchone()["original_text"]
     assert stored == base.original_text, "the base row text must stay immutable"
 
-    latest = preview_amendment(connection, amendment_id=A1, family_id=F17)
+    latest = preview_amendment(
+        resolve_scope(connection, family_id=F17),
+        amendment_id=A1,
+    )
     assert latest.gate.reason == "finding_mismatch"
     original = preview_amendment(
-        connection,
+        resolve_scope(connection, family_id=F17),
         amendment_id=A1,
-        family_id=F17,
         version_id=versions[0].version_id,
     )
     assert original.gate.status == "qualifies"
@@ -85,7 +88,10 @@ def test_the_schema_refuses_to_overwrite_stored_text(connection):
 def test_preview_surfaces_report_extraction_issues(connection, replace_report):
     replace_report("R1", "An unrecorded report wording that no draft covers.")
 
-    preview = preview_amendment(connection, amendment_id=A1, family_id=F17)
+    preview = preview_amendment(
+        resolve_scope(connection, family_id=F17),
+        amendment_id=A1,
+    )
 
     assert preview.gate.status == "outside_trigger"
     assert preview.gate.reason == "incomplete_extraction"
@@ -124,13 +130,13 @@ def test_evidence_carries_source_location_and_paragraph_locator(connection):
 
 def test_unseen_wording_gaps_are_read_by_the_shared_vocabulary():
     assert (
-        plan_kind("He continues under annual HCM review with the inherited heart service.")
+        plan_kind(
+            "He continues under annual HCM review with the inherited heart service."
+        )
         == "resume"
     )
     assert (
-        plan_kind(
-            "She attends the inherited heart clinic yearly for HCM surveillance."
-        )
+        plan_kind("She attends the inherited heart clinic yearly for HCM surveillance.")
         == "resume"
     )
     assert points_at_prior_statement(
@@ -156,3 +162,18 @@ def test_both_unseen_splits_route_every_decision_as_expected():
             for relative in case.relatives:
                 key = (case.case_id, relative.person_id)
                 assert predicted[relative.person_id] == answers[key]["route"], key
+
+
+def test_an_amendment_without_recorded_drafts_offers_no_versions(
+    connection: sqlite3.Connection,
+):
+    with connection:
+        connection.execute(
+            "INSERT INTO amendments (amendment_id, family_id, names_report_id, status, "
+            "document_date, original_text, source_location) "
+            "VALUES ('A9', 'F17', 'R1', 'staged', '2025-01-01', "
+            "'An amendment with no draft.', 'tests#A9')"
+        )
+    scope = resolve_scope(connection, family_id=F17)
+
+    assert recorded_versions(scope, record_id="A9") == []

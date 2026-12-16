@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from app.eval_archive import EvalCase
-from app.eval_model import (
+from app.eval.archive import EvalCase
+from app.eval.model import (
     ENDPOINT,
     ROUTE_SCHEMA,
     ROUTES,
@@ -220,7 +220,7 @@ def test_pricing_computes_cost_and_refuses_missing_tokens():
 
 
 def test_grouped_prompt_separates_index_and_child_documents_and_keeps_ids_out():
-    from app.eval_model import GROUPED_SYSTEM_PROMPT, user_prompt
+    from app.eval.model import GROUPED_SYSTEM_PROMPT, user_prompt
 
     prompt = user_prompt(CASE, "grouped")
 
@@ -280,7 +280,7 @@ def test_an_unknown_prompt_variant_is_refused():
 
 
 def test_the_default_prompt_variant_is_grouped():
-    from app.eval_model import DEFAULT_PROMPT_VARIANT
+    from app.eval.model import DEFAULT_PROMPT_VARIANT
 
     assert DEFAULT_PROMPT_VARIANT == "grouped"
     model = FireworksRouteModel(api_key="test-key", model="test-model")

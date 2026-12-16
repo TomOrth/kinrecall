@@ -6,18 +6,19 @@ recorded amendment wordings can be loaded, and how to replace that text. Each
 one is authorized by the same `FamilyScope` as the rest of the API.
 """
 
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
-from app.records import AS_ISSUED_TEXT
 from app.config import Settings
-from app.extraction_fixtures import V18_AMENDMENT
+from app.core.records import AS_ISSUED_TEXT
+from app.extraction.fixtures import V18_AMENDMENT
 from app.main import create_app
-from app.seed import seed_database
-from app.seed_data import F71_LEAKAGE_MARKER
+from app.storage import db
+from app.storage.seed import seed_database
+from app.storage.seed_data import F71_LEAKAGE_MARKER
 
 F17 = "F17"
 F71 = "F71"
@@ -32,7 +33,7 @@ PARENT = "F17-P1"
 def client(tmp_path: Path) -> TestClient:
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
-    with db.connect(settings.database_path) as connection:
+    with closing(db.connect(settings.database_path)) as connection, connection:
         seed_database(connection)
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -234,7 +235,7 @@ def test_an_assignment_survives_a_restore_and_a_reload(client: TestClient):
             "owner": "Inherited heart service",
         },
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     task = created.json()
     assert task["decision"] == "assign"
     assert task["owner"] == "Inherited heart service"
@@ -290,7 +291,7 @@ def replace_record(client: TestClient, record_id: str, text: str) -> None:
 def test_a_declined_result_contradicts_the_discharge_that_relied_on_it(
     client: TestClient,
 ):
-    from app.extraction_fixtures import DECLINED_R2
+    from app.extraction.fixtures import DECLINED_R2
 
     replace_record(client, "R2", DECLINED_R2)
 
@@ -307,7 +308,7 @@ def test_a_declined_result_contradicts_the_discharge_that_relied_on_it(
 def test_a_discharge_from_another_service_leaves_the_hcm_plan_undocumented(
     client: TestClient,
 ):
-    from app.extraction_fixtures import ORTHOPEDIC_R3
+    from app.extraction.fixtures import ORTHOPEDIC_R3
 
     replace_record(client, "R3", ORTHOPEDIC_R3)
 
@@ -321,7 +322,7 @@ def test_a_discharge_from_another_service_leaves_the_hcm_plan_undocumented(
 
 
 def test_restoring_the_record_restores_the_route(client: TestClient):
-    from app.extraction_fixtures import DECLINED_R2
+    from app.extraction.fixtures import DECLINED_R2
 
     replace_record(client, "R2", DECLINED_R2)
     assert routes_by_person(preview(client))[MAYA] == "manual_review"
@@ -343,7 +344,8 @@ def test_another_familys_record_is_not_editable(client: TestClient):
     assert F71_LEAKAGE_MARKER not in versions.text
 
     refused = client.put(
-        f"/api/families/{F17}/documents/R71-1/text", json={"text": "Familial V17 was absent."}
+        f"/api/families/{F17}/documents/R71-1/text",
+        json={"text": "Familial V17 was absent."},
     )
     assert refused.status_code == 409
     assert F71_LEAKAGE_MARKER not in refused.text
@@ -352,7 +354,7 @@ def test_another_familys_record_is_not_editable(client: TestClient):
 def test_replacing_a_record_leaves_the_frozen_evidence_of_a_task_intact(
     client: TestClient,
 ):
-    from app.extraction_fixtures import DECLINED_R2
+    from app.extraction.fixtures import DECLINED_R2
 
     task = client.post(
         f"/api/families/{F17}/reviews",

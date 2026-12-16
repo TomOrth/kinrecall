@@ -12,9 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from app import db
-from app.eval_archive import load_archive
-from app.eval_benchmark import (
+from app.eval.archive import load_archive
+from app.eval.benchmark import (
     EvalScopeError,
     in_scope_citations,
     load_case,
@@ -22,6 +21,7 @@ from app.eval_benchmark import (
     predict_case,
     write_predictions,
 )
+from app.storage import db
 
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"
 ARCHIVE = load_archive(EVAL_DIR)

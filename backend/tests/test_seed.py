@@ -2,11 +2,13 @@ import sqlite3
 import subprocess
 import sys
 import sysconfig
+from contextlib import closing
 from pathlib import Path
 
-from app import db
-from app.seed import seed_database
-from app.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
+from app.core.access import resolve_scope
+from app.storage import db
+from app.storage.seed import seed_database
+from app.storage.seed_data import DEMO_LABORATORY, F71_LABORATORY, F71_LEAKAGE_MARKER
 
 
 def seeded_rows(database_path: Path, table: str) -> list[tuple]:
@@ -21,10 +23,16 @@ def test_seed_loads_f17_reports_and_stages_amendment(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         counts = seed_database(connection)
 
-    assert counts == {"families": 2, "people": 5, "roster_links": 3, "reports": 7, "amendments": 1}
+    assert counts == {
+        "families": 2,
+        "people": 5,
+        "roster_links": 3,
+        "reports": 7,
+        "amendments": 1,
+    }
 
     rows = seeded_rows(database_path, "reports")
     f17_reports = [row for row in rows if row[1] == "F17"]
@@ -48,7 +56,7 @@ def test_seed_binds_the_issuing_laboratory(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
 
     connection = sqlite3.connect(database_path)
@@ -79,15 +87,19 @@ def test_seed_is_idempotent(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
-    before = [seeded_rows(database_path, table) for table in (
-        "families", "people", "roster_links", "reports", "amendments")]
+    before = [
+        seeded_rows(database_path, table)
+        for table in ("families", "people", "roster_links", "reports", "amendments")
+    ]
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
-    after = [seeded_rows(database_path, table) for table in (
-        "families", "people", "roster_links", "reports", "amendments")]
+    after = [
+        seeded_rows(database_path, table)
+        for table in ("families", "people", "roster_links", "reports", "amendments")
+    ]
 
     assert after == before
 
@@ -96,20 +108,29 @@ def test_reset_restores_edited_history(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
-    before = [seeded_rows(database_path, table) for table in (
-        "families", "people", "roster_links", "reports", "amendments")]
+    before = [
+        seeded_rows(database_path, table)
+        for table in ("families", "people", "roster_links", "reports", "amendments")
+    ]
 
     connection = db.connect(database_path)
-    from app.records import replace_text
-    replace_text(connection, family_id="F17", record_id="R4", text="edited")
+    from app.core.records import replace_text
+
+    replace_text(
+        resolve_scope(connection, family_id="F17"),
+        record_id="R4",
+        text="edited",
+    )
     connection.close()
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection, reset=True)
-    after = [seeded_rows(database_path, table) for table in (
-        "families", "people", "roster_links", "reports", "amendments")]
+    after = [
+        seeded_rows(database_path, table)
+        for table in ("families", "people", "roster_links", "reports", "amendments")
+    ]
 
     assert after == before
 
@@ -120,7 +141,7 @@ def test_reset_clears_a_recorded_decision(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
         connection.execute(
             "INSERT INTO review_tasks (task_id, amendment_id, family_id, person_id, "
@@ -131,11 +152,11 @@ def test_reset_clears_a_recorded_decision(tmp_path):
         )
         connection.commit()
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         counts = seed_database(connection, reset=True)
-        remaining = connection.execute(
-            "SELECT COUNT(*) FROM review_tasks"
-        ).fetchone()[0]
+        remaining = connection.execute("SELECT COUNT(*) FROM review_tasks").fetchone()[
+            0
+        ]
 
     assert counts["people"] == 5
     assert remaining == 0
@@ -145,7 +166,7 @@ def test_f71_roster_stays_out_of_f17(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
 
     f71_rows = [
@@ -156,7 +177,9 @@ def test_f71_roster_stays_out_of_f17(tmp_path):
     ]
     assert f71_rows, "expected the F71 isolation roster to be seeded"
     assert any(F71_LEAKAGE_MARKER in str(row) for row in f71_rows)
-    assert not any(F71_LEAKAGE_MARKER in str(row) for row in f71_rows if "F71" not in tuple(row))
+    assert not any(
+        F71_LEAKAGE_MARKER in str(row) for row in f71_rows if "F71" not in tuple(row)
+    )
 
     f17_rows = [
         row
@@ -173,7 +196,7 @@ def test_roster_links_use_person_ids(tmp_path):
     database_path = tmp_path / "kinrecall.db"
     db.initialize(database_path)
 
-    with db.connect(database_path) as connection:
+    with closing(db.connect(database_path)) as connection, connection:
         seed_database(connection)
 
     links = seeded_rows(database_path, "roster_links")
@@ -186,7 +209,7 @@ def test_roster_links_use_person_ids(tmp_path):
 def test_seed_command_runs_against_empty_database(tmp_path):
     database_path = tmp_path / "nested" / "demo.db"
     result = subprocess.run(
-        [sys.executable, "-m", "app.seed", "--database", str(database_path)],
+        [sys.executable, "-m", "app.storage.seed", "--database", str(database_path)],
         capture_output=True,
         text=True,
         check=True,
@@ -194,4 +217,11 @@ def test_seed_command_runs_against_empty_database(tmp_path):
 
     assert "reports=7" in result.stdout
     rows = seeded_rows(database_path, "reports")
-    assert [row[0] for row in rows if row[1] == "F17"] == ["R1", "R2", "R3", "R4", "R5", "R6"]
+    assert [row[0] for row in rows if row[1] == "F17"] == [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+    ]

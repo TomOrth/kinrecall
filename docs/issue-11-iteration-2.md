@@ -174,7 +174,7 @@ these, so the run-to-run spread is far below any effect being compared.
 ## Commands
 
 ```sh
-cd backend && uv run python -m app.eval_compare
+cd backend && uv run python -m app.eval.compare
 cd eval-unseen-2 && python3 score.py dev dev_predictions.jsonl
 cd eval-unseen-2 && python3 score.py dev keyword_dev_predictions.jsonl
 ```

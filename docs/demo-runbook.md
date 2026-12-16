@@ -22,7 +22,7 @@ Run the seed from `backend/`. It creates `backend/data/kinrecall.db` when the fi
 
 ```sh
 cd backend
-uv run python -m app.seed
+uv run python -m app.storage.seed
 ```
 
 The command prints the row counts. A fresh database gives:
@@ -44,13 +44,13 @@ The seed writes these rows.
 Seeding upserts by primary key, so running it twice writes the same rows. Recorded decisions and replaced record text survive a plain reseed. To restore the original records and clear every recorded decision, use `--reset`.
 
 ```sh
-uv run python -m app.seed --reset
+uv run python -m app.storage.seed --reset
 ```
 
 To seed another database file, pass `--database` and start the API with `KINRECALL_DATABASE_PATH` set to the same path.
 
 ```sh
-uv run python -m app.seed --database /tmp/kinrecall-demo.db
+uv run python -m app.storage.seed --database /tmp/kinrecall-demo.db
 KINRECALL_DATABASE_PATH=/tmp/kinrecall-demo.db uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -152,7 +152,7 @@ No build step generates the views. Each view is computed when the page loads, fr
 The Evaluation view needs `docs/eval-report.json`, which is committed. To regenerate it from the eval runs, run this from `backend/`.
 
 ```sh
-uv run python -m app.eval_compare
+uv run python -m app.eval.compare
 ```
 
 The Material 3 token file `frontend/src/m3-tokens.css` is also generated. Run `pnpm tokens` from `frontend/` only when you change the seeds in `frontend/scripts/m3-tokens.mjs`.
@@ -215,7 +215,7 @@ Playwright keeps a trace for a failed test in `frontend/test-results/`. To inspe
 Run these checks in order. Each one leaves the next step on a clean state.
 
 ```sh
-cd backend && uv run python -m app.seed --reset
+cd backend && uv run python -m app.storage.seed --reset
 cd ../frontend && pnpm e2e
 ```
 

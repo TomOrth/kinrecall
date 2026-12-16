@@ -15,15 +15,12 @@ from app.extraction import (
     FindingDraft,
     UnsupportedFixtureError,
 )
-from app.seed_data import DEMO_SEED
+from app.storage.seed_data import DEMO_SEED
 
 FixtureKey = tuple[str, str]
 
 _SEED_TEXTS = {
-    **{
-        report.document_id: report.original_text
-        for report in DEMO_SEED.reports
-    },
+    **{report.document_id: report.original_text for report in DEMO_SEED.reports},
     **{
         amendment.amendment_id: amendment.original_text
         for amendment in DEMO_SEED.amendments
@@ -228,7 +225,9 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
         variant_key="V17",
         plan="Routine family screening ended",
         stated_reason="Familial V17 was absent",
-        quotes=["Familial V17 was absent. Routine family screening ended on this basis."],
+        quotes=[
+            "Familial V17 was absent. Routine family screening ended on this basis."
+        ],
     ),
     fixture_key("R5", _SEED_TEXTS["R5"]): ExtractionDraft(
         plan="resumed regular HCM surveillance with our inherited heart service",
@@ -256,7 +255,9 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
         variant_key="V71",
         plan="Routine family screening ended",
         stated_reason="Familial V71 was absent",
-        quotes=["Familial V71 was absent. Routine family screening ended on this basis."],
+        quotes=[
+            "Familial V71 was absent. Routine family screening ended on this basis."
+        ],
     ),
     fixture_key("A1", _SEED_TEXTS["A1"]): ExtractionDraft(
         variant_key="V17",
@@ -370,3 +371,6 @@ class FixtureExtractor:
                 f"(content {key[1][:8]})"
             )
         return self.drafts[key]
+
+    def close(self) -> None:
+        """The fixture adapter holds no resource."""

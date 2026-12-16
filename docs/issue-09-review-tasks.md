@@ -40,7 +40,7 @@ one review therefore share a task ID and differ by `record_id`.
 
 ## The decision vocabulary
 
-`ReviewDecision` is a closed set in `app/tasks.py`.
+`ReviewDecision` is a closed set in `app/core/tasks.py`.
 
 | Decision | What it records |
 | --- | --- |

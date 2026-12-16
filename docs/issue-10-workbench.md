@@ -88,7 +88,7 @@ different reason are both real answers. The screen names each one.
 | A relative with no claim | A dashed tree node labelled `No claim in record`, and no card |
 
 The contradiction and the missing plan are reachable from the screen, not only
-from a test. `app/records.py` lists the recorded wordings for R2 and R3, and
+from a test. `app/core/records.py` lists the recorded wordings for R2 and R3, and
 the source pane offers them under `Change this input`. Loading `Testing
 declined` turns Maya's card into `Manual review`, because the discharge says
 the finding was absent while the stored result says the test was declined.

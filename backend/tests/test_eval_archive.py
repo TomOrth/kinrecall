@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from app.eval_archive import (
+from app.eval.archive import (
     EvalArchiveError,
+    EvalCase,
     load_archive,
     load_split,
     validate_case,
-    EvalCase,
 )
 
 EVAL_DIR = Path(__file__).resolve().parents[2] / "eval"

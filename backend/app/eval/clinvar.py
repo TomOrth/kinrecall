@@ -10,14 +10,14 @@ The pilot has two authored layers:
   expected routes. It contains no rendered note text, so the labels and facts
   are authored before the renderer produces varied wording.
 
-``app.eval_clinvar`` validates both layers, renders the pilot inputs and
+``app.eval.clinvar`` validates both layers, renders the pilot inputs and
 answers, and runs the same deterministic KinRecall engine and keyword baseline
 used by the other splits. The pilot results stay in ``eval-clinvar-pilot/`` and
 are reported separately from the supplied archive and the unseen splits.
 
 Run from ``backend/``:
 
-    uv run python -m app.eval_clinvar --write --run
+    uv run python -m app.eval.clinvar --write --run
 """
 
 import argparse
@@ -31,10 +31,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.clinvar_archive import DOWNGRADE_FROM, DOWNGRADE_TO, Reclassification, classify_event
-from app.eval_archive import EvalCase, Split, load_archive, validate_case
-from app.eval_benchmark import EvalRoute, Prediction, predict_archive, write_predictions
-from app.eval_keyword import keyword_predictions
+from app.eval.archive import EvalCase, Split, load_archive, validate_case
+from app.eval.benchmark import EvalRoute, Prediction, predict_archive, write_predictions
+from app.eval.clinvar_archive import (
+    DOWNGRADE_FROM,
+    DOWNGRADE_TO,
+    Reclassification,
+    classify_event,
+)
+from app.eval.keyword import keyword_predictions
 
 Route = Literal[
     "review_discharge",
@@ -814,7 +819,7 @@ def run_pilot(
 
 
 def default_pilot_dir() -> Path:
-    return Path(__file__).resolve().parents[2] / "eval-clinvar-pilot"
+    return Path(__file__).resolve().parents[3] / "eval-clinvar-pilot"
 
 
 def main(argv: list[str] | None = None) -> int:

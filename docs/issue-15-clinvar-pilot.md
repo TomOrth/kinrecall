@@ -19,7 +19,7 @@ patient records, clinical safety or benefit.
 
 `eval-clinvar-pilot/provenance.json` records the source archives and dates.
 Two monthly `submission_summary` snapshots were streamed and compared at the
-SCV base accession with `backend/app/clinvar_archive.py`:
+SCV base accession with `backend/app/eval/clinvar_archive.py`:
 
 | Snapshot | URL | Release date | Bytes | MD5 |
 | --- | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ fictional.
 `eval-clinvar-pilot/facts.json` holds the authored layer. It contains no
 rendered note text: each document is a fact template with a phrasing key, and
 each relative carries an authored expected route, rationale and expected source
-references. `backend/app/eval_clinvar.py` validates the facts against the
+references. `backend/app/eval/clinvar.py` validates the facts against the
 provenance and then renders the varied notes. Labels therefore do not depend on
 the evaluated model or on its output.
 
@@ -93,7 +93,7 @@ Expected routes cover all five routes. Dev has 3 `review_discharge`, 2
 
 ## Validation
 
-`backend/app/eval_clinvar.py` validates both layers before rendering:
+`backend/app/eval/clinvar.py` validates both layers before rendering:
 
 - Provenance events must share an SCV base accession and pass the matching
   downgrade rule, with no version-only event selected.
@@ -116,7 +116,7 @@ on both splits.
 Commands run from `backend/`:
 
 ```sh
-uv run python -m app.eval_clinvar --write --run
+uv run python -m app.eval.clinvar --write --run
 ```
 
 The command writes `eval-clinvar-pilot/report.json` and the prediction files.

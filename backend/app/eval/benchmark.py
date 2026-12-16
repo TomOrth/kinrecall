@@ -6,7 +6,7 @@ no earlier prediction can reach the next run. The archive's answers are never
 read here; `score.py` reads them in a separate process.
 
 The engine is the app's own: `preview_amendment` runs the gate, and
-`app.routes` routes each relative. This module adds the archive's fifth route,
+`app.core.route_engine` routes each relative. This module adds the archive's fifth route,
 `outside_trigger`, for a gate that does not qualify, and it refuses a citation
 outside the index person and the child that prediction is about.
 
@@ -16,8 +16,8 @@ metadata instead of letting a missing key stop every gate.
 
 Run from `backend/`:
 
-    uv run python -m app.eval_benchmark --split dev
-    uv run python -m app.eval_benchmark --split dev --score
+    uv run python -m app.eval.benchmark --split dev
+    uv run python -m app.eval.benchmark --split dev --score
 """
 
 import argparse
@@ -32,10 +32,11 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app import db
-from app.eval_archive import EvalArchive, EvalCase, Split, load_archive
-from app.eval_extraction import EvalExtractor, report_reference
-from app.review import preview_amendment
+from app.core.access import resolve_scope
+from app.core.review import preview_amendment
+from app.eval.archive import EvalArchive, EvalCase, Split, load_archive
+from app.eval.extraction import EvalExtractor, report_reference
+from app.storage import db
 
 #: The eval archive's one-laboratory assumption, supplied as stored metadata.
 EVAL_LABORATORY_ID = "eval-single-lab"
@@ -136,9 +137,8 @@ def predict_case(case: EvalCase) -> list[Prediction]:
     try:
         load_case(connection, case)
         preview = preview_amendment(
-            connection,
+            resolve_scope(connection, family_id=case.family_id),
             amendment_id=case.amendment.doc_id,
-            family_id=case.family_id,
             extractor=EvalExtractor(),
         )
     finally:
@@ -215,9 +215,7 @@ def in_scope_citations(
 def predict_archive(archive: EvalArchive, split: Split) -> list[Prediction]:
     """Every run in one split, each from its own database."""
     return [
-        prediction
-        for case in archive.split(split)
-        for prediction in predict_case(case)
+        prediction for case in archive.split(split) for prediction in predict_case(case)
     ]
 
 
@@ -244,7 +242,7 @@ def default_eval_dir() -> Path:
     configured = os.environ.get("KINRECALL_EVAL_DIR")
     if configured:
         return Path(configured)
-    return Path(__file__).resolve().parents[2] / "eval"
+    return Path(__file__).resolve().parents[3] / "eval"
 
 
 def main(argv: list[str] | None = None) -> int:

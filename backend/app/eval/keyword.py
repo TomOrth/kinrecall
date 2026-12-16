@@ -16,9 +16,9 @@ binary prior-discharge result is comparable with KinRecall's.
 
 import re
 
-from app.eval_archive import EvalCase, EvalDocument
-from app.eval_benchmark import EvalRoute, Prediction
-from app.eval_extraction import variant_key
+from app.eval.archive import EvalCase, EvalDocument
+from app.eval.benchmark import EvalRoute, Prediction
+from app.eval.extraction import variant_key
 
 #: The literal word the brief names. Whole word, case-insensitive.
 NEGATIVE = re.compile(r"\bnegative\b", re.IGNORECASE)

@@ -17,18 +17,20 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel
 
-from app.access import Amendment, Document, resolve_scope
-from app.extraction_fixtures import (
+from app.core.access import Amendment, Document, FamilyScope
+from app.extraction.fixtures import (
     DECLINED_R2,
     FORMAT_ONLY_AMENDMENT,
     ORTHOPEDIC_R3,
     UNEXPLAINED_DISCHARGE_R3,
     V18_AMENDMENT,
 )
-from app.seed_data import DEMO_SEED
+from app.storage.seed_data import DEMO_SEED
 
 #: The stored text of each seeded report, keyed by document ID.
-_SEEDED_TEXTS = {report.document_id: report.original_text for report in DEMO_SEED.reports}
+_SEEDED_TEXTS = {
+    report.document_id: report.original_text for report in DEMO_SEED.reports
+}
 
 #: The amendment the demo is built around.
 DEMO_AMENDMENT_ID = DEMO_SEED.amendments[0].amendment_id
@@ -108,15 +110,12 @@ AMENDMENT_VERSIONS: tuple[RecordVersion, ...] = (
 )
 
 
-def recorded_versions(
-    connection: sqlite3.Connection, *, family_id: str, record_id: str
-) -> list[RecordVersion]:
+def recorded_versions(scope: FamilyScope, *, record_id: str) -> list[RecordVersion]:
     """The recorded wordings of one report or amendment, or none.
 
     A version is offered only for the record the drafts were recorded against,
     so the app cannot suggest a text extraction would refuse.
     """
-    scope = resolve_scope(connection, family_id=family_id)
     record = scope.read_record(record_id)
     if record.record_kind == "report":
         return list(DOCUMENT_VERSIONS.get(record_id, ()))
@@ -159,9 +158,8 @@ def append_text_version(
 
 
 def replace_text(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
-    family_id: str,
     record_id: str,
     text: str,
 ) -> Document | Amendment:
@@ -172,18 +170,17 @@ def replace_text(
     staged. Nothing about a recorded task changes: a decision froze its own
     copy of the sources.
     """
-    scope = resolve_scope(connection, family_id=family_id)
     record = scope.read_record(record_id)
-    with connection:
+    with scope.connection:
         append_text_version(
-            connection,
+            scope.connection,
             family_id=scope.family_id,
             record_kind=record.record_kind,
             record_id=record_id,
             text=text,
         )
         if record.record_kind == "amendment":
-            connection.execute(
+            scope.connection.execute(
                 "UPDATE amendments SET status = 'uploaded' "
                 "WHERE amendment_id = ? AND family_id = ?",
                 (record_id, scope.family_id),

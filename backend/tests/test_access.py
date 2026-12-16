@@ -9,14 +9,14 @@ import sqlite3
 
 import pytest
 
-from app.access import (
+from app.core.access import (
     ConflictingIdentity,
     NotAuthorized,
     RecordNotFound,
     resolve_scope,
 )
-from app.model import RecordingModel, build_document_request
-from app.seed_data import F71_LEAKAGE_MARKER
+from app.extraction.model import RecordingModel, build_document_request
+from app.storage.seed_data import DEMO_SEED, F71_LEAKAGE_MARKER
 
 F17 = "F17"
 F71 = "F71"
@@ -123,3 +123,49 @@ def test_a_recording_model_sees_only_the_scoped_family(connection: sqlite3.Conne
     assert F71_LEAKAGE_MARKER in model.requests[-1].prompt, (
         "the stub must record real input, so an absent marker means isolation"
     )
+
+
+def test_a_requested_version_that_does_not_exist_is_not_found(
+    connection: sqlite3.Connection,
+):
+    scope = resolve_scope(connection, family_id=F17)
+
+    with pytest.raises(RecordNotFound):
+        scope.read_document("R3", version_id=999)
+
+
+def test_a_record_with_no_appended_version_reads_its_stored_text(
+    connection: sqlite3.Connection,
+):
+    """A database from before the version table serves the base row."""
+    with connection:
+        connection.execute(
+            "DELETE FROM record_versions WHERE record_kind = 'report' "
+            "AND record_id = 'R3'"
+        )
+    stored = next(
+        report.original_text
+        for report in DEMO_SEED.reports
+        if report.document_id == "R3"
+    )
+    scope = resolve_scope(connection, family_id=F17)
+
+    document = scope.read_document("R3")
+
+    assert document.version_id is None
+    assert document.original_text == stored
+
+
+def test_a_record_id_outside_the_roster_is_not_found(connection: sqlite3.Connection):
+    scope = resolve_scope(connection, family_id=F17)
+
+    with pytest.raises(RecordNotFound):
+        scope.read_record("NOPE")
+
+
+def test_resolve_scope_authorizes_a_named_document(connection: sqlite3.Connection):
+    scope = resolve_scope(connection, family_id=F17, document_id="R3")
+    assert scope.family_id == F17
+
+    with pytest.raises(ConflictingIdentity):
+        resolve_scope(connection, family_id=F17, document_id=F71_DOCUMENT)

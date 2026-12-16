@@ -11,8 +11,8 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.access import ConflictingIdentity, resolve_scope
-from app.domain import EvidenceRef
+from app.core.access import ConflictingIdentity, resolve_scope
+from app.core.domain import EvidenceRef
 from app.extraction import (
     ExtractionDraft,
     canonical_classification,
@@ -21,7 +21,7 @@ from app.extraction import (
     extract_report,
     stated_test_result,
 )
-from app.extraction_fixtures import (
+from app.extraction.fixtures import (
     DECLINED_R2,
     FORMAT_ONLY_AMENDMENT,
     ORTHOPEDIC_R3,

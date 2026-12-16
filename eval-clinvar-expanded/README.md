@@ -20,7 +20,7 @@ laboratory's amendments in the rendered notes.
 | `provenance.json` | Archive URLs, release dates, checksums, per-window counts, the 203 historical events and exclusion totals |
 | `scenarios.json` | Authored child archetypes, document fact templates, expected routes and family templates |
 | `facts.json` | Concrete structured family facts and expected routes generated from the provenance and scenarios, with no rendered note text |
-| `inputs/{dev,challenge}.jsonl` | Rendered cases, written by `app.eval_clinvar_expand` through the shared renderer |
+| `inputs/{dev,challenge}.jsonl` | Rendered cases, written by `app.eval.clinvar_expand` through the shared renderer |
 | `answers/{dev,challenge}.jsonl` | Rendered expected routes and source references |
 | `report.json` | Raw counts, paired changes and scorer output for this expanded set |
 | `score.py` | A copy of the supplied scorer, used with the split names `dev` and `challenge` |
@@ -30,7 +30,7 @@ laboratory's amendments in the rendered notes.
 From `backend/`:
 
 ```sh
-uv run python -m app.eval_clinvar_expand --write --run
+uv run python -m app.eval.clinvar_expand --write --run
 ```
 
 `--write` validates the provenance and scenarios, rebuilds `facts.json`, renders

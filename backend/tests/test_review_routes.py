@@ -15,8 +15,15 @@ from datetime import date
 
 import pytest
 
-from app.access import RecordNotFound
-from app.extraction_fixtures import (
+from app.core.access import RecordNotFound, resolve_scope
+from app.core.review import assign_review, preview_amendment
+from app.core.route_engine import (
+    RelativeChain,
+    RelativeEvent,
+    RouteContext,
+    route_person,
+)
+from app.extraction.fixtures import (
     CONFLICTING_REPORT_AMENDMENT,
     DECLINED_R2,
     HYPOTHETICAL_DISCHARGE_R3,
@@ -27,8 +34,6 @@ from app.extraction_fixtures import (
     V18_RESULT_R2,
     WITHDRAWN_RESULT_NOTE,
 )
-from app.review import assign_review, preview_amendment
-from app.routes import RelativeChain, RelativeEvent, RouteContext, route_person
 
 AMENDMENT_A1 = "A1"
 FAMILY_F17 = "F17"
@@ -43,7 +48,8 @@ def reviews_for(preview, person_id):
 
 def preview(connection):
     return preview_amendment(
-        connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17
+        resolve_scope(connection, family_id=FAMILY_F17),
+        amendment_id=AMENDMENT_A1,
     )
 
 
@@ -131,9 +137,7 @@ def test_a_withdrawn_result_needs_manual_review(connection, add_report):
     )
 
 
-def test_a_result_for_another_finding_needs_manual_review(
-    connection, replace_report
-):
+def test_a_result_for_another_finding_needs_manual_review(connection, replace_report):
     """The only stored result is not the targeted one, so a human must read it."""
     replace_report("R2", V18_RESULT_R2)
 
@@ -180,9 +184,7 @@ def test_a_siblings_result_never_backs_this_relative(connection, move_report):
     assert eli[0].citations == ["R4", "R5"]
 
 
-def test_a_later_discharge_supersedes_an_earlier_resumption(
-    connection, redate_report
-):
+def test_a_later_discharge_supersedes_an_earlier_resumption(connection, redate_report):
     """Historical surveillance cannot outrank a discharge that followed it."""
     redate_report("R5", date(2020, 1, 5))
 
@@ -252,9 +254,7 @@ def test_the_source_patient_is_never_routed(connection, add_report):
     assert PARENT not in {review.person_id for review in current.reviews}
 
 
-def test_the_source_patient_cannot_be_assigned_a_review(
-    connection, add_report
-):
+def test_the_source_patient_cannot_be_assigned_a_review(connection, add_report):
     """The assignment path enforces the same exclusion as the routing path."""
     add_report(
         document_id="R8",
@@ -267,16 +267,14 @@ def test_the_source_patient_cannot_be_assigned_a_review(
 
     with pytest.raises(RecordNotFound):
         assign_review(
-            connection,
+            resolve_scope(connection, family_id=FAMILY_F17),
             amendment_id=AMENDMENT_A1,
             person_id=PARENT,
             review_type="reconcile_active",
             owner="counselor.demo",
             reviewer="counselor.demo",
         )
-    assert connection.execute(
-        "SELECT COUNT(*) FROM review_tasks"
-    ).fetchone()[0] == 0
+    assert connection.execute("SELECT COUNT(*) FROM review_tasks").fetchone()[0] == 0
 
 
 def test_a_conflicting_report_reference_lists_no_relatives(
@@ -298,9 +296,7 @@ def test_every_route_states_a_reason_and_cites_stored_sources(connection):
     assert {review.person_id for review in current.reviews} == {MAYA, ELI, "F17-P4"}
     for review in current.reviews:
         assert review.reason, f"{review.person_id} has no reason"
-    cited = {
-        citation for review in current.reviews for citation in review.citations
-    }
+    cited = {citation for review in current.reviews for citation in review.citations}
     stored = {
         row["document_id"]
         for row in connection.execute("SELECT document_id FROM reports")
@@ -317,7 +313,7 @@ def test_an_assigned_review_survives_input_that_no_longer_routes_it(
 ):
     """A replay never silently erases a counselor's task."""
     task_id = assign_review(
-        connection,
+        resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
         person_id=MAYA,
         review_type="review_discharge",
@@ -389,7 +385,12 @@ def test_two_conflicting_results_for_the_finding_need_manual_review():
         person_id="P2",
         events=[
             event("D1", targets_finding=True, test_result="negative"),
-            event("D2", event_date=date(2022, 9, 18), targets_finding=True, test_result="positive"),
+            event(
+                "D2",
+                event_date=date(2022, 9, 18),
+                targets_finding=True,
+                test_result="positive",
+            ),
         ],
     )
 

@@ -19,7 +19,7 @@ evidence, and its labels have not been reviewed by a clinician.
 
 ## The data shape
 
-`backend/app/eval_archive.py` is the boundary. It parses each JSON line into an
+`backend/app/eval/archive.py` is the boundary. It parses each JSON line into an
 `EvalCase` with frozen `EvalRelative` and `EvalDocument` values, then rejects a
 run that breaks the roster structure:
 
@@ -61,7 +61,7 @@ token, so the period inside the key is not a sentence boundary.
 
 ## The prediction contract
 
-`backend/app/eval_benchmark.py` writes one JSON object per listed child:
+`backend/app/eval/benchmark.py` writes one JSON object per listed child:
 
 ```json
 {"case_id":"K210","person_id":"P993","route":"review_discharge","evidence":["D20744","D58847","D12242","D94233"]}
@@ -80,7 +80,7 @@ token, so the period inside the key is not a sentence boundary.
 ## What the archive exposed in the engine
 
 The first dev run scored 30/33. Each failure was a gap in the shared
-vocabulary, not in the eval adapter, so the fix went into `app.domain` and
+vocabulary, not in the eval adapter, so the fix went into `app.core.domain` and
 `app.routes` with a test on the demo side:
 
 | Gap | Fix |
@@ -107,8 +107,8 @@ route order and matching rules.
 Run from `backend/`:
 
 ```sh
-uv run python -m app.eval_benchmark --split dev --score
-uv run python -m app.eval_benchmark --split challenge --score
+uv run python -m app.eval.benchmark --split dev --score
+uv run python -m app.eval.benchmark --split challenge --score
 ```
 
 | Split | Routes correct | Prior discharge TP / FP / FN | Precision | Recall | Evidence supplied | Out of scope |

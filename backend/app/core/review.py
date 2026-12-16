@@ -3,8 +3,8 @@
 One amendment goes in, one preview comes out. The preview holds a gate
 verdict and one route per relative. The gate answers "does this amendment
 trigger family review at all" (#6). The routes answer "what does each
-relative's record show" (#7) and live in `app.routes`. Assignment (#9)
-writes a durable task through `app.tasks`, and the next preview shows it, so
+relative's record show" (#7) and live in `app.core.route_engine`. Assignment (#9)
+writes a durable task through `app.core.tasks`, and the next preview shows it, so
 replaying an amendment never duplicates work.
 
 Issue #3 fixes this shape and the ten expectations in
@@ -35,15 +35,13 @@ revised classification, which the first check reports as
 `incomplete_extraction`. The gate never decides that from the prose itself.
 """
 
-import sqlite3
 from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.access import ConflictingIdentity, RecordNotFound, resolve_scope
-from app.config import Settings
-from app.domain import (
+from app.core.access import ConflictingIdentity, FamilyScope, RecordNotFound
+from app.core.domain import (
     AmendmentEvent,
     ClinicalEvent,
     is_trigger_downgrade,
@@ -51,21 +49,27 @@ from app.domain import (
     normalize_term,
     single_variant_verdict,
 )
-from app.extraction import (
-    Extractor,
-    ExtractionIssue,
-    extract_amendment,
-    extract_report,
-)
-from app.model import build_extractor
-from app.routes import PersonReview, Route, RouteContext, route_family
-from app.tasks import (
+from app.core.route_engine import PersonReview, Route, RouteContext, route_family
+from app.core.tasks import (
     DECISIONS,
     ReviewDecision,
     attach_assignments,
     current_task_id,
     record_decision,
 )
+from app.extraction import (
+    ExtractionIssue,
+    Extractor,
+    extract_amendment,
+    extract_report,
+)
+from app.extraction.fixtures import FixtureExtractor
+
+
+def _offline_extractor() -> Extractor:
+    """The offline default when no adapter was injected."""
+    return FixtureExtractor()
+
 
 #: Why an amendment does or does not trigger review.
 #: finding_mismatch             the amendment revises a different finding
@@ -338,27 +342,24 @@ def _stopped(
 
 
 def _gate(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
     amendment_id: str,
-    family_id: str,
     extractor: Extractor | None = None,
     version_id: int | None = None,
 ) -> tuple[AmendmentGate, GateFacts]:
     """Decide one amendment, and return the facts the verdict was read from.
 
-    The amendment and the report it names are both read through one
-    `FamilyScope`, so a report from another family is a `report_mismatch`
-    rather than text that reaches an adapter. Extraction is the only reader
-    of the prose; every check after it reads typed facts.
+    The scope authorizes the family before anything is read, and the
+    amendment and the report it names are both read through it, so a report
+    from another family is a `report_mismatch` rather than text that reaches
+    an adapter. Extraction is the only reader of the prose; every check
+    after it reads typed facts.
 
     The facts come back with the verdict so the route engine starts from the
     same events, instead of extracting the amendment a second time.
     """
-    extractor = extractor or build_extractor(Settings())
-    scope = resolve_scope(
-        connection, family_id=family_id, amendment_id=amendment_id
-    )
+    extractor = extractor or _offline_extractor()
     amendment = scope.read_amendment(amendment_id, version_id=version_id)
     facts = GateFacts(
         amendment_id=amendment_id,
@@ -424,26 +425,23 @@ def _gate(
 
 
 def gate_amendment(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
     amendment_id: str,
-    family_id: str,
     extractor: Extractor | None = None,
 ) -> AmendmentGate:
     """Decide whether one amendment triggers review for one authorized family."""
     return _gate(
-        connection,
+        scope,
         amendment_id=amendment_id,
-        family_id=family_id,
         extractor=extractor,
     )[0]
 
 
 def preview_amendment(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
     amendment_id: str,
-    family_id: str,
     extractor: Extractor | None = None,
     version_id: int | None = None,
 ) -> ReviewPreview:
@@ -455,11 +453,10 @@ def preview_amendment(
     longer qualifies still lists the tasks assigned under it, so replacing
     the input hides no decision a counselor already made.
     """
-    extractor = extractor or build_extractor(Settings())
+    extractor = extractor or _offline_extractor()
     gate, facts = _gate(
-        connection,
+        scope,
         amendment_id=amendment_id,
-        family_id=family_id,
         extractor=extractor,
         version_id=version_id,
     )
@@ -467,17 +464,12 @@ def preview_amendment(
     if gate.status != "qualifies":
         return ReviewPreview(
             amendment_id=amendment_id,
-            family_id=family_id,
+            family_id=scope.family_id,
             gate=gate,
-            reviews=attach_assignments(
-                connection, [], amendment_id=amendment_id, family_id=family_id
-            ),
+            reviews=attach_assignments(scope, [], amendment_id=amendment_id),
             issues=issues,
         )
 
-    scope = resolve_scope(
-        connection, family_id=family_id, amendment_id=amendment_id
-    )
     context = RouteContext(
         amendment_id=amendment_id,
         amendment_date=facts.amendment.event_date,
@@ -488,36 +480,32 @@ def preview_amendment(
     reviews = route_family(scope, context=context, extractor=extractor)
     return ReviewPreview(
         amendment_id=amendment_id,
-        family_id=family_id,
+        family_id=scope.family_id,
         gate=gate,
-        reviews=attach_assignments(
-            connection, reviews, amendment_id=amendment_id, family_id=family_id
-        ),
+        reviews=attach_assignments(scope, reviews, amendment_id=amendment_id),
         issues=issues,
     )
 
 
-def source_person_id(
-    connection: sqlite3.Connection, *, family_id: str, amendment_id: str
-) -> str | None:
+def source_person_id(scope: FamilyScope, *, amendment_id: str) -> str | None:
     """The person who holds the report one amendment revises.
 
     None means the named report is not stored in this family, which the gate
     already reports as `report_mismatch`. The lookup stays inside the family,
     so it can never name a person from another roster.
     """
-    row = connection.execute(
+    row = scope.connection.execute(
         "SELECT reports.person_id FROM amendments "
         "JOIN reports ON reports.document_id = amendments.names_report_id "
         "AND reports.family_id = amendments.family_id "
         "WHERE amendments.amendment_id = ? AND amendments.family_id = ?",
-        (amendment_id, family_id),
+        (amendment_id, scope.family_id),
     ).fetchone()
     return None if row is None else row["person_id"]
 
 
 def assign_review(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
     amendment_id: str,
     person_id: str,
@@ -529,42 +517,35 @@ def assign_review(
 ) -> str:
     """Persist one explicit human decision and return its task ID.
 
-    The reviewer, the decision, the owner, the review type and the frozen
-    source excerpts are the durable record. Repeating the same decision is a
-    retry and writes nothing. A different decision supersedes the current one
-    and keeps both in the history, so nothing a counselor decided is erased.
+    The scope authorizes the family; this command authorizes the person and
+    the amendment it is given against it before anything is written. The
+    reviewer, the decision, the owner, the review type and the frozen source
+    excerpts are the durable record. Repeating the same decision is a retry
+    and writes nothing. A different decision supersedes the current one and
+    keeps both in the history, so nothing a counselor decided is erased.
 
     A review type the current input does not route cannot be assigned, so a
     decision always corresponds to a route the preview showed. The source case
     is not a relative, so it can never receive a relative's review either.
+
+    A racing writer can take the key between the read above and the preview;
+    that row now exists, so `record_decision` treats this call as the retry
+    or replacement it is.
     """
     if decision not in DECISIONS:
         raise ValueError(f"{decision} is not a review decision")
-    row = connection.execute(
-        "SELECT family_id FROM amendments WHERE amendment_id = ?", (amendment_id,)
-    ).fetchone()
-    if row is None:
-        raise RecordNotFound(f"amendment {amendment_id} is not in the roster")
-    family_id = row["family_id"]
-    if person_id == source_person_id(
-        connection, family_id=family_id, amendment_id=amendment_id
-    ):
+    scope.person(person_id)
+    scope.read_amendment(amendment_id)
+    if person_id == source_person_id(scope, amendment_id=amendment_id):
         raise RecordNotFound(
             f"{person_id} holds the report {amendment_id} revises, so it is the "
             "source case and not a relative with a review to assign"
         )
-    scope = resolve_scope(
-        connection,
-        family_id=family_id,
-        person_id=person_id,
-        amendment_id=amendment_id,
-    )
 
     citations: list[str] | None = None
     if (
         current_task_id(
-            connection,
-            family_id=family_id,
+            scope,
             amendment_id=amendment_id,
             person_id=person_id,
             review_type=review_type,
@@ -572,9 +553,8 @@ def assign_review(
         is None
     ):
         preview = preview_amendment(
-            connection,
+            scope,
             amendment_id=amendment_id,
-            family_id=family_id,
             extractor=extractor,
         )
         review = next(
@@ -588,16 +568,15 @@ def assign_review(
             None,
         )
         if review is None:
-            #: A racing writer can take the key between the read above and
-            #: the preview. That row now exists, so record_decision treats
-            #: this call as the retry or replacement it is.
-            if current_task_id(
-                connection,
-                family_id=family_id,
-                amendment_id=amendment_id,
-                person_id=person_id,
-                review_type=review_type,
-            ) is None:
+            if (
+                current_task_id(
+                    scope,
+                    amendment_id=amendment_id,
+                    person_id=person_id,
+                    review_type=review_type,
+                )
+                is None
+            ):
                 raise RecordNotFound(
                     f"{person_id} has no {review_type} review for {amendment_id}"
                 )
@@ -605,8 +584,7 @@ def assign_review(
             citations = review.citations
 
     return record_decision(
-        connection,
-        scope=scope,
+        scope,
         amendment_id=amendment_id,
         person_id=person_id,
         review_type=review_type,

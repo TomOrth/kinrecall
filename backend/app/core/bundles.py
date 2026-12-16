@@ -28,7 +28,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.access import (
+from app.core.access import (
     Amendment,
     ConflictingIdentity,
     Document,
@@ -36,8 +36,8 @@ from app.access import (
     InvalidBundle,
     RosterLink,
 )
-from app.domain import DocumentType
-from app.records import append_text_version
+from app.core.domain import DocumentType
+from app.core.records import append_text_version
 
 
 class BundlePerson(BaseModel):
@@ -92,9 +92,7 @@ class FamilyBundle(BaseModel):
     amendments: list[BundleAmendment] = Field(default_factory=list)
 
 
-def import_bundle(
-    connection: sqlite3.Connection, *, bundle: FamilyBundle
-) -> None:
+def import_bundle(connection: sqlite3.Connection, *, bundle: FamilyBundle) -> None:
     """Validate one bundle, then upsert its rows into its own family.
 
     Nothing is written before every row passes, so a rejected bundle leaves
@@ -204,8 +202,7 @@ def export_bundle(scope: FamilyScope) -> FamilyBundle:
         scope.read_document(meta.document_id) for meta in scope.document_meta()
     ]
     amendments = [
-        scope.read_amendment(meta.amendment_id)
-        for meta in scope.amendment_meta()
+        scope.read_amendment(meta.amendment_id) for meta in scope.amendment_meta()
     ]
     return FamilyBundle(
         family_id=scope.family_id,
@@ -217,18 +214,6 @@ def export_bundle(scope: FamilyScope) -> FamilyBundle:
         documents=[_bundle_document(document) for document in documents],
         amendments=[_bundle_amendment(amendment) for amendment in amendments],
     )
-
-
-def list_families(connection: sqlite3.Connection) -> list[str]:
-    """Every family ID in the roster, in a stable order.
-
-    The listing carries IDs and nothing else, so no family's text or people
-    reach a request that has not selected one.
-    """
-    rows = connection.execute(
-        "SELECT family_id FROM families ORDER BY family_id"
-    ).fetchall()
-    return [row["family_id"] for row in rows]
 
 
 def _bundle_document(document: Document) -> BundleDocument:
@@ -315,8 +300,7 @@ def _validate(connection: sqlite3.Connection, bundle: FamilyBundle) -> None:
         for person_id in (link.person_id, link.relative_person_id):
             if person_id not in known:
                 raise InvalidBundle(
-                    f"a roster edge names person {person_id}, "
-                    "who is not in this family"
+                    f"a roster edge names person {person_id}, who is not in this family"
                 )
 
 

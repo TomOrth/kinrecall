@@ -7,7 +7,7 @@ citation is a stored document a reviewer can open.
 The gate answers whether an amendment triggers family review at all (#6).
 This module answers what each relative's record shows (#7). It reads typed
 events from `app.extraction` and never the prose a second time: the one place
-a plan's wording is read is `app.domain.plan_kind`, a fixed vocabulary, so no
+a plan's wording is read is `app.core.domain.plan_kind`, a fixed vocabulary, so no
 model reply decides a route.
 
 `ROUTE_CHECKS` is an ordered tuple, the same shape as the gate's. The first
@@ -26,8 +26,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.access import FamilyScope
-from app.domain import (
+from app.core.access import FamilyScope
+from app.core.domain import (
     ClinicalEvent,
     PlanKind,
     mentions_hcm,
@@ -44,7 +44,9 @@ from app.extraction import Extractor, extract_report
 #: reconcile_active  - care already resumed; keep the review, no new request
 #: missing_evidence  - a claim the clinic cannot support with a stored report
 #: manual_review     - conflicting or withdrawn evidence a human must judge
-Route = Literal["review_discharge", "reconcile_active", "missing_evidence", "manual_review"]
+Route = Literal[
+    "review_discharge", "reconcile_active", "missing_evidence", "manual_review"
+]
 
 
 class PersonReview(BaseModel):
@@ -244,9 +246,7 @@ def _before_amendment(
     return [event for event in events if event.event_date < context.amendment_date]
 
 
-def _contradicted_record(
-    chain: RelativeChain, context: RouteContext
-) -> Verdict | None:
+def _contradicted_record(chain: RelativeChain, context: RouteContext) -> Verdict | None:
     """Conflicting, withdrawn or misidentified results a human must judge."""
     if chain.unreadable:
         return (
@@ -278,7 +278,9 @@ def _contradicted_record(
 
     for discharge in _reliance_discharges(chain):
         conflicting = [
-            event for event in results if event.test_result in ("not_tested", "positive")
+            event
+            for event in results
+            if event.test_result in ("not_tested", "positive")
         ]
         if conflicting:
             return (
@@ -450,9 +452,7 @@ ROUTE_CHECKS = (
 )
 
 
-def route_person(
-    chain: RelativeChain, context: RouteContext
-) -> PersonReview | None:
+def route_person(chain: RelativeChain, context: RouteContext) -> PersonReview | None:
     """One route for one relative, or None when the record claims nothing."""
     for check in ROUTE_CHECKS:
         verdict = check(chain, context)

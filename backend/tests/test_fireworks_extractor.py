@@ -9,19 +9,19 @@ import json
 import httpx
 import pytest
 
-from app.access import resolve_scope
 from app.config import Settings
+from app.core.access import resolve_scope
 from app.extraction import ExtractionDraft, FindingDraft, extract_report
-from app.extraction_fixtures import FixtureExtractor, TWO_FINDING_R1
-from app.fireworks import (
+from app.extraction.fireworks import (
     DRAFT_SCHEMA,
     ENDPOINT,
     FINDING_SCHEMA,
     SYSTEM_PROMPT,
     FireworksExtractor,
 )
-from app.model import build_extractor
-from app.seed_data import DEMO_LABORATORY
+from app.extraction.fixtures import TWO_FINDING_R1, FixtureExtractor
+from app.extraction.model import build_extractor
+from app.storage.seed_data import DEMO_LABORATORY
 
 F17 = "F17"
 R1 = "R1"
@@ -143,9 +143,7 @@ def test_an_unparseable_reply_is_surfaced_as_an_issue(connection):
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"choices": [{"message": {"content": "{"}}]})
 
-    result = extract_report(
-        scope, R2, extractor=adapter(httpx.MockTransport(handler))
-    )
+    result = extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))
 
     assert result.event is None
     assert [issue.code for issue in result.issues] == ["invalid_response"]
@@ -172,9 +170,7 @@ def test_a_failed_request_is_surfaced_as_an_issue(connection):
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503, text="unavailable")
 
-    result = extract_report(
-        scope, R2, extractor=adapter(httpx.MockTransport(handler))
-    )
+    result = extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))
 
     assert result.event is None
     assert [issue.code for issue in result.issues] == ["invalid_response"]
@@ -191,9 +187,7 @@ def test_the_schema_requires_every_finding_field():
     assert FINDING_SCHEMA["additionalProperties"] is False
 
 
-def test_a_reply_with_a_second_finding_reaches_the_event(
-    connection, replace_report
-):
+def test_a_reply_with_a_second_finding_reaches_the_event(connection, replace_report):
     replace_report(R1, TWO_FINDING_R1)
     scope = resolve_scope(connection, family_id=F17)
 
@@ -235,3 +229,31 @@ def test_the_adapter_is_chosen_by_configuration(monkeypatch: pytest.MonkeyPatch)
     )
     with pytest.raises(ValueError):
         build_extractor(Settings(extraction_adapter="fireworks"))
+
+
+def test_a_live_adapter_without_a_key_is_refused_at_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("KINRECALL_FIREWORKS_API_KEY", raising=False)
+
+    with pytest.raises(ValueError):
+        Settings(extraction_adapter="fireworks")
+
+
+def test_close_releases_the_client_the_adapter_owns(connection):
+    scope = resolve_scope(connection, family_id=F17)
+    extractor = FireworksExtractor(api_key="key", model="model")
+
+    extractor.close()
+
+    with pytest.raises(RuntimeError):
+        extract_report(scope, R2, extractor=extractor)
+
+
+def test_close_leaves_an_injected_client_open(connection):
+    scope = resolve_scope(connection, family_id=F17)
+    extractor = adapter(reply(R2_REPLY))
+
+    extractor.close()
+
+    assert extract_report(scope, R2, extractor=extractor).issues == []

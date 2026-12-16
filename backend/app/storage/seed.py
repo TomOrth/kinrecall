@@ -2,9 +2,9 @@
 
 Run from the backend directory.
 
-    uv run python -m app.seed
-    uv run python -m app.seed --reset
-    uv run python -m app.seed --database /tmp/demo.db
+    uv run python -m app.storage.seed
+    uv run python -m app.storage.seed --reset
+    uv run python -m app.storage.seed --database /tmp/demo.db
 
 Seeding upserts by primary key, so running it twice leaves identical rows.
 --reset deletes the seeded demo rows first, which restores the original
@@ -15,9 +15,9 @@ import argparse
 import sqlite3
 from pathlib import Path
 
-from app import db
 from app.config import Settings
-from app.seed_data import DEMO_SEED
+from app.storage import db
+from app.storage.seed_data import DEMO_SEED
 
 
 def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[str, int]:

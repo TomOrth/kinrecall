@@ -3,7 +3,7 @@
 import gzip
 from pathlib import Path
 
-from app.clinvar_archive import (
+from app.eval.clinvar_archive import (
     HCM_GENES,
     classify_event,
     compare_files,

@@ -15,7 +15,7 @@ unavailable.
 
 Run from `backend/`:
 
-    uv run python -m app.eval_compare
+    uv run python -m app.eval.compare
 """
 
 import argparse
@@ -27,22 +27,22 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import Settings
-from app.eval_archive import EvalCase, load_archive, load_split
-from app.eval_benchmark import Prediction, predict_case, write_predictions
-from app.eval_keyword import keyword_predictions
-from app.eval_metrics import (
+from app.eval.archive import EvalCase, load_archive, load_split
+from app.eval.benchmark import Prediction, predict_case, write_predictions
+from app.eval.keyword import keyword_predictions
+from app.eval.metrics import (
     cross_family_counts,
     duplicate_task_probe,
     latency_probe,
     route_metrics,
 )
-from app.eval_model import (
+from app.eval.model import (
     FireworksRouteModel,
     ModelCallResult,
     ModelPricing,
     RouteModel,
 )
-from app.eval_report import (
+from app.eval.report import (
     EvaluationReport,
     Failure,
     FailureCase,
@@ -202,7 +202,7 @@ class SplitData:
 
 
 def default_root() -> Path:
-    return Path(__file__).resolve().parents[2]
+    return Path(__file__).resolve().parents[3]
 
 
 def load_splits(

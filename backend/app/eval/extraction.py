@@ -19,7 +19,7 @@ once, so a claim this adapter reads cannot be rejected for using the same word.
 
 import re
 
-from app.domain import DEICTIC_MARKERS, plan_kind, states_result_withdrawal
+from app.core.domain import DEICTIC_MARKERS, plan_kind, states_result_withdrawal
 from app.extraction import (
     ExtractionDraft,
     ExtractionInput,

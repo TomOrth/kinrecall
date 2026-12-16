@@ -29,9 +29,9 @@ from urllib.parse import quote
 
 from pydantic import BaseModel
 
-from app.access import FamilyScope, RecordNotFound
-from app.domain import EvidenceRef, Span
-from app.routes import PersonReview, Route
+from app.core.access import FamilyScope, RecordNotFound
+from app.core.domain import EvidenceRef, Span
+from app.core.route_engine import PersonReview, Route
 
 #: What a counselor decided about one routed review.
 #: assign  - the relative's record goes to the review queue
@@ -167,17 +167,16 @@ def _row_for_key(
 
 
 def current_task_id(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     *,
-    family_id: str,
     amendment_id: str,
     person_id: str,
     review_type: str,
 ) -> str | None:
     """The task ID already assigned for one key, or None."""
     row = _row_for_key(
-        connection,
-        family_id=family_id,
+        scope.connection,
+        family_id=scope.family_id,
         amendment_id=amendment_id,
         person_id=person_id,
         review_type=review_type,
@@ -196,9 +195,8 @@ def _same_decision(
 
 
 def record_decision(
-    connection: sqlite3.Connection,
-    *,
     scope: FamilyScope,
+    *,
     amendment_id: str,
     person_id: str,
     review_type: Route,
@@ -214,13 +212,16 @@ def record_decision(
     different decision supersedes the current row and keeps both in the
     history. `citations` is read only when the key has no task yet, because
     the first assignment is what freezes the evidence.
+
+    This command owns its transaction: a racing writer can take the key
+    between the read and the insert, so the second attempt sees the row that
+    won and treats it as a retry.
     """
     if decision not in DECISIONS:
         raise ValueError(f"{decision} is not a review decision")
 
+    connection = scope.connection
     task_id = task_id_for(amendment_id, person_id, review_type)
-    #: A racing writer can take the key between the read and the insert. The
-    #: second attempt sees the row that won and treats it as a retry.
     for attempt in (0, 1):
         current = _row_for_key(
             connection,
@@ -327,26 +328,24 @@ def _task(rows: list[sqlite3.Row]) -> ReviewTask:
     )
 
 
-def read_task(
-    connection: sqlite3.Connection, *, family_id: str, task_id: str
-) -> ReviewTask:
+def read_task(scope: FamilyScope, *, task_id: str) -> ReviewTask:
     """One task and its full history, or a record-not-found error."""
-    rows = connection.execute(
+    rows = scope.connection.execute(
         "SELECT * FROM review_tasks WHERE task_id = ? AND family_id = ? "
         "ORDER BY record_id",
-        (task_id, family_id),
+        (task_id, scope.family_id),
     ).fetchall()
     if not rows:
         raise RecordNotFound(f"task {task_id} is not in the selected family")
     return _task(list(rows))
 
 
-def list_tasks(connection: sqlite3.Connection, *, family_id: str) -> list[ReviewTask]:
+def list_tasks(scope: FamilyScope) -> list[ReviewTask]:
     """Every task in one family, current decision first."""
-    rows = connection.execute(
+    rows = scope.connection.execute(
         "SELECT * FROM review_tasks WHERE family_id = ? "
         "ORDER BY person_id, review_type, record_id",
-        (family_id,),
+        (scope.family_id,),
     ).fetchall()
     grouped: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
@@ -355,11 +354,10 @@ def list_tasks(connection: sqlite3.Connection, *, family_id: str) -> list[Review
 
 
 def attach_assignments(
-    connection: sqlite3.Connection,
+    scope: FamilyScope,
     reviews: list[PersonReview],
     *,
     amendment_id: str,
-    family_id: str,
 ) -> list[PersonReview]:
     """Attach stored tasks, and keep a task the current input no longer routes.
 
@@ -367,11 +365,11 @@ def attach_assignments(
     no longer produces is listed with the documents it was assigned with, so
     a counselor's earlier decision stays visible next to the new preview.
     """
-    rows = connection.execute(
+    rows = scope.connection.execute(
         "SELECT task_id, person_id, review_type, source_refs "
         "FROM review_tasks WHERE amendment_id = ? AND family_id = ? "
         "AND superseded_at IS NULL ORDER BY person_id, review_type",
-        (amendment_id, family_id),
+        (amendment_id, scope.family_id),
     ).fetchall()
     stored = {(row["person_id"], row["review_type"]): row for row in rows}
     routed: set[tuple[str, str]] = set()
