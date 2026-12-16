@@ -76,9 +76,12 @@ export function FamilyTree({ layout, selectedPersonId, onSelect }: Props) {
   const height = layout.generations * ROW_HEIGHT + MARGIN;
   const byId = new Map(layout.nodes.map((node) => [node.person.personId, node]));
   // Only a relative the preview routes carries a claim back to the source.
+  // A missing node must read as no route, not as one.
+  const selectedNode = layout.nodes.find(
+    (node) => node.person.personId === selectedPersonId,
+  );
   const selectedHasRoute =
-    layout.nodes.find((node) => node.person.personId === selectedPersonId)?.route !==
-    null;
+    selectedNode !== undefined && selectedNode.route !== null;
   const carrying = selectedHasRoute
     ? activeEdges(layout, selectedPersonId)
     : new Set<string>();

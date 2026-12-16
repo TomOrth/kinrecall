@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   fetchHealth,
@@ -336,12 +336,21 @@ function Workbench({
   onReplaceRecord,
   onAssign,
 }: WorkbenchProps) {
-  const people = personById(workbench.roster);
-  const documents = documentById(workbench.documents);
-  const routes = reviewByPerson(workbench.preview);
-  const tasks = taskByKey(workbench.tasks);
-  const source = sourcePersonId(workbench.documents, workbench.amendment);
-  const layout = treeLayout(workbench.roster, routes, source);
+  // The workbench object is replaced wholesale on every reload, so one
+  // dependency keeps the joins and the recursive layout from being recomputed
+  // on every selection, busy, or revision re-render.
+  const people = useMemo(() => personById(workbench.roster), [workbench]);
+  const documents = useMemo(() => documentById(workbench.documents), [workbench]);
+  const routes = useMemo(() => reviewByPerson(workbench.preview), [workbench]);
+  const tasks = useMemo(() => taskByKey(workbench.tasks), [workbench]);
+  const source = useMemo(
+    () => sourcePersonId(workbench.documents, workbench.amendment),
+    [workbench],
+  );
+  const layout = useMemo(
+    () => treeLayout(workbench.roster, routes, source),
+    [workbench, routes, source],
+  );
   const selectedPerson =
     selection.personId === null ? null : people.get(selection.personId) ?? null;
   const selectedReview: PersonReview | undefined = reviewForPerson(
