@@ -30,6 +30,7 @@ JO = "F17-P4"
 
 
 def reviews_for(preview, person_id):
+    """The preview's review entries for one person."""
     return [review for review in preview.reviews if review.person_id == person_id]
 
 

@@ -228,6 +228,14 @@ def _resolve_pointed_reliance(events: list[RelativeEvent]) -> list[RelativeEvent
 
 
 def _results_for_finding(chain: RelativeChain) -> list[RelativeEvent]:
+    """Events whose test result targets the finding under review.
+
+    Args:
+        chain: The relative's typed event chain.
+
+    Returns:
+        Events carrying a test result that targets the finding.
+    """
     return [
         event
         for event in chain.events
@@ -236,6 +244,14 @@ def _results_for_finding(chain: RelativeChain) -> list[RelativeEvent]:
 
 
 def _reliance_discharges(chain: RelativeChain) -> list[RelativeEvent]:
+    """Events that state a discharge relying on the finding.
+
+    Args:
+        chain: The relative's typed event chain.
+
+    Returns:
+        Events whose `relies_on_finding` flag is set.
+    """
     return [event for event in chain.events if event.relies_on_finding]
 
 

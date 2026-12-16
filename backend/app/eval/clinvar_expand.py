@@ -48,6 +48,8 @@ class ExpandedError(ValueError):
 
 
 class ArchetypeDocument(BaseModel):
+    """One document role in a child archetype, with its phrasing variants."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     role: str
@@ -57,6 +59,8 @@ class ArchetypeDocument(BaseModel):
 
 
 class ChildArchetype(BaseModel):
+    """An authored child pattern: expected route, rationale and documents."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     key: str
@@ -67,6 +71,8 @@ class ChildArchetype(BaseModel):
 
 
 class FamilyTemplate(BaseModel):
+    """One family shape: the three child archetype keys it instantiates."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     key: str
@@ -74,6 +80,8 @@ class FamilyTemplate(BaseModel):
 
 
 class ScenarioBook(BaseModel):
+    """The authored scenarios: child archetypes and family templates."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     pilot: str
@@ -83,10 +91,27 @@ class ScenarioBook(BaseModel):
 
 
 def load_scenarios(path: Path) -> ScenarioBook:
+    """Parse and validate the authored scenario book at the boundary.
+
+    Args:
+        path: Path to `scenarios.json`.
+
+    Returns:
+        The typed scenario book.
+    """
     return ScenarioBook.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
 def validate_scenarios(scenarios: ScenarioBook) -> None:
+    """Reject a scenario book that repeats keys, roles or phrasings.
+
+    Args:
+        scenarios: The scenario book to check.
+
+    Raises:
+        ExpandedError: A key or role repeats, a template has the wrong number
+            of children, or a reference is unknown.
+    """
     archetypes = {archetype.key: archetype for archetype in scenarios.child_archetypes}
     if len(archetypes) != len(scenarios.child_archetypes):
         raise ExpandedError("a child archetype key repeats")
@@ -125,10 +150,26 @@ def validate_scenarios(scenarios: ScenarioBook) -> None:
 
 
 def _synthetic_report_date(index: int) -> date:
+    """Deterministic report date for the family at 1-based `index`.
+
+    Args:
+        index: 1-based family number.
+
+    Returns:
+        A date between 2018 and 2020.
+    """
     return date(2018, 1, 1) + timedelta(days=(index * 37) % 900)
 
 
 def _synthetic_amendment_date(index: int) -> date:
+    """Deterministic amendment date for the family at 1-based `index`.
+
+    Args:
+        index: 1-based family number.
+
+    Returns:
+        A date in December 2026.
+    """
     return date(2026, 12, 1) + timedelta(days=index % 20)
 
 
@@ -263,6 +304,14 @@ def build_facts(provenance: Provenance, scenarios: ScenarioBook) -> PilotFacts:
 
 
 def write_expanded(expanded_dir: Path) -> dict[str, int]:
+    """Build facts from the scenario book, then render inputs and answers.
+
+    Args:
+        expanded_dir: Directory holding `provenance.json` and `scenarios.json`.
+
+    Returns:
+        Row counts from `write_pilot` for the rendered set.
+    """
     provenance = load_provenance(expanded_dir / "provenance.json")
     scenarios = load_scenarios(expanded_dir / "scenarios.json")
     validate_provenance(provenance)
@@ -277,10 +326,21 @@ def write_expanded(expanded_dir: Path) -> dict[str, int]:
 
 
 def default_expanded_dir() -> Path:
+    """The repo's `eval-clinvar-expanded` directory."""
     return Path(__file__).resolve().parents[3] / "eval-clinvar-expanded"
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write and/or run the expanded synthetic set from the command line.
+
+    With neither `--write` nor `--run`, does both.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code, always 0 on success.
+    """
     parser = argparse.ArgumentParser(
         description="Build and run the expanded ClinVar-inspired synthetic set."
     )

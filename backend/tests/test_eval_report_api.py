@@ -18,6 +18,7 @@ from app.main import create_app
 
 
 def sample_report() -> EvaluationReport:
+    """A small valid evaluation report for the API tests."""
     return EvaluationReport(
         notice="Local synthetic software tests.",
         methods=(

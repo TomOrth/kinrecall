@@ -124,6 +124,17 @@ class FireworksExtractor:
             self._client.close()
 
     def extract(self, source: ExtractionInput) -> ExtractionDraft:
+        """Run one structured-output completion and validate the draft.
+
+        Args:
+            source: The document text and metadata to extract from.
+
+        Returns:
+            The validated extraction draft.
+
+        Raises:
+            ExtractionAdapterError: The HTTP call or response parsing failed.
+        """
         body = {
             "model": self.model,
             "messages": [

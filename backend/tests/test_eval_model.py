@@ -69,7 +69,9 @@ REPLY = {
 
 
 def transport(content: object, status_code: int = 200, usage: dict | None = None):
+    """A mock HTTP transport that returns one JSON reply body."""
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return the canned completion response."""
         body: dict = {
             "choices": [{"message": {"content": json.dumps(content)}}],
         }
@@ -81,6 +83,7 @@ def transport(content: object, status_code: int = 200, usage: dict | None = None
 
 
 def adapter(mock: httpx.MockTransport) -> FireworksRouteModel:
+    """A route model wired to the given mock transport."""
     return FireworksRouteModel(
         api_key="test-key",
         model="accounts/fireworks/models/test-model",
@@ -119,6 +122,7 @@ def test_one_call_returns_typed_routes_and_usage():
     seen: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Assert the request headers and record the request body."""
         assert request.url == ENDPOINT
         assert request.headers["authorization"] == "Bearer test-key"
         seen.append(json.loads(request.content))
@@ -246,6 +250,7 @@ def test_grouped_request_uses_the_grouped_prompt():
     seen: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Record the request body and return the canned reply."""
         seen.append(json.loads(request.content))
         return httpx.Response(
             200,

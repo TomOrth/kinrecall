@@ -45,6 +45,7 @@ def drafts(*, text: str = R2_TEXT, **overrides: ExtractionDraft) -> FixtureExtra
 
 
 def table_counts(connection: sqlite3.Connection) -> dict[str, int]:
+    """Row count per table in the open database."""
     tables = [
         row["name"]
         for row in connection.execute(

@@ -191,6 +191,16 @@ REPORT_NOTICE = (
 
 @dataclass(frozen=True)
 class SplitData:
+    """One evaluation split: where it lives and its validated cases.
+
+    Attributes:
+        name: Report name of the split.
+        eval_dir: Directory holding its inputs, answers and predictions.
+        scorer_split: Split name passed to the supplied `score.py`.
+        file_prefix: Prediction file name inside `eval_dir`.
+        cases: The validated cases.
+    """
+
     name: str
     eval_dir: Path
     scorer_split: str
@@ -202,6 +212,7 @@ class SplitData:
 
 
 def default_root() -> Path:
+    """The repository root directory."""
     return Path(__file__).resolve().parents[3]
 
 
@@ -211,6 +222,18 @@ def load_splits(
     fresh_dir: Path,
     fresh2_dir: Path | None = None,
 ) -> dict[str, SplitData]:
+    """Load and validate every compared split.
+
+    Args:
+        eval_dir: Supplied archive directory (dev and challenge splits).
+        unseen_dir: First unseen split directory.
+        fresh_dir: Second unseen split directory.
+        fresh2_dir: Third unseen split directory; defaults to `eval-unseen-3`
+            beside `fresh_dir`.
+
+    Returns:
+        Split data keyed by report split name.
+    """
     archive = load_archive(eval_dir)
     unseen_cases = load_split(unseen_dir, "dev")
     fresh_cases = load_split(fresh_dir, "dev")
@@ -231,6 +254,15 @@ def load_splits(
 
 
 def read_answers(eval_dir: Path, split: str) -> dict[tuple[str, str], dict]:
+    """Read one split's answers JSONL into rows keyed by case and person.
+
+    Args:
+        eval_dir: Directory holding the `answers` folder.
+        split: Split file name, `dev` or `challenge`.
+
+    Returns:
+        Answer rows keyed by `(case_id, person_id)`.
+    """
     path = eval_dir / "answers" / f"{split}.jsonl"
     rows = [
         json.loads(line)
@@ -253,6 +285,23 @@ def _offline_result(
     duplicates: dict[str, int] | None = None,
     latency_measure: str = "upload_to_preview",
 ) -> MethodSplitResult:
+    """Build a report row for a deterministic offline method.
+
+    Args:
+        method: Report key of the method.
+        split: Split name.
+        cases: Cases the method ran on.
+        predictions: The method's predictions.
+        answers: Gold answers keyed by `(case_id, person_id)`.
+        latency: Measured latency summary from the metrics module.
+        flags: Provenance flags recorded on the row.
+        cross_family: Optional cross-family citation counts.
+        duplicates: Optional duplicate-task counts.
+        latency_measure: What the latency numbers time.
+
+    Returns:
+        The scored result with token and cost measures marked unavailable.
+    """
     metrics = route_metrics(cases, predictions, answers)
     return MethodSplitResult(
         method=method,
@@ -294,6 +343,16 @@ def _offline_result(
 def _token_total(
     calls: list[ModelCallResult], field: str
 ) -> Measure:
+    """Sum one token field across calls, or say why it is unavailable.
+
+    Args:
+        calls: Model call results to sum.
+        field: Attribute name holding the token count.
+
+    Returns:
+        A measured total, or an unavailable measure naming how many calls
+        lacked the field.
+    """
     values = [getattr(call, field) for call in calls]
     missing = sum(value is None for value in values)
     if not calls or missing:
@@ -394,6 +453,22 @@ def _model_result(
     cross_family: dict[str, int] | None = None,
     duplicates: dict[str, int] | None = None,
 ) -> MethodSplitResult:
+    """Build the report row for the single model call method.
+
+    Args:
+        split: Split name.
+        cases: Cases the model ran on.
+        predictions: The model's predictions.
+        answers: Gold answers keyed by `(case_id, person_id)`.
+        calls: Per-case model call results with timing and token usage.
+        pricing: Optional token prices for the cost measure.
+        flags: Provenance flags recorded on the row.
+        cross_family: Optional cross-family citation counts.
+        duplicates: Optional duplicate-task counts.
+
+    Returns:
+        The scored model result with `latency_measure=model_call`.
+    """
     return model_split_result(
         "model",
         split,
@@ -410,6 +485,16 @@ def _model_result(
 
 
 def _unavailable_result(method: str, split: str, reason: str) -> MethodSplitResult:
+    """Build a report row for a method that did not run on a split.
+
+    Args:
+        method: Report key of the method.
+        split: Split name.
+        reason: Why the method was unavailable.
+
+    Returns:
+        An unavailable result whose measures all carry `reason`.
+    """
     return MethodSplitResult(
         method=method,
         split=split,
@@ -428,6 +513,15 @@ def _unavailable_result(method: str, split: str, reason: str) -> MethodSplitResu
 def split_info(
     splits: dict[str, SplitData], rerun: bool = False
 ) -> tuple[SplitInfo, ...]:
+    """Describe every compared split for the report.
+
+    Args:
+        splits: Loaded split data keyed by report name.
+        rerun: Whether the splits were reused from an earlier run.
+
+    Returns:
+        One `SplitInfo` per split in report order.
+    """
     infos = []
     for name in SPLITS:
         data = splits[name]
@@ -500,6 +594,16 @@ def build_paired(
     predictions: dict[str, dict[str, list[Prediction]]],
     answers_by_split: dict[str, dict[tuple[str, str], dict]],
 ) -> tuple[PairedChange, ...]:
+    """Pair each two-amendment case family with its route differences.
+
+    Args:
+        splits: Loaded split data keyed by report name.
+        predictions: Predictions keyed by split name then method name.
+        answers_by_split: Gold answers keyed by split name.
+
+    Returns:
+        One paired change per pair in `PAIRED_CASES`.
+    """
     cases_by_id = {
         case.case_id: (name, case)
         for name in SPLITS
@@ -639,6 +743,16 @@ def build_failures(
 
 
 def score_file(eval_dir: Path, split: str, filename: str) -> int:
+    """Run the archive's `score.py` on one prediction file.
+
+    Args:
+        eval_dir: Directory containing `score.py`.
+        split: Split name passed to the scorer.
+        filename: Prediction file name passed to the scorer.
+
+    Returns:
+        The scorer's process exit code.
+    """
     return subprocess.run(
         [sys.executable, "score.py", split, filename],
         cwd=eval_dir,
@@ -656,6 +770,14 @@ def pricing_from_settings(settings: Settings) -> ModelPricing | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the comparison and write the compact evaluation report.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code, always 0 on success.
+    """
     parser = argparse.ArgumentParser(
         description="Compare KinRecall, keyword search and a single model call."
     )

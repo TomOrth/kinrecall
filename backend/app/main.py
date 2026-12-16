@@ -26,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        """Create the database and extractor on startup, and close the extractor."""
         await run_in_threadpool(db.initialize, settings.database_path)
         extractor = build_extractor(settings)
         app.state.extractor = extractor

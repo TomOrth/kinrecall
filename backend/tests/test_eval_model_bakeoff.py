@@ -63,6 +63,8 @@ ANSWERS = {
 
 
 class FakeModel:
+    """Route model stub that returns fixed routes per person and records calls."""
+
     def __init__(self, routes: dict[str, str], error: str | None = None) -> None:
         self.name = "fake"
         self.routes = routes
@@ -70,6 +72,7 @@ class FakeModel:
         self.seen: list[str] = []
 
     def route(self, case: EvalCase) -> ModelCallResult:
+        """Return one prediction per relative from the fixed route map."""
         self.seen.append(case.case_id)
         predictions = tuple(
             Prediction(
@@ -91,6 +94,7 @@ class FakeModel:
 
 
 def models(routes_by_variant: dict[str, dict[str, str]]) -> dict[str, FakeModel]:
+    """One fake model per bakeoff variant, keyed by variant name."""
     return {
         spec.name: FakeModel(routes_by_variant.get(spec.name, {}))
         for spec in VARIANTS
@@ -164,6 +168,7 @@ def test_ties_break_by_recall_then_false_positives_then_tokens():
     def variant(
         name: str, correct: int, tp: int, fp: int, fn: int, tokens: float
     ) -> BakeoffVariant:
+        """Build one bakeoff variant with a minimal measured result."""
         return BakeoffVariant(
             variant=name,
             prompt_variant="control",

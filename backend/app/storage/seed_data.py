@@ -30,10 +30,14 @@ F71_LABORATORY = "LAB-HCM-71"
 
 
 class FamilySeed(BaseModel):
+    """One seeded family row."""
+
     family_id: str
 
 
 class PersonSeed(BaseModel):
+    """One seeded person on a family roster."""
+
     person_id: str
     family_id: str
     display_name: str
@@ -48,6 +52,8 @@ class RosterLinkSeed(BaseModel):
 
 
 class ReportSeed(BaseModel):
+    """One seeded report with its verbatim text and ingestion metadata."""
+
     document_id: str
     family_id: str
     person_id: str
@@ -61,6 +67,8 @@ class ReportSeed(BaseModel):
 
 
 class AmendmentSeed(BaseModel):
+    """One seeded amendment with its verbatim text and ingestion metadata."""
+
     amendment_id: str
     family_id: str
     names_report_id: str | None = None
@@ -73,6 +81,8 @@ class AmendmentSeed(BaseModel):
 
 
 class DemoSeed(BaseModel):
+    """The complete demo fixture set written by `seed_database`."""
+
     families: list[FamilySeed]
     people: list[PersonSeed]
     roster_links: list[RosterLinkSeed]

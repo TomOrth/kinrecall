@@ -363,6 +363,17 @@ class FixtureExtractor:
         self.requests: list[ExtractionInput] = []
 
     def extract(self, source: ExtractionInput) -> ExtractionDraft:
+        """Record the request and return the matching fixture draft.
+
+        Args:
+            source: The record text and metadata to look up.
+
+        Returns:
+            The recorded draft for this record ID and content.
+
+        Raises:
+            UnsupportedFixtureError: No recorded draft matches.
+        """
         self.requests.append(source)
         key = fixture_key(source.record_id, source.text)
         if key not in self.drafts:

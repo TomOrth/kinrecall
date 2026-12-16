@@ -22,6 +22,7 @@ R3_TEXT = {report.document_id: report.original_text for report in DEMO_SEED.repo
 
 
 def seeded_settings(tmp_path: Path) -> Settings:
+    """Settings pointing at a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
     with closing(db.connect(settings.database_path)) as connection, connection:
@@ -31,6 +32,7 @@ def seeded_settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def client(tmp_path: Path):
+    """Test client over the seeded temporary database."""
     with TestClient(create_app(seeded_settings(tmp_path))) as test_client:
         yield test_client
 

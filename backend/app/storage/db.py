@@ -1,3 +1,11 @@
+"""SQLite connections, schema and in-place upgrades for the demo database.
+
+A database file is created or upgraded by `initialize`; every request opens
+its own connection through `connect`. The schema is idempotent to apply, so a
+file from an earlier version gains missing tables, columns and triggers
+without losing rows.
+"""
+
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -242,6 +250,12 @@ ADDED_COLUMNS = (
 
 
 def initialize(database_path: Path) -> None:
+    """Create the database file if needed and apply the current schema.
+
+    Args:
+        database_path: SQLite file to open or create; parent directories are
+            created as needed.
+    """
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(database_path)) as connection, connection:
         apply_schema(connection)
@@ -292,6 +306,15 @@ def _backfill_record_versions(connection: sqlite3.Connection) -> None:
 
 
 def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
+    """Whether the schema holds a table with this name.
+
+    Args:
+        connection: Open database connection.
+        name: Table name to look for.
+
+    Returns:
+        True when the table exists.
+    """
     return (
         connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
@@ -301,6 +324,16 @@ def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
 
 
 def _has_column(connection: sqlite3.Connection, table: str, column: str) -> bool:
+    """Whether a table holds a column with this name.
+
+    Args:
+        connection: Open database connection.
+        table: Table to inspect.
+        column: Column name to look for.
+
+    Returns:
+        True when the column exists.
+    """
     return column in {
         row["name"]
         for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
@@ -349,6 +382,14 @@ def _add_missing_columns(connection: sqlite3.Connection) -> None:
 
 
 def check(database_path: Path) -> bool:
+    """Whether the database file can be opened and queried.
+
+    Args:
+        database_path: SQLite file to probe.
+
+    Returns:
+        True when a trivial query succeeds, False on any SQLite error.
+    """
     try:
         with closing(connect(database_path)) as connection:
             connection.execute("SELECT 1").fetchone()

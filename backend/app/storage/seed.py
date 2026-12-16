@@ -100,10 +100,27 @@ def _row(model) -> dict[str, str]:
 
 
 def _count(connection: sqlite3.Connection, table: str) -> int:
+    """Count the rows in one demo table.
+
+    Args:
+        connection: Open database connection.
+        table: Table name from the seeded schema.
+
+    Returns:
+        The row count.
+    """
     return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Seed the database named by `--database` or the settings default.
+
+    Args:
+        argv: Command-line arguments; defaults to `sys.argv[1:]`.
+
+    Returns:
+        Process exit code, always 0 on success.
+    """
     parser = argparse.ArgumentParser(description="Seed the KinRecall demo database.")
     parser.add_argument(
         "--database",

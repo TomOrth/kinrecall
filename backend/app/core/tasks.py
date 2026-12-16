@@ -108,6 +108,7 @@ def task_id_for(amendment_id: str, person_id: str, review_type: str) -> str:
 
 
 def _now() -> str:
+    """Current UTC time as an ISO 8601 string for a stored timestamp."""
     return datetime.now(timezone.utc).isoformat()
 
 
@@ -187,6 +188,17 @@ def current_task_id(
 def _same_decision(
     row: sqlite3.Row, *, reviewer: str, owner: str, decision: str
 ) -> bool:
+    """Whether an existing task row already records this exact decision.
+
+    Args:
+        row: Existing task row for the same amendment, person and review type.
+        reviewer: Counselor making the decision.
+        owner: Counselor who now owns the task.
+        decision: Decision value, such as `assign`.
+
+    Returns:
+        True when the row matches all three fields.
+    """
     return (
         row["reviewer"] == reviewer
         and row["owner"] == owner
@@ -286,6 +298,14 @@ def record_decision(
 
 
 def _record(row: sqlite3.Row) -> ReviewDecisionRecord:
+    """Parse one stored decision row into its typed record.
+
+    Args:
+        row: Row from `review_decisions`.
+
+    Returns:
+        The decision record with decoded source refs and evidence snapshots.
+    """
     return ReviewDecisionRecord(
         task_id=row["task_id"],
         action=row["action"],

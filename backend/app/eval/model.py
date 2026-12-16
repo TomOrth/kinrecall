@@ -120,6 +120,8 @@ class ModelReplyError(ValueError):
 
 
 class RouteReplyRow(BaseModel):
+    """One child's route and cited document IDs from a model reply."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     person_id: str
@@ -128,6 +130,8 @@ class RouteReplyRow(BaseModel):
 
 
 class RouteReply(BaseModel):
+    """The full route reply schema: one row per listed child."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     routes: tuple[RouteReplyRow, ...]
@@ -143,6 +147,15 @@ class ModelPricing:
     def cost_usd(
         self, prompt_tokens: int | None, completion_tokens: int | None
     ) -> float | None:
+        """Compute the call's cost from its token counts.
+
+        Args:
+            prompt_tokens: Input token count, or None when unavailable.
+            completion_tokens: Output token count, or None when unavailable.
+
+        Returns:
+            Cost in US dollars, or None when either count is unavailable.
+        """
         if prompt_tokens is None or completion_tokens is None:
             return None
         return (
@@ -169,10 +182,27 @@ class RouteModel(Protocol):
 
     name: str
 
-    def route(self, case: EvalCase) -> ModelCallResult: ...
+    def route(self, case: EvalCase) -> ModelCallResult:
+        """Return one case's route rows for this model.
+
+        Args:
+            case: The eval case to route.
+
+        Returns:
+            The call result with predictions, timing and any error.
+        """
+        ...
 
 
 def _ordered_documents(case: EvalCase) -> list[EvalDocument]:
+    """The case's documents in date then document-ID order.
+
+    Args:
+        case: The eval case whose documents to sort.
+
+    Returns:
+        A new list ordered for prompts.
+    """
     return sorted(case.documents, key=lambda doc: (doc.date, doc.doc_id))
 
 
@@ -207,6 +237,14 @@ def user_prompt(case: EvalCase, variant: str = "control") -> str:
 
 
 def _grouped_user_prompt(case: EvalCase) -> str:
+    """User prompt that groups documents under the index person and each child.
+
+    Args:
+        case: The eval case to render.
+
+    Returns:
+        The prompt text, without case or family identifiers.
+    """
     relatives = ", ".join(relative.person_id for relative in case.relatives)
     documents = _ordered_documents(case)
     lines = [
@@ -295,6 +333,15 @@ def parse_route_reply(case: EvalCase, content: str) -> tuple[Prediction, ...]:
 
 
 def _token_count(usage: object, key: str) -> int | None:
+    """Read one integer token count from a response `usage` object.
+
+    Args:
+        usage: The parsed `usage` field from a model response.
+        key: Token field name, such as `prompt_tokens`.
+
+    Returns:
+        The count, or None when absent or not an integer.
+    """
     if not isinstance(usage, dict):
         return None
     value = usage.get(key)
@@ -324,6 +371,15 @@ class FireworksRouteModel:
         self._client = client or httpx.Client(timeout=timeout)
 
     def route(self, case: EvalCase) -> ModelCallResult:
+        """Call the model for one case and parse its route rows.
+
+        Args:
+            case: The eval case to route.
+
+        Returns:
+            The call result; a failed call carries fallback predictions and an
+            error string.
+        """
         body = {
             "model": self.model,
             "messages": [

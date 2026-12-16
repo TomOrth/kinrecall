@@ -50,6 +50,7 @@ def import_family(
 
 @router.get("/{family_id}/people", response_model=list[Person])
 def list_people(scope: ScopeDep) -> list[Person]:
+    """Every person in the authorized family."""
     return scope.people()
 
 

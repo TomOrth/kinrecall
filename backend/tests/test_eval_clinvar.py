@@ -26,6 +26,7 @@ UNSEEN_DIRS = [
 
 
 def read_jsonl(path: Path) -> list[dict]:
+    """Parse a JSONL file into a list of dicts, skipping blank lines."""
     return [
         json.loads(line)
         for line in path.read_text(encoding="utf-8").splitlines()

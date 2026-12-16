@@ -130,6 +130,16 @@ class AmendmentGate(BaseModel):
 
 
 class ReviewPreview(BaseModel):
+    """What one amendment preview shows before any task is assigned.
+
+    Attributes:
+        amendment_id: The amendment that was previewed.
+        family_id: The authorized family the amendment belongs to.
+        gate: The amendment gate verdict, or None when it did not run.
+        reviews: One entry per relative the gate routed to review.
+        issues: What extraction could not prove about the amendment.
+    """
+
     amendment_id: str
     family_id: str
     gate: AmendmentGate | None

@@ -17,6 +17,7 @@ from app.extraction import ExtractionInput
 def draft(
     text: str, *, record_kind: str = "report", document_type: str = "clinic_note"
 ):
+    """Extract a draft from one text with the deterministic eval extractor."""
     source = ExtractionInput(
         record_id="D1",
         record_kind=record_kind,
@@ -28,10 +29,12 @@ def draft(
 
 
 def report(text: str):
+    """Extract a draft from a lab report text."""
     return draft(text, record_kind="report", document_type="lab_report")
 
 
 def amendment(text: str):
+    """Extract a draft from an amendment text."""
     return draft(text, record_kind="amendment", document_type="amendment")
 
 

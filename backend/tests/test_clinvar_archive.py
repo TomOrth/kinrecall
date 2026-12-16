@@ -29,6 +29,7 @@ def row(
     reported_phenotype: str = "C0007194:Hypertrophic cardiomyopathy",
     date: str = "Jan 01, 2024",
 ) -> str:
+    """Build one tab-separated submission row for a snapshot file."""
     return "\t".join(
         [
             variation_id,
@@ -49,6 +50,7 @@ def row(
 
 
 def write_snapshot(path: Path, rows: list[str]) -> Path:
+    """Write a gzipped snapshot file with the header and given rows."""
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         handle.write("##Overview\n")
         handle.write("#VariationID: a comment line that is not the header\n")

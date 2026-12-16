@@ -25,6 +25,7 @@ F71_DOCUMENT = "R71-1"
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
+    """Test client over a freshly seeded temporary database."""
     settings = Settings(database_path=tmp_path / "kinrecall.db")
     db.initialize(settings.database_path)
     with closing(db.connect(settings.database_path)) as connection, connection:

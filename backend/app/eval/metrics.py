@@ -164,6 +164,14 @@ def latency_probe(cases: tuple[EvalCase, ...], repeats: int = 5) -> dict[str, ob
             keyword.append((time.perf_counter_ns() - start) / 1_000_000)
 
     def summary(samples: list[float]) -> dict[str, object]:
+        """Summarize one latency sample list for the report.
+
+        Args:
+            samples: Latency measurements in milliseconds.
+
+        Returns:
+            Sample count, median and maximum in milliseconds.
+        """
         return {
             "samples": len(samples),
             "median_ms": round(statistics.median(samples), 3),
@@ -179,6 +187,14 @@ def latency_probe(cases: tuple[EvalCase, ...], repeats: int = 5) -> dict[str, ob
 
 
 def _kinrecall_once(case: EvalCase) -> float:
+    """Time one in-memory load plus amendment preview for a case.
+
+    Args:
+        case: The eval case to replay.
+
+    Returns:
+        Elapsed milliseconds for the load and preview.
+    """
     start = time.perf_counter_ns()
     connection = db.open_memory()
     try:

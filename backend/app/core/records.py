@@ -125,6 +125,7 @@ def recorded_versions(scope: FamilyScope, *, record_id: str) -> list[RecordVersi
 
 
 def _now() -> str:
+    """Current UTC time as an ISO 8601 string for a stored timestamp."""
     return datetime.now(timezone.utc).isoformat()
 
 

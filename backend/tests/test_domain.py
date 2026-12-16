@@ -1,3 +1,5 @@
+"""Validation rules for spans, evidence references and typed clinical events."""
+
 from datetime import date
 
 import pytest

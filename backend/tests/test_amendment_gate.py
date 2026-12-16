@@ -42,6 +42,7 @@ F71_DOCUMENT = "R71-1"
 
 
 def gate(connection: sqlite3.Connection, extractor=None):
+    """Run the amendment gate on the F17 fixture amendment."""
     return gate_amendment(
         resolve_scope(connection, family_id=FAMILY_F17),
         amendment_id=AMENDMENT_A1,
