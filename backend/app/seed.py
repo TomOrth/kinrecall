@@ -28,6 +28,7 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
             # person, so it has to go before any of them.
             for table in (
                 "review_tasks",
+                "record_versions",
                 "amendments",
                 "reports",
                 "roster_links",
@@ -63,7 +64,6 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
             "family_id = excluded.family_id, person_id = excluded.person_id, "
             "document_type = excluded.document_type, "
             "document_date = excluded.document_date, "
-            "original_text = excluded.original_text, "
             "source_location = excluded.source_location, "
             "laboratory_id = excluded.laboratory_id",
             [_row(report) for report in DEMO_SEED.reports],
@@ -78,7 +78,6 @@ def seed_database(connection: sqlite3.Connection, reset: bool = False) -> dict[s
             "names_report_id = excluded.names_report_id, "
             "status = excluded.status, "
             "document_date = excluded.document_date, "
-            "original_text = excluded.original_text, "
             "source_location = excluded.source_location, "
             "laboratory_id = excluded.laboratory_id",
             [_row(amendment) for amendment in DEMO_SEED.amendments],

@@ -101,9 +101,9 @@ def test_reset_restores_edited_history(tmp_path):
     before = [seeded_rows(database_path, table) for table in (
         "families", "people", "roster_links", "reports", "amendments")]
 
-    connection = sqlite3.connect(database_path)
-    connection.execute("UPDATE reports SET original_text = 'edited' WHERE document_id = 'R4'")
-    connection.commit()
+    connection = db.connect(database_path)
+    from app.records import replace_text
+    replace_text(connection, family_id="F17", record_id="R4", text="edited")
     connection.close()
 
     with db.connect(database_path) as connection:

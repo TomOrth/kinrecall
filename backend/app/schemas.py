@@ -14,9 +14,14 @@ class HealthResponse(BaseModel):
 
 
 class PreviewRequest(BaseModel):
-    """The amendment a counselor drops into the running app."""
+    """The amendment a counselor drops into the running app.
+
+    `version_id` targets one appended wording of the amendment; None previews
+    the latest. A preview never appends a version itself.
+    """
 
     amendment_id: str
+    version_id: int | None = None
 
 
 class TextRequest(BaseModel):

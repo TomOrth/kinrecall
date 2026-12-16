@@ -23,21 +23,19 @@ import json
 import statistics
 import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from app import db
 from app.config import Settings
 from app.eval_archive import EvalCase, load_archive, load_split
-from app.eval_benchmark import (
-    Prediction,
-    load_case,
-    predict_case,
-    write_predictions,
-)
-from app.eval_extraction import EvalExtractor
+from app.eval_benchmark import Prediction, predict_case, write_predictions
 from app.eval_keyword import keyword_predictions
+from app.eval_metrics import (
+    cross_family_counts,
+    duplicate_task_probe,
+    latency_probe,
+    route_metrics,
+)
 from app.eval_model import (
     FireworksRouteModel,
     ModelCallResult,
@@ -56,9 +54,9 @@ from app.eval_report import (
     PairedCaseRoute,
     PairedChange,
     SplitInfo,
+    SplitOperational,
     write_report,
 )
-from app.review import assign_review, preview_amendment
 
 #: The archive pairs the README asks to report separately.
 PAIRED_CASES = (
@@ -156,13 +154,13 @@ SPLIT_PROVENANCE = {
         ),
     },
     "unseen-3": {
-        "label": "Third unseen (fresh at PR 2 freeze)",
-        "provenance": "fresh_at_pr2_freeze",
-        "fresh_holdout": True,
-        "flags": ("fresh_at_pr2_freeze",),
+        "label": "Third unseen (reused after reading)",
+        "provenance": "reused_after_reading",
+        "fresh_holdout": False,
+        "flags": ("reused_after_reading",),
         "note": (
-            "Authored after the grouped prompt was frozen and scored once. "
-            "This report is that first run; any rerun is a repeat, not a "
+            "Authored after the grouped prompt was frozen and scored once, "
+            "then read while fixing route gaps. Regression data now, not a "
             "fresh holdout."
         ),
     },
@@ -174,10 +172,11 @@ def split_provenance(name: str, rerun: bool = False) -> dict[str, object]:
     meta = dict(SPLIT_PROVENANCE[name])
     if name == "unseen-3" and rerun:
         meta["fresh_holdout"] = False
-        meta["flags"] = ("repeat_run_not_fresh_holdout",)
+        meta["flags"] = ("reused_after_reading", "repeat_run_not_fresh_holdout")
         meta["note"] = (
-            "Authored after the grouped prompt was frozen and scored once. "
-            "This report is a later repeat run, not a fresh holdout."
+            "Authored after the grouped prompt was frozen and scored once, "
+            "then read while fixing route gaps. This report is a later repeat "
+            "run, not a fresh holdout."
         )
     return meta
 
@@ -241,186 +240,6 @@ def read_answers(eval_dir: Path, split: str) -> dict[tuple[str, str], dict]:
     return {(row["case_id"], row["person_id"]): row for row in rows}
 
 
-def route_metrics(
-    cases: tuple[EvalCase, ...],
-    predictions: list[Prediction],
-    answers: dict[tuple[str, str], dict],
-) -> dict[str, object]:
-    """Five-route accuracy, binary discharge counts and scope checks."""
-    by_key = {(row.case_id, row.person_id): row for row in predictions}
-    correct = tp = fp = fn = evidence_supplied = invalid_rows = 0
-    invalid_ids = 0
-    cited = 0
-    for case in cases:
-        for relative in case.relatives:
-            key = (case.case_id, relative.person_id)
-            predicted = by_key[key]
-            gold = answers[key]["route"]
-            allowed = case.document_ids_for({case.index_person, relative.person_id})
-            correct += predicted.route == gold
-            tp += gold == predicted.route == "review_discharge"
-            fp += gold != "review_discharge" and predicted.route == "review_discharge"
-            fn += gold == "review_discharge" and predicted.route != "review_discharge"
-            evidence_supplied += bool(predicted.evidence)
-            cited += len(predicted.evidence)
-            stray = [doc_id for doc_id in predicted.evidence if doc_id not in allowed]
-            invalid_ids += len(stray)
-            invalid_rows += bool(stray)
-    denominator = len(by_key)
-    return {
-        "decisions": denominator,
-        "correct": correct,
-        "tp": tp,
-        "fp": fp,
-        "fn": fn,
-        "precision": round(tp / (tp + fp), 3) if tp + fp else None,
-        "recall": round(tp / (tp + fn), 3) if tp + fn else None,
-        "evidence_supplied": evidence_supplied,
-        "invalid_rows": invalid_rows,
-        "invalid_ids": invalid_ids,
-        "cited_ids": cited,
-    }
-
-
-def cross_family_counts(
-    all_cases: list[EvalCase],
-    predictions: list[Prediction],
-) -> dict[str, int]:
-    """Count citations that name a document from another family."""
-    family_of: dict[str, str] = {}
-    for case in all_cases:
-        for document in case.documents:
-            family_of[document.doc_id] = case.family_id
-    case_by_key = {case.case_id: case for case in all_cases}
-    cited = cross_family = affected = 0
-    for prediction in predictions:
-        case = case_by_key[prediction.case_id]
-        cited += len(prediction.evidence)
-        stray = [
-            doc_id
-            for doc_id in prediction.evidence
-            if family_of.get(doc_id) not in (None, case.family_id)
-        ]
-        cross_family += len(stray)
-        affected += bool(stray)
-    return {
-        "predictions": len(predictions),
-        "cited_ids": cited,
-        "cross_family_ids": cross_family,
-        "affected_predictions": affected,
-    }
-
-
-def duplicate_task_probe(cases: tuple[EvalCase, ...]) -> dict[str, int]:
-    """Assign every routed review twice and count any duplicate current row."""
-    qualifying_cases = routed_reviews = duplicates = 0
-    for case in cases:
-        connection = db.open_memory()
-        try:
-            load_case(connection, case)
-            preview = preview_amendment(
-                connection,
-                amendment_id=case.amendment.doc_id,
-                family_id=case.family_id,
-                extractor=EvalExtractor(),
-            )
-            if preview.gate is None or preview.gate.status != "qualifies":
-                continue
-            qualifying_cases += 1
-            for review in preview.reviews:
-                routed_reviews += 1
-                first = assign_review(
-                    connection,
-                    amendment_id=case.amendment.doc_id,
-                    person_id=review.person_id,
-                    review_type=review.route,
-                    owner="eval-owner",
-                    reviewer="eval-reviewer",
-                    decision="assign",
-                    extractor=EvalExtractor(),
-                )
-                second = assign_review(
-                    connection,
-                    amendment_id=case.amendment.doc_id,
-                    person_id=review.person_id,
-                    review_type=review.route,
-                    owner="eval-owner",
-                    reviewer="eval-reviewer",
-                    decision="assign",
-                    extractor=EvalExtractor(),
-                )
-                current_rows = connection.execute(
-                    "SELECT COUNT(*) FROM review_tasks WHERE family_id = ? "
-                    "AND amendment_id = ? AND person_id = ? AND review_type = ? "
-                    "AND superseded_at IS NULL",
-                    (
-                        case.family_id,
-                        case.amendment.doc_id,
-                        review.person_id,
-                        review.route,
-                    ),
-                ).fetchone()[0]
-                if first != second or current_rows != 1:
-                    duplicates += 1
-        finally:
-            connection.close()
-    return {
-        "qualifying_cases": qualifying_cases,
-        "routed_reviews": routed_reviews,
-        "duplicates": duplicates,
-    }
-
-
-def latency_probe(
-    cases: tuple[EvalCase, ...], repeats: int = 5
-) -> dict[str, object]:
-    """Time amendment staging plus preview, and the keyword search.
-
-    One warm-up run per case is discarded. The limiter is in-process SQLite
-    and deterministic Python extraction; no network or model call runs here.
-    """
-    kinrecall: list[float] = []
-    keyword: list[float] = []
-    for case in cases:
-        _kinrecall_once(case)
-        keyword_predictions(case)
-        for _ in range(repeats):
-            kinrecall.append(_kinrecall_once(case))
-            start = time.perf_counter_ns()
-            keyword_predictions(case)
-            keyword.append((time.perf_counter_ns() - start) / 1_000_000)
-
-    def summary(samples: list[float]) -> dict[str, object]:
-        return {
-            "samples": len(samples),
-            "median_ms": round(statistics.median(samples), 3),
-            "max_ms": round(max(samples), 3),
-        }
-
-    return {
-        "cases": len(cases),
-        "repeats": repeats,
-        "kinrecall_upload_to_preview": summary(kinrecall),
-        "keyword_search": summary(keyword),
-    }
-
-
-def _kinrecall_once(case: EvalCase) -> float:
-    start = time.perf_counter_ns()
-    connection = db.open_memory()
-    try:
-        load_case(connection, case)
-        preview_amendment(
-            connection,
-            amendment_id=case.amendment.doc_id,
-            family_id=case.family_id,
-            extractor=EvalExtractor(),
-        )
-    finally:
-        connection.close()
-    return (time.perf_counter_ns() - start) / 1_000_000
-
-
 def _offline_result(
     method: str,
     split: str,
@@ -429,6 +248,10 @@ def _offline_result(
     answers: dict[tuple[str, str], dict],
     latency: dict[str, object],
     flags: tuple[str, ...],
+    *,
+    cross_family: dict[str, int] | None = None,
+    duplicates: dict[str, int] | None = None,
+    latency_measure: str = "upload_to_preview",
 ) -> MethodSplitResult:
     metrics = route_metrics(cases, predictions, answers)
     return MethodSplitResult(
@@ -445,6 +268,18 @@ def _offline_result(
         errors=metrics["invalid_rows"],
         error_details=(),
         flags=flags,
+        evidence_supplied=metrics["evidence_supplied"],
+        cited_ids=metrics["cited_ids"],
+        invalid_rows=metrics["invalid_rows"],
+        invalid_ids=metrics["invalid_ids"],
+        cross_family_ids=(
+            cross_family["cross_family_ids"] if cross_family else None
+        ),
+        cross_family_predictions=(
+            cross_family["affected_predictions"] if cross_family else None
+        ),
+        routed_reviews=duplicates["routed_reviews"] if duplicates else None,
+        duplicate_tasks=duplicates["duplicates"] if duplicates else None,
         latency_samples=latency["samples"],
         latency_median_ms=Measure.measured(latency["median_ms"]),
         latency_max_ms=Measure.measured(latency["max_ms"]),
@@ -452,6 +287,7 @@ def _offline_result(
         completion_tokens=Measure.unavailable(OFFLINE_TOKENS),
         total_tokens=Measure.unavailable(OFFLINE_TOKENS),
         cost_usd=Measure.unavailable(OFFLINE_COST),
+        latency_measure=latency_measure,
     )
 
 
@@ -476,6 +312,10 @@ def model_split_result(
     calls: list[ModelCallResult],
     pricing: ModelPricing | None,
     flags: tuple[str, ...],
+    *,
+    cross_family: dict[str, int] | None = None,
+    duplicates: dict[str, int] | None = None,
+    latency_measure: str = "model_call",
 ) -> MethodSplitResult:
     """Metrics for one model-run method, measured or explicitly unavailable."""
     metrics = route_metrics(cases, predictions, answers)
@@ -519,6 +359,18 @@ def model_split_result(
         errors=len(errors),
         error_details=tuple(errors),
         flags=flags,
+        evidence_supplied=metrics["evidence_supplied"],
+        cited_ids=metrics["cited_ids"],
+        invalid_rows=metrics["invalid_rows"],
+        invalid_ids=metrics["invalid_ids"],
+        cross_family_ids=(
+            cross_family["cross_family_ids"] if cross_family else None
+        ),
+        cross_family_predictions=(
+            cross_family["affected_predictions"] if cross_family else None
+        ),
+        routed_reviews=duplicates["routed_reviews"] if duplicates else None,
+        duplicate_tasks=duplicates["duplicates"] if duplicates else None,
         latency_samples=len(latencies),
         latency_median_ms=Measure.measured(statistics.median(latencies)),
         latency_max_ms=Measure.measured(max(latencies)),
@@ -526,6 +378,7 @@ def model_split_result(
         completion_tokens=completion_tokens,
         total_tokens=total_tokens,
         cost_usd=cost,
+        latency_measure=latency_measure,
     )
 
 
@@ -537,9 +390,22 @@ def _model_result(
     calls: list[ModelCallResult],
     pricing: ModelPricing | None,
     flags: tuple[str, ...],
+    *,
+    cross_family: dict[str, int] | None = None,
+    duplicates: dict[str, int] | None = None,
 ) -> MethodSplitResult:
     return model_split_result(
-        "model", split, cases, predictions, answers, calls, pricing, flags
+        "model",
+        split,
+        cases,
+        predictions,
+        answers,
+        calls,
+        pricing,
+        flags,
+        cross_family=cross_family,
+        duplicates=duplicates,
+        latency_measure="model_call",
     )
 
 
@@ -555,6 +421,7 @@ def _unavailable_result(method: str, split: str, reason: str) -> MethodSplitResu
         completion_tokens=Measure.unavailable(reason),
         total_tokens=Measure.unavailable(reason),
         cost_usd=Measure.unavailable(reason),
+        latency_measure="unavailable",
     )
 
 
@@ -881,9 +748,22 @@ def main(argv: list[str] | None = None) -> int:
         latency_by_split[name] = latency_probe(data.cases)
 
     all_cases = [case for name in SPLITS for case in splits[name].cases]
+    duplicates_by_split = {
+        name: duplicate_task_probe(splits[name].cases) for name in SPLITS
+    }
+    cross_by_split: dict[str, dict[str, dict[str, int]]] = {
+        name: {
+            system: cross_family_counts(all_cases, predictions[name][system])
+            for system in METHOD_KEYS
+            if not (system == "model" and model is None)
+        }
+        for name in SPLITS
+    }
     print("\n=== duplicate task probe (all splits) ===")
     print(duplicate_task_probe(tuple(all_cases)))
     for name in SPLITS:
+        print(f"\n=== duplicate task probe ({name}) ===")
+        print(duplicates_by_split[name])
         print(f"\n=== latency ({name}) ===")
         print(latency_by_split[name])
     print("\n=== cross-family disclosures ===")
@@ -891,10 +771,7 @@ def main(argv: list[str] | None = None) -> int:
         for system in METHOD_KEYS:
             if system == "model" and model is None:
                 continue
-            print(
-                f"{name}/{system}: "
-                f"{cross_family_counts(all_cases, predictions[name][system])}"
-            )
+            print(f"{name}/{system}: {cross_by_split[name][system]}")
     paired_report(splits, predictions)
 
     answers_by_split = {
@@ -917,6 +794,9 @@ def main(argv: list[str] | None = None) -> int:
                 answers,
                 latency["kinrecall_upload_to_preview"],
                 flags,
+                cross_family=cross_by_split[name]["kinrecall"],
+                duplicates=duplicates_by_split[name],
+                latency_measure="upload_to_preview",
             )
         )
         results.append(
@@ -928,6 +808,9 @@ def main(argv: list[str] | None = None) -> int:
                 answers,
                 latency["keyword_search"],
                 flags,
+                cross_family=cross_by_split[name]["keyword"],
+                duplicates=duplicates_by_split[name],
+                latency_measure="keyword_search",
             )
         )
         if model is not None:
@@ -940,6 +823,8 @@ def main(argv: list[str] | None = None) -> int:
                     model_calls[name],
                     pricing,
                     flags,
+                    cross_family=cross_by_split[name]["model"],
+                    duplicates=duplicates_by_split[name],
                 )
             )
         else:
@@ -966,6 +851,29 @@ def main(argv: list[str] | None = None) -> int:
         model_settings.append(
             f"reasoning_effort={settings.fireworks_reasoning_effort}"
         )
+    operational = tuple(
+        SplitOperational(
+            split=name,
+            qualifying_cases=duplicates_by_split[name]["qualifying_cases"],
+            routed_reviews=duplicates_by_split[name]["routed_reviews"],
+            duplicate_tasks=duplicates_by_split[name]["duplicates"],
+            upload_to_preview_median_ms=Measure.measured(
+                latency_by_split[name]["kinrecall_upload_to_preview"]["median_ms"]
+            ),
+            upload_to_preview_max_ms=Measure.measured(
+                latency_by_split[name]["kinrecall_upload_to_preview"]["max_ms"]
+            ),
+            cross_family_ids={
+                system: counts["cross_family_ids"]
+                for system, counts in cross_by_split[name].items()
+            },
+            cross_family_predictions={
+                system: counts["affected_predictions"]
+                for system, counts in cross_by_split[name].items()
+            },
+        )
+        for name in SPLITS
+    )
     report = EvaluationReport(
         notice=REPORT_NOTICE,
         model_name=settings.fireworks_model if model is not None else None,
@@ -976,6 +884,7 @@ def main(argv: list[str] | None = None) -> int:
         paired=build_paired(splits, predictions, answers_by_split),
         failure_cases=failure_cases,
         failures=failures,
+        operational=operational,
     )
     report_path = args.report or settings.eval_report_path
     write_report(report_path, report)

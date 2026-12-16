@@ -152,6 +152,7 @@ class GateFacts:
     amendment_laboratory: str | None
     report_laboratory: str | None
     amendment_issues: list[ExtractionIssue]
+    report_issues: list[ExtractionIssue]
 
 
 #: Extraction issues about the report reference that stop automatic
@@ -342,6 +343,7 @@ def _gate(
     amendment_id: str,
     family_id: str,
     extractor: Extractor | None = None,
+    version_id: int | None = None,
 ) -> tuple[AmendmentGate, GateFacts]:
     """Decide one amendment, and return the facts the verdict was read from.
 
@@ -357,7 +359,7 @@ def _gate(
     scope = resolve_scope(
         connection, family_id=family_id, amendment_id=amendment_id
     )
-    amendment = scope.read_amendment(amendment_id)
+    amendment = scope.read_amendment(amendment_id, version_id=version_id)
     facts = GateFacts(
         amendment_id=amendment_id,
         amendment=None,
@@ -365,10 +367,11 @@ def _gate(
         amendment_laboratory=amendment.laboratory_id,
         report_laboratory=None,
         amendment_issues=[],
+        report_issues=[],
     )
 
     amendment_extraction = extract_amendment(
-        scope, amendment_id, extractor=extractor
+        scope, amendment_id, extractor=extractor, version_id=version_id
     )
     facts = replace(
         facts,
@@ -398,10 +401,12 @@ def _gate(
             f"report {report_id} is not in the selected family",
         )
 
+    report_extraction = extract_report(scope, report_id, extractor=extractor)
     facts = replace(
         facts,
         report_laboratory=report.laboratory_id,
-        report=extract_report(scope, report_id, extractor=extractor).event,
+        report=report_extraction.event,
+        report_issues=report_extraction.issues,
     )
     if facts.report is None:
         return _stopped(
@@ -440,6 +445,7 @@ def preview_amendment(
     amendment_id: str,
     family_id: str,
     extractor: Extractor | None = None,
+    version_id: int | None = None,
 ) -> ReviewPreview:
     """Preview one amendment against the immutable history of one family.
 
@@ -455,7 +461,9 @@ def preview_amendment(
         amendment_id=amendment_id,
         family_id=family_id,
         extractor=extractor,
+        version_id=version_id,
     )
+    issues = [*facts.amendment_issues, *facts.report_issues]
     if gate.status != "qualifies":
         return ReviewPreview(
             amendment_id=amendment_id,
@@ -464,7 +472,7 @@ def preview_amendment(
             reviews=attach_assignments(
                 connection, [], amendment_id=amendment_id, family_id=family_id
             ),
-            issues=facts.amendment_issues,
+            issues=issues,
         )
 
     scope = resolve_scope(
@@ -485,7 +493,7 @@ def preview_amendment(
         reviews=attach_assignments(
             connection, reviews, amendment_id=amendment_id, family_id=family_id
         ),
-        issues=facts.amendment_issues,
+        issues=issues,
     )
 
 

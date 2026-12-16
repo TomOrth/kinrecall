@@ -80,6 +80,16 @@ SCHEMA_STATEMENTS = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS record_versions (
+        version_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_kind TEXT NOT NULL CHECK (record_kind IN ('report', 'amendment')),
+        record_id TEXT NOT NULL,
+        family_id TEXT NOT NULL REFERENCES families (family_id),
+        text TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS roster_links (
         person_id TEXT NOT NULL REFERENCES people (person_id),
         relative_person_id TEXT NOT NULL REFERENCES people (person_id),
@@ -122,6 +132,90 @@ SCHEMA_STATEMENTS = (
     review_tasks_ddl("review_tasks"),
 )
 
+TRIGGER_STATEMENTS = (
+    """
+    CREATE TRIGGER IF NOT EXISTS reports_initial_version
+    AFTER INSERT ON reports
+    BEGIN
+        INSERT INTO record_versions (record_kind, record_id, family_id, text, created_at)
+        VALUES ('report', NEW.document_id, NEW.family_id, NEW.original_text,
+                strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS amendments_initial_version
+    AFTER INSERT ON amendments
+    BEGIN
+        INSERT INTO record_versions (record_kind, record_id, family_id, text, created_at)
+        VALUES ('amendment', NEW.amendment_id, NEW.family_id, NEW.original_text,
+                strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS reports_text_is_immutable
+    BEFORE UPDATE OF original_text ON reports
+    WHEN NEW.original_text IS NOT OLD.original_text
+    BEGIN
+        SELECT RAISE(ABORT, 'report text is immutable; append a version instead');
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS amendments_text_is_immutable
+    BEFORE UPDATE OF original_text ON amendments
+    WHEN NEW.original_text IS NOT OLD.original_text
+    BEGIN
+        SELECT RAISE(ABORT, 'amendment text is immutable; append a version instead');
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS reports_id_not_in_amendments
+    BEFORE INSERT ON reports
+    WHEN EXISTS (SELECT 1 FROM amendments WHERE amendment_id = NEW.document_id)
+    BEGIN
+        SELECT RAISE(ABORT, 'record ID already names an amendment');
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS amendments_id_not_in_reports
+    BEFORE INSERT ON amendments
+    WHEN EXISTS (SELECT 1 FROM reports WHERE document_id = NEW.amendment_id)
+    BEGIN
+        SELECT RAISE(ABORT, 'record ID already names a report');
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS reports_delete_versions
+    AFTER DELETE ON reports
+    BEGIN
+        DELETE FROM record_versions
+        WHERE record_kind = 'report' AND record_id = OLD.document_id;
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS amendments_delete_versions
+    AFTER DELETE ON amendments
+    BEGIN
+        DELETE FROM record_versions
+        WHERE record_kind = 'amendment' AND record_id = OLD.amendment_id;
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS review_tasks_task_key_is_unique
+    BEFORE INSERT ON review_tasks
+    WHEN EXISTS (
+        SELECT 1 FROM review_tasks
+        WHERE task_id = NEW.task_id
+          AND (family_id != NEW.family_id
+               OR amendment_id != NEW.amendment_id
+               OR person_id != NEW.person_id
+               OR review_type != NEW.review_type)
+    )
+    BEGIN
+        SELECT RAISE(ABORT, 'task_id already names another review');
+    END
+    """,
+)
+
 INDEX_STATEMENTS = (
     """
     CREATE UNIQUE INDEX IF NOT EXISTS review_tasks_one_current
@@ -132,9 +226,13 @@ INDEX_STATEMENTS = (
     CREATE INDEX IF NOT EXISTS review_tasks_by_task
         ON review_tasks (task_id, record_id)
     """,
+    """
+    CREATE INDEX IF NOT EXISTS record_versions_by_record
+        ON record_versions (record_kind, record_id, version_id)
+    """,
 )
 
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 
 #: The table a schema upgrade builds before it replaces `review_tasks`.
 REVIEW_TASKS_NEXT = "review_tasks_next"
@@ -163,6 +261,9 @@ def apply_schema(connection: sqlite3.Connection) -> None:
     for statement in SCHEMA_STATEMENTS:
         connection.execute(statement)
     _upgrade_review_tasks(connection)
+    for statement in TRIGGER_STATEMENTS:
+        connection.execute(statement)
+    _backfill_record_versions(connection)
     for statement in INDEX_STATEMENTS:
         connection.execute(statement)
     _add_missing_columns(connection)
@@ -171,6 +272,28 @@ def apply_schema(connection: sqlite3.Connection) -> None:
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (SCHEMA_VERSION,),
     )
+
+
+def _backfill_record_versions(connection: sqlite3.Connection) -> None:
+    """Give every stored record an initial version, once.
+
+    A database created before the version table existed keeps its current text
+    as the first version, so the append-only history starts from what it held.
+    """
+    for kind, table, key in (
+        ("report", "reports", "document_id"),
+        ("amendment", "amendments", "amendment_id"),
+    ):
+        connection.execute(
+            f"INSERT INTO record_versions "
+            "(record_kind, record_id, family_id, text, created_at) "
+            f"SELECT ?, t.{key}, t.family_id, t.original_text, "
+            "strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            f"FROM {table} t WHERE NOT EXISTS ("
+            "SELECT 1 FROM record_versions v "
+            "WHERE v.record_kind = ? AND v.record_id = t." + key + ")",
+            (kind, kind),
+        )
 
 
 def _table_exists(connection: sqlite3.Connection, name: str) -> bool:

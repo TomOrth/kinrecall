@@ -91,6 +91,17 @@ function workbench(): Workbench {
     familyId: "F17",
     roster,
     documents,
+    amendments: [
+      {
+        amendmentId: "A1",
+        familyId: "F17",
+        namesReportId: "R1",
+        status: "staged",
+        documentDate: "2026-12-14",
+        sourceLocation: "seed/f17#A1",
+        laboratoryId: "LAB-HCM-01",
+      },
+    ],
     amendment,
     versions: [
       { versionId: "as-issued", label: "As issued", detail: "", text: "Amendment to R1." },
@@ -287,7 +298,7 @@ describe("quote segments", () => {
 
   it("cuts the text at each verified span", () => {
     const segments = splitQuotes(text, [
-      { start: 6, end: 10, quote: "beta", claims: ["test_result"] },
+      { start: 6, end: 10, quote: "beta", locator: "paragraph 1", claims: ["test_result"] },
     ]);
 
     expect(segments.map((segment) => segment.text)).toEqual([
@@ -300,8 +311,8 @@ describe("quote segments", () => {
 
   it("drops an overlapping span instead of nesting one mark in another", () => {
     const segments = splitQuotes(text, [
-      { start: 0, end: 10, quote: "Alpha beta", claims: [] },
-      { start: 6, end: 16, quote: "beta gamma", claims: [] },
+      { start: 0, end: 10, quote: "Alpha beta", locator: "paragraph 1", claims: [] },
+      { start: 6, end: 16, quote: "beta gamma", locator: "paragraph 1", claims: [] },
     ]);
 
     expect(segments.filter((segment) => segment.quote !== null)).toHaveLength(1);
@@ -310,7 +321,7 @@ describe("quote segments", () => {
 
   it("ignores a span past the end of the stored text", () => {
     const segments = splitQuotes(text, [
-      { start: 0, end: 400, quote: "too long", claims: [] },
+      { start: 0, end: 400, quote: "too long", locator: "paragraph 1", claims: [] },
     ]);
 
     expect(segments).toEqual([{ text, quote: null }]);

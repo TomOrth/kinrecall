@@ -17,12 +17,8 @@ from app.access import (
     FamilyScope,
     InvalidBundle,
     Person,
+    TextVersion,
     resolve_scope,
-)
-from app.amendments import (
-    AmendmentVersion,
-    recorded_versions,
-    replace_text,
 )
 from app.bundles import (
     FamilyBundle,
@@ -34,9 +30,12 @@ from app.config import Settings
 from app.eval_report import EvaluationReport, read_report
 from app.extraction import RecordEvidence, record_evidence
 from app.model import build_extractor
-from app.records import RecordVersion
-from app.records import recorded_versions as document_versions
-from app.records import replace_text as replace_document_text
+from app.records import (
+    AmendmentVersion,
+    RecordVersion,
+    recorded_versions,
+    replace_text,
+)
 from app.review import ReviewPreview, assign_review, preview_amendment
 from app.schemas import (
     AssignmentRequest,
@@ -206,6 +205,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             amendment_id=body.amendment_id,
             family_id=family_id,
             extractor=build_extractor(request.app.state.settings),
+            version_id=body.version_id,
         )
 
     @app.get(
@@ -215,12 +215,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def record_source(
         record_id: str,
         request: Request,
+        version_id: int | None = None,
         scope: FamilyScope = Depends(family_scope),
     ):
         """One cited record's verbatim text and the quotes to highlight."""
         return record_evidence(
-            scope, record_id, extractor=build_extractor(request.app.state.settings)
+            scope,
+            record_id,
+            extractor=build_extractor(request.app.state.settings),
+            version_id=version_id,
         )
+
+    @app.get(
+        "/api/families/{family_id}/records/{record_id}/text-versions",
+        response_model=list[TextVersion],
+    )
+    def record_text_versions(
+        record_id: str, scope: FamilyScope = Depends(family_scope)
+    ):
+        """Every appended wording of one record, oldest first."""
+        return scope.text_versions(record_id)
 
     @app.get(
         "/api/families/{family_id}/amendments", response_model=list[AmendmentMeta]
@@ -245,7 +259,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         """The recorded wordings this amendment can be replayed with."""
         return recorded_versions(
-            scope.connection, family_id=scope.family_id, amendment_id=amendment_id
+            scope.connection, family_id=scope.family_id, record_id=amendment_id
         )
 
     @app.put(
@@ -261,7 +275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return replace_text(
             scope.connection,
             family_id=scope.family_id,
-            amendment_id=amendment_id,
+            record_id=amendment_id,
             text=body.text,
         )
 
@@ -273,7 +287,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         document_id: str, scope: FamilyScope = Depends(family_scope)
     ):
         """The recorded wordings a stored record can be replayed with."""
-        return document_versions(
+        return recorded_versions(
             scope.connection, family_id=scope.family_id, record_id=document_id
         )
 
@@ -287,7 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         scope: FamilyScope = Depends(family_scope),
     ):
         """Store the text a counselor loaded, then read the record back."""
-        return replace_document_text(
+        return replace_text(
             scope.connection,
             family_id=scope.family_id,
             record_id=document_id,

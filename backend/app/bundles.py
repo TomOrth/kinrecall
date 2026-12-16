@@ -37,6 +37,7 @@ from app.access import (
     RosterLink,
 )
 from app.domain import DocumentType
+from app.records import append_text_version
 
 
 class BundlePerson(BaseModel):
@@ -136,7 +137,6 @@ def import_bundle(
             "family_id = excluded.family_id, person_id = excluded.person_id, "
             "document_type = excluded.document_type, "
             "document_date = excluded.document_date, "
-            "original_text = excluded.original_text, "
             "source_location = excluded.source_location, "
             "laboratory_id = excluded.laboratory_id",
             [
@@ -153,6 +153,14 @@ def import_bundle(
                 for document in bundle.documents
             ],
         )
+        for document in bundle.documents:
+            append_text_version(
+                connection,
+                family_id=bundle.family_id,
+                record_kind="report",
+                record_id=document.document_id,
+                text=document.original_text,
+            )
         connection.executemany(
             "INSERT INTO amendments (amendment_id, family_id, names_report_id, "
             "status, document_date, original_text, source_location, laboratory_id) "
@@ -162,7 +170,6 @@ def import_bundle(
             "names_report_id = excluded.names_report_id, "
             "status = excluded.status, "
             "document_date = excluded.document_date, "
-            "original_text = excluded.original_text, "
             "source_location = excluded.source_location, "
             "laboratory_id = excluded.laboratory_id",
             [
@@ -179,6 +186,14 @@ def import_bundle(
                 for amendment in bundle.amendments
             ],
         )
+        for amendment in bundle.amendments:
+            append_text_version(
+                connection,
+                family_id=bundle.family_id,
+                record_kind="amendment",
+                record_id=amendment.amendment_id,
+                text=amendment.original_text,
+            )
 
 
 def export_bundle(scope: FamilyScope) -> FamilyBundle:
@@ -265,6 +280,22 @@ def _validate(connection: sqlite3.Connection, bundle: FamilyBundle) -> None:
         key="amendment_id",
         ids=[amendment.amendment_id for amendment in bundle.amendments],
     )
+    _reject_cross_kind_ids(
+        connection,
+        bundle_family=bundle.family_id,
+        incoming_table="reports",
+        other_table="amendments",
+        other_key="amendment_id",
+        ids=[document.document_id for document in bundle.documents],
+    )
+    _reject_cross_kind_ids(
+        connection,
+        bundle_family=bundle.family_id,
+        incoming_table="amendments",
+        other_table="reports",
+        other_key="document_id",
+        ids=[amendment.amendment_id for amendment in bundle.amendments],
+    )
 
     # A document or an edge may name a person the family already holds, so
     # the authorized set is the bundle's people plus the stored ones.
@@ -298,6 +329,11 @@ def _reject_duplicates(bundle: FamilyBundle) -> None:
     ):
         if len(set(ids)) != len(ids):
             raise InvalidBundle(f"the bundle names one {name} ID twice")
+    record_ids = [document.document_id for document in bundle.documents] + [
+        amendment.amendment_id for amendment in bundle.amendments
+    ]
+    if len(set(record_ids)) != len(record_ids):
+        raise InvalidBundle("the bundle names one record ID twice")
 
 
 def _reject_cross_family_ids(
@@ -322,3 +358,36 @@ def _reject_cross_family_ids(
             raise ConflictingIdentity(
                 f"{table} {row['record_id']} is not part of the selected family"
             )
+
+
+def _reject_cross_kind_ids(
+    connection: sqlite3.Connection,
+    *,
+    bundle_family: str,
+    incoming_table: str,
+    other_table: str,
+    other_key: str,
+    ids: list[str],
+) -> None:
+    """A report and an amendment may not share an ID.
+
+    Citations carry a bare record ID, so one ID must resolve to exactly one
+    stored record. A collision with another family is the same refusal any
+    cross-family read gets; a collision inside the family is an invalid bundle.
+    """
+    if not ids:
+        return
+    placeholders = ", ".join("?" for _ in ids)
+    rows = connection.execute(
+        f"SELECT {other_key} AS record_id, family_id FROM {other_table} "
+        f"WHERE {other_key} IN ({placeholders})",
+        ids,
+    ).fetchall()
+    for row in rows:
+        if row["family_id"] != bundle_family:
+            raise ConflictingIdentity(
+                f"{other_table} {row['record_id']} is not part of the selected family"
+            )
+        raise InvalidBundle(
+            f"{incoming_table} {row['record_id']} shares an ID with {other_table}"
+        )

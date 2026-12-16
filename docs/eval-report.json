@@ -79,16 +79,16 @@
     },
     {
       "name": "unseen-3",
-      "label": "Third unseen (fresh at PR 2 freeze)",
+      "label": "Third unseen (reused after reading)",
       "runs": 4,
       "families": 3,
       "decisions": 12,
-      "provenance": "fresh_at_pr2_freeze",
-      "fresh_holdout": true,
+      "provenance": "reused_after_reading",
+      "fresh_holdout": false,
       "flags": [
-        "fresh_at_pr2_freeze"
+        "reused_after_reading"
       ],
-      "note": "Authored after the grouped prompt was frozen and scored once. This report is that first run; any rerun is a repeat, not a fresh holdout."
+      "note": "Authored after the grouped prompt was frozen and scored once, then read while fixing route gaps. Regression data now, not a fresh holdout."
     }
   ],
   "results": [
@@ -109,13 +109,21 @@
       "flags": [
         "iteration_data"
       ],
+      "evidence_supplied": 33,
+      "cited_ids": 73,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 22,
+      "duplicate_tasks": 0,
       "latency_samples": 55,
       "latency_median_ms": {
-        "value": 0.848,
+        "value": 1.18,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 1.393,
+        "value": 1.671,
         "reason": null
       },
       "prompt_tokens": {
@@ -133,7 +141,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "upload_to_preview"
     },
     {
       "method": "keyword",
@@ -152,6 +161,14 @@
       "flags": [
         "iteration_data"
       ],
+      "evidence_supplied": 12,
+      "cited_ids": 45,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 22,
+      "duplicate_tasks": 0,
       "latency_samples": 55,
       "latency_median_ms": {
         "value": 0.022,
@@ -176,7 +193,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "keyword_search"
     },
     {
       "method": "model",
@@ -219,7 +237,16 @@
       "cost_usd": {
         "value": null,
         "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
-      }
+      },
+      "evidence_supplied": 33,
+      "cited_ids": 88,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 22,
+      "duplicate_tasks": 0,
+      "latency_measure": "model_call"
     },
     {
       "method": "kinrecall",
@@ -238,13 +265,21 @@
       "flags": [
         "reused_after_tuning"
       ],
+      "evidence_supplied": 18,
+      "cited_ids": 38,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 11,
+      "duplicate_tasks": 0,
       "latency_samples": 30,
       "latency_median_ms": {
-        "value": 0.915,
+        "value": 1.273,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 1.444,
+        "value": 1.915,
         "reason": null
       },
       "prompt_tokens": {
@@ -262,7 +297,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "upload_to_preview"
     },
     {
       "method": "keyword",
@@ -281,13 +317,21 @@
       "flags": [
         "reused_after_tuning"
       ],
+      "evidence_supplied": 4,
+      "cited_ids": 14,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 11,
+      "duplicate_tasks": 0,
       "latency_samples": 30,
       "latency_median_ms": {
         "value": 0.025,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 0.042,
+        "value": 0.085,
         "reason": null
       },
       "prompt_tokens": {
@@ -305,7 +349,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "keyword_search"
     },
     {
       "method": "model",
@@ -348,7 +393,16 @@
       "cost_usd": {
         "value": null,
         "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
-      }
+      },
+      "evidence_supplied": 18,
+      "cited_ids": 47,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 11,
+      "duplicate_tasks": 0,
+      "latency_measure": "model_call"
     },
     {
       "method": "kinrecall",
@@ -367,13 +421,21 @@
       "flags": [
         "reused_after_reading"
       ],
+      "evidence_supplied": 12,
+      "cited_ids": 26,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 7,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.785,
+        "value": 1.117,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 1.178,
+        "value": 1.74,
         "reason": null
       },
       "prompt_tokens": {
@@ -391,7 +453,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "upload_to_preview"
     },
     {
       "method": "keyword",
@@ -410,13 +473,21 @@
       "flags": [
         "reused_after_reading"
       ],
+      "evidence_supplied": 2,
+      "cited_ids": 6,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 7,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.021,
+        "value": 0.023,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 0.025,
+        "value": 0.032,
         "reason": null
       },
       "prompt_tokens": {
@@ -434,7 +505,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "keyword_search"
     },
     {
       "method": "model",
@@ -477,7 +549,16 @@
       "cost_usd": {
         "value": null,
         "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
-      }
+      },
+      "evidence_supplied": 12,
+      "cited_ids": 30,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 7,
+      "duplicate_tasks": 0,
+      "latency_measure": "model_call"
     },
     {
       "method": "kinrecall",
@@ -485,7 +566,7 @@
       "available": true,
       "unavailable_reason": null,
       "decisions": 12,
-      "correct": 11,
+      "correct": 12,
       "tp": 3,
       "fp": 0,
       "fn": 0,
@@ -496,13 +577,21 @@
       "flags": [
         "repeat_run_not_fresh_holdout"
       ],
+      "evidence_supplied": 12,
+      "cited_ids": 27,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 5,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.816,
+        "value": 1.116,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 1.133,
+        "value": 1.83,
         "reason": null
       },
       "prompt_tokens": {
@@ -520,7 +609,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "upload_to_preview"
     },
     {
       "method": "keyword",
@@ -539,13 +629,21 @@
       "flags": [
         "repeat_run_not_fresh_holdout"
       ],
+      "evidence_supplied": 1,
+      "cited_ids": 3,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 5,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.023,
+        "value": 0.024,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 0.052,
+        "value": 0.039,
         "reason": null
       },
       "prompt_tokens": {
@@ -563,7 +661,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "keyword_search"
     },
     {
       "method": "model",
@@ -606,7 +705,16 @@
       "cost_usd": {
         "value": null,
         "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
-      }
+      },
+      "evidence_supplied": 12,
+      "cited_ids": 29,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 5,
+      "duplicate_tasks": 0,
+      "latency_measure": "model_call"
     },
     {
       "method": "kinrecall",
@@ -614,24 +722,32 @@
       "available": true,
       "unavailable_reason": null,
       "decisions": 12,
-      "correct": 9,
-      "tp": 1,
+      "correct": 12,
+      "tp": 3,
       "fp": 0,
-      "fn": 2,
+      "fn": 0,
       "precision": 1.0,
-      "recall": 0.333,
+      "recall": 1.0,
       "errors": 0,
       "error_details": [],
       "flags": [
-        "fresh_at_pr2_freeze"
+        "reused_after_reading"
       ],
+      "evidence_supplied": 12,
+      "cited_ids": 27,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 8,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.809,
+        "value": 1.177,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 1.311,
+        "value": 1.544,
         "reason": null
       },
       "prompt_tokens": {
@@ -649,7 +765,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "upload_to_preview"
     },
     {
       "method": "keyword",
@@ -666,15 +783,23 @@
       "errors": 0,
       "error_details": [],
       "flags": [
-        "fresh_at_pr2_freeze"
+        "reused_after_reading"
       ],
+      "evidence_supplied": 5,
+      "cited_ids": 18,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 8,
+      "duplicate_tasks": 0,
       "latency_samples": 20,
       "latency_median_ms": {
-        "value": 0.022,
+        "value": 0.023,
         "reason": null
       },
       "latency_max_ms": {
-        "value": 0.042,
+        "value": 0.041,
         "reason": null
       },
       "prompt_tokens": {
@@ -692,7 +817,8 @@
       "cost_usd": {
         "value": null,
         "reason": "offline deterministic code; no inference cost"
-      }
+      },
+      "latency_measure": "keyword_search"
     },
     {
       "method": "model",
@@ -735,7 +861,16 @@
       "cost_usd": {
         "value": null,
         "reason": "price per token not configured; set both KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK and KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK"
-      }
+      },
+      "evidence_supplied": 12,
+      "cited_ids": 30,
+      "invalid_rows": 0,
+      "invalid_ids": 0,
+      "cross_family_ids": 0,
+      "cross_family_predictions": 0,
+      "routed_reviews": 8,
+      "duplicate_tasks": 0,
+      "latency_measure": "model_call"
     }
   ],
   "paired": [
@@ -1884,7 +2019,7 @@
           "person_id": "P970",
           "date": "2022-09-18",
           "kind": "record",
-          "text": "Cancelled this week’s HCM appointment due to transport. No long-term plan available."
+          "text": "Cancelled this week\u2019s HCM appointment due to transport. No long-term plan available."
         },
         {
           "doc_id": "D93215",
@@ -4416,15 +4551,14 @@
       "person_id": "P1012",
       "gold_route": "reconcile_active",
       "predictions": {
-        "kinrecall": "missing_evidence",
+        "kinrecall": "reconcile_active",
         "keyword": "missing_evidence",
         "model": "reconcile_active"
       },
       "evidence": {
         "kinrecall": [
           "D91021",
-          "D91022",
-          "D91002"
+          "D91022"
         ],
         "keyword": [],
         "model": [
@@ -4612,52 +4746,17 @@
     {
       "split": "unseen-3",
       "case_id": "V601",
-      "person_id": "P3011",
-      "gold_route": "review_discharge",
-      "predictions": {
-        "kinrecall": "missing_evidence",
-        "keyword": "review_discharge",
-        "model": "review_discharge"
-      },
-      "evidence": {
-        "kinrecall": [
-          "D73011",
-          "D73012",
-          "D73002"
-        ],
-        "keyword": [
-          "D73001",
-          "D73011",
-          "D73012",
-          "D73002"
-        ],
-        "model": [
-          "D73001",
-          "D73011",
-          "D73012"
-        ]
-      },
-      "errors": {
-        "kinrecall": null,
-        "keyword": null,
-        "model": null
-      }
-    },
-    {
-      "split": "unseen-3",
-      "case_id": "V601",
       "person_id": "P3012",
       "gold_route": "reconcile_active",
       "predictions": {
-        "kinrecall": "missing_evidence",
+        "kinrecall": "reconcile_active",
         "keyword": "missing_evidence",
         "model": "reconcile_active"
       },
       "evidence": {
         "kinrecall": [
           "D73021",
-          "D73022",
-          "D73002"
+          "D73022"
         ],
         "keyword": [],
         "model": [
@@ -4796,12 +4895,13 @@
       "person_id": "P3021",
       "gold_route": "review_discharge",
       "predictions": {
-        "kinrecall": "missing_evidence",
+        "kinrecall": "review_discharge",
         "keyword": "missing_evidence",
         "model": "review_discharge"
       },
       "evidence": {
         "kinrecall": [
+          "D74001",
           "D74011",
           "D74012",
           "D74002"
@@ -4908,6 +5008,128 @@
         "kinrecall": null,
         "keyword": null,
         "model": null
+      }
+    }
+  ],
+  "operational": [
+    {
+      "split": "dev",
+      "qualifying_cases": 8,
+      "routed_reviews": 22,
+      "duplicate_tasks": 0,
+      "upload_to_preview_median_ms": {
+        "value": 1.18,
+        "reason": null
+      },
+      "upload_to_preview_max_ms": {
+        "value": 1.671,
+        "reason": null
+      },
+      "cross_family_ids": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      },
+      "cross_family_predictions": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      }
+    },
+    {
+      "split": "challenge",
+      "qualifying_cases": 4,
+      "routed_reviews": 11,
+      "duplicate_tasks": 0,
+      "upload_to_preview_median_ms": {
+        "value": 1.273,
+        "reason": null
+      },
+      "upload_to_preview_max_ms": {
+        "value": 1.915,
+        "reason": null
+      },
+      "cross_family_ids": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      },
+      "cross_family_predictions": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      }
+    },
+    {
+      "split": "unseen",
+      "qualifying_cases": 3,
+      "routed_reviews": 7,
+      "duplicate_tasks": 0,
+      "upload_to_preview_median_ms": {
+        "value": 1.117,
+        "reason": null
+      },
+      "upload_to_preview_max_ms": {
+        "value": 1.74,
+        "reason": null
+      },
+      "cross_family_ids": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      },
+      "cross_family_predictions": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      }
+    },
+    {
+      "split": "fresh",
+      "qualifying_cases": 3,
+      "routed_reviews": 5,
+      "duplicate_tasks": 0,
+      "upload_to_preview_median_ms": {
+        "value": 1.116,
+        "reason": null
+      },
+      "upload_to_preview_max_ms": {
+        "value": 1.83,
+        "reason": null
+      },
+      "cross_family_ids": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      },
+      "cross_family_predictions": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      }
+    },
+    {
+      "split": "unseen-3",
+      "qualifying_cases": 3,
+      "routed_reviews": 8,
+      "duplicate_tasks": 0,
+      "upload_to_preview_median_ms": {
+        "value": 1.177,
+        "reason": null
+      },
+      "upload_to_preview_max_ms": {
+        "value": 1.544,
+        "reason": null
+      },
+      "cross_family_ids": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
+      },
+      "cross_family_predictions": {
+        "kinrecall": 0,
+        "keyword": 0,
+        "model": 0
       }
     }
   ]

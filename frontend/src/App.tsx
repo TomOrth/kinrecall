@@ -45,6 +45,7 @@ export default function App() {
   const [view, setView] = useState<"workbench" | "evaluation">("workbench");
   const { families, refresh: refreshFamilies } = useFamilies();
   const [familyId, setFamilyId] = useState<string>("F17");
+  const [amendmentId, setAmendmentId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -53,7 +54,7 @@ export default function App() {
     personId: null,
     recordId: null,
   });
-  const workbench = useWorkbench(familyId);
+  const workbench = useWorkbench(familyId, amendmentId);
   const record = useRecord(familyId, selection.recordId, workbench.revision);
   const activeFamily = useRef(familyId);
   activeFamily.current = familyId;
@@ -85,6 +86,7 @@ export default function App() {
       : null;
 
   useEffect(() => {
+    setAmendmentId(null);
     setSelection({ personId: null, recordId: null });
   }, [familyId]);
 
@@ -294,6 +296,7 @@ export default function App() {
               void workbench.replaceText(ready.amendment.amendmentId, text);
             }
           }}
+          onSelectAmendment={(id) => setAmendmentId(id)}
           onReplaceRecord={(recordId, text) => {
             void workbench.replaceRecord(recordId, text);
           }}
@@ -315,6 +318,7 @@ type WorkbenchProps = {
   onOpenRecord: (recordId: string) => void;
   onReload: () => Promise<void>;
   onReplaceText: (text: string) => void;
+  onSelectAmendment: (amendmentId: string) => void;
   onReplaceRecord: (recordId: string, text: string) => void;
   onAssign: Parameters<typeof Worklist>[0]["onAssign"];
 };
@@ -328,6 +332,7 @@ function Workbench({
   onOpenRecord,
   onReload,
   onReplaceText,
+  onSelectAmendment,
   onReplaceRecord,
   onAssign,
 }: WorkbenchProps) {
@@ -367,9 +372,11 @@ function Workbench({
       <div className="column column--amendment">
         <AmendmentPane
           amendment={workbench.amendment}
+          amendments={workbench.amendments}
           versions={workbench.versions}
           issues={workbench.preview?.issues ?? []}
           busy={busy}
+          onSelectAmendment={onSelectAmendment}
           onReplaceText={onReplaceText}
         />
       </div>

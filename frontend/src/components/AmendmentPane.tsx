@@ -1,14 +1,21 @@
 import { useState } from "react";
 
-import type { Amendment, RecordVersion, ExtractionIssue } from "../api";
+import type {
+  Amendment,
+  AmendmentMeta,
+  ExtractionIssue,
+  RecordVersion,
+} from "../api";
 import { currentVersionId } from "../workbench";
 import { IssueList } from "./IssueList";
 
 type Props = {
   amendment: Amendment | null;
+  amendments: AmendmentMeta[];
   versions: RecordVersion[];
   issues: ExtractionIssue[];
   busy: boolean;
+  onSelectAmendment: (amendmentId: string) => void;
   onReplaceText: (text: string) => void;
 };
 
@@ -20,9 +27,11 @@ type Props = {
  */
 export function AmendmentPane({
   amendment,
+  amendments,
   versions,
   issues,
   busy,
+  onSelectAmendment,
   onReplaceText,
 }: Props) {
   const [pasting, setPasting] = useState(false);
@@ -51,6 +60,26 @@ export function AmendmentPane({
           {amendment.status}
         </span>
       </header>
+
+      {amendments.length > 1 && (
+        <div className="amendment-switch" data-testid="amendment-selector">
+          <p className="section-label">Amendment under review</p>
+          <div className="versions__list">
+            {amendments.map((entry) => (
+              <button
+                key={entry.amendmentId}
+                type="button"
+                className="version"
+                aria-pressed={entry.amendmentId === amendment.amendmentId}
+                disabled={busy}
+                onClick={() => onSelectAmendment(entry.amendmentId)}
+              >
+                {entry.amendmentId}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="record-meta">
         <span className="mono">{amendment.amendmentId}</span>
