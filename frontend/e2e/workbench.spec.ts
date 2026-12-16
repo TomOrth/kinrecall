@@ -82,6 +82,14 @@ test("a counselor can verify every link and assign the review", async ({ page })
   await expect(page.getByTestId("review-F17-P2-manual_review")).toContainText(
     "not_tested",
   );
+  const current = page.getByTestId("review-F17-P2-manual_review");
+  await expect(current.getByTestId("review-task")).toHaveCount(0);
+  const historical = page.getByTestId("historical-assignments");
+  const kept = historical.getByTestId("review-F17-P2-review_discharge");
+  await expect(kept).toBeVisible();
+  await expect(kept.getByTestId("review-task")).toContainText(
+    "Inherited heart service",
+  );
   await recordVersions.getByRole("button", { name: "As stored · negative" }).click();
   await expect(
     page.getByTestId("review-F17-P2-review_discharge").getByTestId("route-label"),

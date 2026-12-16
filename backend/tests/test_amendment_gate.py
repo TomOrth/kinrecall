@@ -25,12 +25,13 @@ from app.extraction_fixtures import (
     CONFLICTING_REPORT_AMENDMENT,
     DATABASE_UPDATE_AMENDMENT,
     HYPOTHETICAL_AMENDMENT,
+    MISSING_REPORT_REFERENCE_AMENDMENT,
     PRIOR_CLASSIFICATION_AMENDMENT,
     SILENT_R1,
     UNREFERENCED_REPORT_AMENDMENT,
     FixtureExtractor,
 )
-from app.review import gate_amendment
+from app.review import gate_amendment, preview_amendment
 from app.seed_data import DEMO_LABORATORY, F71_LEAKAGE_MARKER, OTHER_LABORATORY
 
 AMENDMENT_A1 = "A1"
@@ -141,6 +142,25 @@ def test_a_report_reference_no_quote_states_cannot_qualify(
     assert verdict.status == "outside_trigger"
     assert verdict.reason == "unsupported_evidence"
     assert "names_report_id" in (verdict.detail or "")
+
+
+def test_an_amendment_with_no_report_reference_cannot_qualify(
+    connection, replace_amendment
+):
+    """Stored metadata names R1, but the letter itself names no report."""
+    replace_amendment(AMENDMENT_A1, MISSING_REPORT_REFERENCE_AMENDMENT)
+
+    verdict = gate(connection)
+
+    assert verdict.status == "outside_trigger", (
+        "a missing report reference must not match the stored row's report"
+    )
+    assert verdict.reason == "unsupported_evidence"
+    assert "names_report_id" in (verdict.detail or "")
+    preview = preview_amendment(
+        connection, amendment_id=AMENDMENT_A1, family_id=FAMILY_F17
+    )
+    assert preview.reviews == [], "no relative is routed without a proven reference"
 
 
 # --- agreement the gate requires --------------------------------------------

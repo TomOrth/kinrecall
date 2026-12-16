@@ -330,7 +330,9 @@ def test_an_assigned_review_survives_input_that_no_longer_routes_it(
 
     routes = {review.route: review for review in maya}
     assert routes["missing_evidence"].task_id is None
+    assert routes["missing_evidence"].historical is False
     assert routes["review_discharge"].task_id == task_id
+    assert routes["review_discharge"].historical is True
     assert routes["review_discharge"].citations == ["R1", "R2", "R3", "A1"]
 
 

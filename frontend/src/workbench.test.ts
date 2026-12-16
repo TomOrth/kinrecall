@@ -8,9 +8,14 @@ import type {
 } from "./api";
 import { splitQuotes } from "./components/EvidencePane";
 import {
+  currentReviews,
   currentVersionId,
   defaultPersonId,
+  historicalReviews,
+  reviewByPerson,
   sourcePersonId,
+  taskByKey,
+  taskKey,
   timelineFor,
   treeLayout,
   type Workbench,
@@ -78,6 +83,7 @@ const maya: PersonReview = {
   reason: "the record states the finding was absent",
   citations: ["R1", "R2", "R3", "A1"],
   taskId: null,
+  historical: false,
 };
 
 function workbench(): Workbench {
@@ -192,6 +198,64 @@ describe("timeline", () => {
 
     expect(entries.map((entry) => entry.recordId)).toEqual(["R2", "R3", "A1"]);
     expect(entries.map((entry) => entry.cited)).toEqual([true, false, false]);
+  });
+});
+
+describe("current routes and kept assignments", () => {
+  it("keeps the current recommendation separate from a historical assignment", () => {
+    const current: PersonReview = {
+      personId: "F17-P2",
+      route: "manual_review",
+      reason: "the stored result says not_tested",
+      citations: ["R1", "R2", "R3"],
+      taskId: null,
+      historical: false,
+    };
+    const historical: PersonReview = {
+      ...maya,
+      taskId: "A1-F17-P2-review_discharge",
+      historical: true,
+    };
+    const preview = {
+      amendmentId: "A1",
+      familyId: "F17",
+      gate: null,
+      reviews: [current, historical],
+      issues: [],
+    };
+
+    expect(currentReviews(preview)).toEqual([current]);
+    expect(historicalReviews(preview)).toEqual([historical]);
+    expect(reviewByPerson(preview).get("F17-P2")).toEqual(current);
+  });
+
+  it("keys tasks by amendment, person and review type", () => {
+    const task = {
+      taskId: "A1-F17-P2-review_discharge",
+      familyId: "F17",
+      amendmentId: "A1",
+      personId: "F17-P2",
+      reviewType: "review_discharge" as const,
+      owner: "Inherited heart service",
+      reviewer: "Demo counselor",
+      decision: "assign" as const,
+      sourceRefs: ["R1", "R2", "R3", "A1"],
+      evidence: [],
+      createdAt: "2026-12-15T10:00:00+00:00",
+      updatedAt: "2026-12-15T10:00:00+00:00",
+      history: [],
+    };
+    const other = {
+      ...task,
+      taskId: "A1-F17-P2-manual_review",
+      reviewType: "manual_review" as const,
+    };
+
+    const tasks = taskByKey([task, other]);
+
+    expect(tasks.get(taskKey("A1", "F17-P2", "review_discharge"))).toEqual(task);
+    expect(tasks.get(taskKey("A1", "F17-P2", "manual_review"))).toEqual(other);
+    expect(tasks.get(taskKey("A2", "F17-P2", "review_discharge"))).toBeUndefined();
   });
 });
 

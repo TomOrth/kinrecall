@@ -152,7 +152,7 @@ The gate reads typed facts, never the prose a second time. A check per question 
 | Check | Reason when it answers |
 | --- | --- |
 | The amendment states a variant, a prior classification and a revised one | `incomplete_extraction` |
-| Extraction and the stored row agree on the report, and a surviving quote states that reference | `conflicting_identity`, `unsupported_evidence` |
+| Extraction and the stored row agree on the report, the letter states that reference, and a surviving quote states it | `conflicting_identity`, `unsupported_evidence` |
 | The amendment is dated after the report | `chronology_mismatch` |
 | One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
 | The amendment revises the finding the report states | `finding_mismatch` |
@@ -160,7 +160,7 @@ The gate reads typed facts, never the prose a second time. A check per question 
 | A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
 | The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
 
-A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. The gate also reads extraction's issues: a letter that names a different report than the stored row, or a report reference no quote states, cannot qualify, so an unproven match never opens a worklist. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
+A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. The gate also reads extraction's issues: a letter that names a different report than the stored row, states no report reference, or gives a report reference no quote states, cannot qualify, so an unproven match never opens a worklist. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
 
 `backend/app/domain.py` defines the typed event layer in Pydantic. `ClinicalEvent` carries the facts extracted from one report and `AmendmentEvent` carries the finding an amendment revises with both classifications. `EvidenceRef` points at a verbatim quote in a stored document, with the character span the app highlights. An event that asserts a clinical claim without an evidence reference fails validation.
 
