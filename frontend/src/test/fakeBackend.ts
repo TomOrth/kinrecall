@@ -277,7 +277,15 @@ type Task = {
 export type FakeBackend = {
   fetch: typeof fetch;
   calls: { method: string; path: string; body: string | null }[];
-  state: { amendmentText: string; tasks: Task[] };
+  state: {
+    amendmentText: string;
+    reports: Record<string, string>;
+    tasks: Task[];
+    families: string[];
+    bundles: Record<string, Record<string, unknown>>;
+  };
+  /** Hold the next matching request until the returned release is called. */
+  hold: (method: string, path: string) => { release: () => void };
 };
 
 const EVAL_REPORT = {
@@ -477,6 +485,27 @@ export function createFakeBackend(): FakeBackend {
     bundles: {} as Record<string, Record<string, unknown>>,
   };
   const calls: { method: string; path: string; body: string | null }[] = [];
+  const holds: {
+    method: string;
+    path: string;
+    wait: Promise<void>;
+    release: () => void;
+  }[] = [];
+
+  const hold = (method: string, path: string) => {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const entry = {
+      method: method.toUpperCase(),
+      path,
+      wait,
+      release: () => release(),
+    };
+    holds.push(entry);
+    return { release: entry.release };
+  };
 
   const mayaRoute = () => {
     if (state.reports.R2 === DECLINED_R2) {
@@ -508,21 +537,8 @@ export function createFakeBackend(): FakeBackend {
     return ROUTED["F17-P2"];
   };
 
-  const qualified = () => ({
-    gate: {
-      amendment_id: "A1",
-      status: "qualifies",
-      reason: null,
-      detail: null,
-      amendment_finding: "V17",
-      report_finding: "V17",
-      amendment_previous_classification: "likely pathogenic",
-      amendment_revised_classification: "variant of uncertain significance",
-      report_classification: "likely pathogenic",
-      amendment_laboratory: "LAB-HCM-01",
-      report_laboratory: "LAB-HCM-01",
-    },
-    reviews: Object.entries(ROUTED).map(([personId, routed]) => {
+  const qualified = () => {
+    const current = Object.entries(ROUTED).map(([personId, routed]) => {
       const effective = personId === "F17-P2" ? mayaRoute() : routed;
       return {
         person_id: personId,
@@ -530,11 +546,50 @@ export function createFakeBackend(): FakeBackend {
         reason: effective.reason,
         citations: effective.citations,
         task_id:
-          state.tasks.find((task) => task.person_id === personId)?.task_id ?? null,
+          state.tasks.find(
+            (task) =>
+              task.person_id === personId &&
+              task.review_type === effective.route,
+          )?.task_id ?? null,
+        historical: false,
       };
-    }),
-    issues: [],
-  });
+    });
+    const routedKeys = new Set(
+      current.map((review) => `${review.person_id}:${review.route}`),
+    );
+    const historical = state.tasks
+      .filter(
+        (task) =>
+          !routedKeys.has(`${task.person_id}:${task.review_type}`),
+      )
+      .map((task) => ({
+        person_id: task.person_id,
+        route: task.review_type,
+        reason:
+          "an assigned review for this relative stays open; the current input " +
+          "no longer routes it this way",
+        citations: task.source_refs,
+        task_id: task.task_id,
+        historical: true,
+      }));
+    return {
+      gate: {
+        amendment_id: "A1",
+        status: "qualifies",
+        reason: null,
+        detail: null,
+        amendment_finding: "V17",
+        report_finding: "V17",
+        amendment_previous_classification: "likely pathogenic",
+        amendment_revised_classification: "variant of uncertain significance",
+        report_classification: "likely pathogenic",
+        amendment_laboratory: "LAB-HCM-01",
+        report_laboratory: "LAB-HCM-01",
+      },
+      reviews: [...current, ...historical],
+      issues: [],
+    };
+  };
 
   const mismatched = () => ({
     gate: {
@@ -558,6 +613,7 @@ export function createFakeBackend(): FakeBackend {
         "longer routes it this way",
       citations: task.source_refs,
       task_id: task.task_id,
+      historical: true,
     })),
     issues: [],
   });
@@ -646,6 +702,14 @@ export function createFakeBackend(): FakeBackend {
     const body = typeof init?.body === "string" ? init.body : null;
     calls.push({ method, path, body });
 
+    const heldIndex = holds.findIndex(
+      (entry) => entry.method === method && entry.path === path,
+    );
+    if (heldIndex >= 0) {
+      const [held] = holds.splice(heldIndex, 1);
+      await held.wait;
+    }
+
     if (path === "/api/eval/report") {
       return json(EVAL_REPORT);
     }
@@ -685,9 +749,11 @@ export function createFakeBackend(): FakeBackend {
         ...person,
         family_id: family,
       }));
-      const documents = (uploaded.documents as Record<string, string>[]).map(
-        (document) => ({ ...document, family_id: family }),
-      );
+      const documentRows = uploaded.documents as Record<string, string>[];
+      const documents = documentRows.map((document) => ({
+        ...document,
+        family_id: family,
+      }));
       const amendmentRows = uploaded.amendments as Record<string, string>[];
       const amendments = amendmentRows.map((amendment) => ({
         ...amendment,
@@ -709,6 +775,31 @@ export function createFakeBackend(): FakeBackend {
         return json(amendments[0]);
       }
       if (path === `/api/families/${family}/reviews` && method === "GET") {
+        return json([]);
+      }
+      const uploadedRecord =
+        /^\/api\/families\/([^/]+)\/records\/([^/]+)\/evidence$/.exec(path);
+      if (uploadedRecord !== null && uploadedRecord[1] === family) {
+        const document = documentRows.find(
+          (entry) => entry.document_id === uploadedRecord[2],
+        );
+        if (document !== undefined) {
+          return json({
+            record_id: document.document_id,
+            record_kind: "report",
+            document_type: document.document_type,
+            record_date: document.document_date,
+            person_id: document.person_id,
+            laboratory_id: document.laboratory_id ?? null,
+            text: document.original_text,
+            quotes: [],
+            issues: [],
+          });
+        }
+      }
+      const uploadedVersions =
+        /^\/api\/families\/([^/]+)\/documents\/([^/]+)\/versions$/.exec(path);
+      if (uploadedVersions !== null && uploadedVersions[1] === family) {
         return json([]);
       }
     }
@@ -798,11 +889,16 @@ export function createFakeBackend(): FakeBackend {
     }
     if (path === "/api/families/F17/reviews" && method === "POST") {
       const sent = JSON.parse(body ?? "{}");
-      const citations =
-        ROUTED[String(sent.person_id)]?.citations ?? [];
+      const personId = String(sent.person_id);
+      const routed = personId === "F17-P2" ? mayaRoute() : ROUTED[personId];
       const existing = state.tasks.find(
-        (task) => task.person_id === sent.person_id,
+        (task) =>
+          task.person_id === personId &&
+          task.review_type === sent.review_type,
       );
+      const citations =
+        existing?.source_refs ??
+        (routed?.route === sent.review_type ? routed.citations : []);
       const recordedAt = "2026-12-15T10:00:00+00:00";
       if (existing !== undefined) {
         existing.decision = sent.decision;
@@ -877,5 +973,5 @@ export function createFakeBackend(): FakeBackend {
     return json({ code: "not_found", detail: `no fake route for ${method} ${path}` }, 404);
   }) as typeof fetch;
 
-  return { fetch: fetchImpl, calls, state };
+  return { fetch: fetchImpl, calls, state, hold };
 }

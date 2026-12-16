@@ -75,40 +75,81 @@ export function useWorkbench(familyId: string) {
   //: Bumped after every write, so a reader of a written record re-reads it.
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
+  //: The family currently on screen. A callback captured for an earlier
+  //: family checks this before applying anything, so a late write or read
+  //: can never put another family's records under the selected family.
+  const activeFamily = useRef(familyId);
+  activeFamily.current = familyId;
+  //: Invalidates writes and refreshes still in flight when the family changes.
+  const operations = useRef(0);
 
   const reload = useCallback(async () => {
+    const requestedFamily = familyId;
     const current = ++generation.current;
     try {
-      const workbench = await readWorkbench(familyId);
-      if (current === generation.current) setState({ kind: "ready", workbench });
+      const workbench = await readWorkbench(requestedFamily);
+      if (
+        current === generation.current &&
+        activeFamily.current === requestedFamily &&
+        workbench.familyId === requestedFamily
+      ) {
+        setState({ kind: "ready", workbench });
+      }
     } catch (failure) {
-      if (current === generation.current) {
+      if (
+        current === generation.current &&
+        activeFamily.current === requestedFamily
+      ) {
         setState({ kind: "unavailable", message: messageOf(failure) });
       }
     }
   }, [familyId]);
 
   useEffect(() => {
+    operations.current += 1;
     setState({ kind: "loading" });
     setError(null);
+    setBusy(false);
     void reload();
   }, [reload]);
 
+  const refresh = useCallback(async () => {
+    const requestedFamily = familyId;
+    await reload();
+    if (activeFamily.current !== requestedFamily) return;
+    // Bump the revision even when the family ID did not change, so a record
+    // pane re-reads its evidence after a reimport.
+    setRevision((count) => count + 1);
+  }, [familyId, reload]);
+
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
+      const requestedFamily = familyId;
+      const token = operations.current;
       setBusy(true);
       setError(null);
       try {
         await action();
+        if (activeFamily.current !== requestedFamily) return;
+        // A write can finish after the counselor switched away and back. The
+        // family is active again, so reload it to show what the write stored.
         await reload();
+        if (activeFamily.current !== requestedFamily) return;
         setRevision((count) => count + 1);
       } catch (failure) {
-        setError(messageOf(failure));
+        if (activeFamily.current === requestedFamily) {
+          setError(messageOf(failure));
+        }
       } finally {
-        setBusy(false);
+        if (
+          token === operations.current &&
+          activeFamily.current === requestedFamily
+        ) {
+          setBusy(false);
+        }
       }
     },
-    [reload],
+    [familyId, reload],
   );
 
   const replaceText = useCallback(
@@ -134,6 +175,7 @@ export function useWorkbench(familyId: string) {
     busy,
     revision,
     reload,
+    refresh,
     replaceText,
     replaceRecord,
     assign,
@@ -171,26 +213,39 @@ export function useRecord(
   const [state, setState] = useState<EvidenceState>({ kind: "idle" });
   const [versions, setVersions] = useState<RecordVersion[]>([]);
   const generation = useRef(0);
+  const activeFamily = useRef(familyId);
+  activeFamily.current = familyId;
 
   useEffect(() => {
+    const current = ++generation.current;
     if (recordId === null) {
       setState({ kind: "idle" });
       setVersions([]);
       return;
     }
-    const current = ++generation.current;
+    const requestedFamily = familyId;
     setState({ kind: "loading" });
     Promise.all([
-      fetchEvidence(familyId, recordId),
-      fetchRecordVersions(familyId, recordId),
+      fetchEvidence(requestedFamily, recordId),
+      fetchRecordVersions(requestedFamily, recordId),
     ])
       .then(([evidence, recordVersions]) => {
-        if (current !== generation.current) return;
+        if (
+          current !== generation.current ||
+          activeFamily.current !== requestedFamily
+        ) {
+          return;
+        }
         setState({ kind: "ready", evidence });
         setVersions(recordVersions);
       })
       .catch((failure: unknown) => {
-        if (current !== generation.current) return;
+        if (
+          current !== generation.current ||
+          activeFamily.current !== requestedFamily
+        ) {
+          return;
+        }
         setState({ kind: "failed", message: messageOf(failure) });
         setVersions([]);
       });

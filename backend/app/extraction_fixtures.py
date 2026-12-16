@@ -104,6 +104,14 @@ UNREFERENCED_REPORT_AMENDMENT = (
     "variant of uncertain significance. This replaces the classification issued "
     "2019-03-05."
 )
+#: A revision whose stored row names R1 and whose letter never states which
+#: report it revises. The adapter reports no report reference at all, so
+#: extraction raises `missing_field` for names_report_id.
+MISSING_REPORT_REFERENCE_AMENDMENT = (
+    "MYBPC3 finding V17 is revised from likely pathogenic to a variant of "
+    "uncertain significance for family F17, replacing the classification issued "
+    "2019-03-05."
+)
 #: A clinic note stating that HCM surveillance resumed. The seeded R5 carries
 #: this wording; `fixture_key("R8", RESUMED_SURVEILLANCE_NOTE)` lets a test
 #: file the same note under another record ID.
@@ -317,6 +325,12 @@ FIXTURE_DRAFTS: dict[FixtureKey, ExtractionDraft] = {
             "For family F17, MYBPC3 finding V17 is revised from likely "
             "pathogenic to a variant of uncertain significance."
         ],
+    ),
+    fixture_key("A1", MISSING_REPORT_REFERENCE_AMENDMENT): ExtractionDraft(
+        variant_key="V17",
+        previous_classification="likely pathogenic",
+        revised_classification="variant of uncertain significance",
+        quotes=[MISSING_REPORT_REFERENCE_AMENDMENT],
     ),
     fixture_key("R1", SILENT_R1): ExtractionDraft(
         variant_key="V17",

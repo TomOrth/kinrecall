@@ -20,8 +20,9 @@ import {
   documentById,
   personById,
   reviewByPerson,
+  reviewForPerson,
   sourcePersonId,
-  taskByPerson,
+  taskByKey,
   timelineFor,
   treeLayout,
   type Selection,
@@ -54,6 +55,8 @@ export default function App() {
   });
   const workbench = useWorkbench(familyId);
   const record = useRecord(familyId, selection.recordId, workbench.revision);
+  const activeFamily = useRef(familyId);
+  activeFamily.current = familyId;
 
   useEffect(() => {
     let active = true;
@@ -75,7 +78,11 @@ export default function App() {
     };
   }, []);
 
-  const ready = workbench.state.kind === "ready" ? workbench.state.workbench : null;
+  const ready =
+    workbench.state.kind === "ready" &&
+    workbench.state.workbench.familyId === familyId
+      ? workbench.state.workbench
+      : null;
 
   useEffect(() => {
     setSelection({ personId: null, recordId: null });
@@ -89,12 +96,25 @@ export default function App() {
   }, [families, familyId]);
 
   const loadFamilyFile = async (file: File) => {
+    const startedFamily = activeFamily.current;
     setUploading(true);
     setUploadError(null);
     try {
       const uploaded = await uploadFamilyBundle(await file.text());
       await refreshFamilies();
-      setFamilyId(uploaded);
+      if (activeFamily.current !== startedFamily) {
+        // The counselor moved to another family while the upload was in
+        // flight. Keep their selection; the refreshed roster still lists the
+        // imported family.
+        return;
+      }
+      if (uploaded === activeFamily.current) {
+        // The ID is unchanged, so the family effect will not run. Reload the
+        // workbench and re-read any selected evidence explicitly.
+        await workbench.refresh();
+      } else {
+        setFamilyId(uploaded);
+      }
     } catch (failure) {
       setUploadError(messageOf(failure));
     } finally {
@@ -113,14 +133,14 @@ export default function App() {
         return current;
       }
       const personId = defaultPersonId(ready, source);
-      const review = reviewByPerson(ready.preview).get(personId ?? "");
+      const review = reviewForPerson(ready.preview, personId);
       return { personId, recordId: review?.citations[0] ?? null };
     });
   }, [ready]);
 
   const selectPerson = (person: Person) => {
     if (ready === null) return;
-    const review = reviewByPerson(ready.preview).get(person.personId);
+    const review = reviewForPerson(ready.preview, person.personId);
     const own = ready.documents.find(
       (document) => document.personId === person.personId,
     );
@@ -246,7 +266,9 @@ export default function App() {
         </p>
       )}
 
-      {view === "workbench" && workbench.state.kind === "loading" && (
+      {view === "workbench" &&
+        (workbench.state.kind === "loading" ||
+          (workbench.state.kind === "ready" && ready === null)) && (
         <p className="banner" data-testid="loading">
           Loading the {familyId} roster
         </p>
@@ -312,13 +334,15 @@ function Workbench({
   const people = personById(workbench.roster);
   const documents = documentById(workbench.documents);
   const routes = reviewByPerson(workbench.preview);
-  const tasks = taskByPerson(workbench.tasks);
+  const tasks = taskByKey(workbench.tasks);
   const source = sourcePersonId(workbench.documents, workbench.amendment);
   const layout = treeLayout(workbench.roster, routes, source);
   const selectedPerson =
     selection.personId === null ? null : people.get(selection.personId) ?? null;
-  const selectedReview: PersonReview | undefined =
-    selection.personId === null ? undefined : routes.get(selection.personId);
+  const selectedReview: PersonReview | undefined = reviewForPerson(
+    workbench.preview,
+    selection.personId,
+  );
   const entries = timelineFor(
     workbench.documents,
     selection.personId,

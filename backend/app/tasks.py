@@ -397,6 +397,7 @@ def attach_assignments(
                 ),
                 citations=json.loads(row["source_refs"]),
                 task_id=row["task_id"],
+                historical=True,
             )
         )
     return assigned

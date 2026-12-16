@@ -3,12 +3,13 @@ import { useState } from "react";
 import type {
   AssignmentBody,
   Person,
+  PersonReview,
   Preview,
   ReviewDecision,
   ReviewTask,
 } from "../api";
 import { DECISIONS } from "../api";
-import { ROUTE_LABELS } from "../workbench";
+import { ROUTE_LABELS, taskKey } from "../workbench";
 
 const DECISION_LABELS: Record<ReviewDecision, string> = {
   assign: "Assign to owner",
@@ -55,13 +56,104 @@ export function Worklist({
 }: Props) {
   const [assigning, setAssigning] = useState<string | null>(null);
   const reviews = preview?.reviews ?? [];
+  const current = reviews.filter((review) => !review.historical);
+  const historical = reviews.filter((review) => review.historical);
+  const peopleCount = new Set(reviews.map((review) => review.personId)).size;
+
+  const renderReview = (review: PersonReview) => {
+    const key = `${review.personId}-${review.route}`;
+    const person = people.get(review.personId);
+    const task =
+      amendmentId === null
+        ? undefined
+        : tasks.get(taskKey(amendmentId, review.personId, review.route));
+    const open = assigning === key;
+    return (
+      <li key={key}>
+        <article
+          className="review"
+          data-route={review.route}
+          data-historical={review.historical ? "true" : "false"}
+          data-testid={`review-${key}`}
+          data-selected={
+            review.personId === selectedPersonId ? "true" : "false"
+          }
+        >
+          <header className="review__header">
+            <button
+              type="button"
+              className="review__name"
+              onClick={() => onSelectPerson(review.personId)}
+            >
+              {person?.displayName ?? review.personId}
+            </button>
+            <span className="chip" data-testid="route-label">
+              {ROUTE_LABELS[review.route]}
+            </span>
+          </header>
+          <p className="review__reason" data-testid="review-reason">
+            {review.reason}
+          </p>
+          <div className="review__citations">
+            <span className="section-label">Sources</span>
+            {review.citations.map((citation) => (
+              <button
+                key={citation}
+                type="button"
+                className="citation"
+                onClick={() => onOpenRecord(citation)}
+              >
+                {citation}
+              </button>
+            ))}
+          </div>
+          <footer className="review__footer">
+            {task !== undefined && (
+              <p className="review__task" data-testid="review-task">
+                {taskSummary(task.decision, task.owner)}
+              </p>
+            )}
+            {!open && (
+              <button
+                type="button"
+                className={task === undefined ? "button button--small" : "link"}
+                onClick={() => setAssigning(key)}
+                disabled={amendmentId === null}
+              >
+                {task === undefined ? "Assign review" : "Change decision"}
+              </button>
+            )}
+          </footer>
+          {open && amendmentId !== null && (
+            <AssignmentForm
+              formId={`assign-${key}`}
+              defaultReviewer={task?.reviewer ?? "Demo counselor"}
+              defaultOwner={task?.owner ?? "Inherited heart service"}
+              defaultDecision={task?.decision ?? "assign"}
+              busy={busy}
+              onSubmit={(values) => {
+                onAssign({
+                  amendmentId,
+                  personId: review.personId,
+                  reviewType: review.route,
+                  ...values,
+                });
+                setAssigning(null);
+              }}
+              onCancel={() => setAssigning(null)}
+            />
+          )}
+        </article>
+      </li>
+    );
+  };
 
   return (
     <section className="worklist" aria-labelledby="worklist-heading">
       <header className="pane__header">
         <h2 id="worklist-heading">Worklist</h2>
         <span className="chip chip--quiet" data-testid="worklist-count">
-          {reviews.length} {reviews.length === 1 ? "relative" : "relatives"}
+          {peopleCount} {peopleCount === 1 ? "relative" : "relatives"}
         </span>
       </header>
 
@@ -93,92 +185,27 @@ export function Worklist({
         </p>
       )}
 
-      <ul className="reviews">
-        {reviews.map((review) => {
-          const person = people.get(review.personId);
-          const task = tasks.get(review.personId);
-          const open = assigning === review.personId;
-          return (
-            <li key={`${review.personId}-${review.route}`}>
-              <article
-                className="review"
-                data-route={review.route}
-                data-testid={`review-${review.personId}-${review.route}`}
-                data-selected={
-                  review.personId === selectedPersonId ? "true" : "false"
-                }
-              >
-                <header className="review__header">
-                  <button
-                    type="button"
-                    className="review__name"
-                    onClick={() => onSelectPerson(review.personId)}
-                  >
-                    {person?.displayName ?? review.personId}
-                  </button>
-                  <span className="chip" data-testid="route-label">
-                    {ROUTE_LABELS[review.route]}
-                  </span>
-                </header>
-                <p className="review__reason" data-testid="review-reason">
-                  {review.reason}
-                </p>
-                <div className="review__citations">
-                  <span className="section-label">Sources</span>
-                  {review.citations.map((citation) => (
-                    <button
-                      key={citation}
-                      type="button"
-                      className="citation"
-                      onClick={() => onOpenRecord(citation)}
-                    >
-                      {citation}
-                    </button>
-                  ))}
-                </div>
-                <footer className="review__footer">
-                  {task !== undefined && (
-                    <p className="review__task" data-testid="review-task">
-                      {taskSummary(task.decision, task.owner)}
-                    </p>
-                  )}
-                  {!open && (
-                    <button
-                      type="button"
-                      className={
-                        task === undefined ? "button button--small" : "link"
-                      }
-                      onClick={() => setAssigning(review.personId)}
-                      disabled={amendmentId === null}
-                    >
-                      {task === undefined ? "Assign review" : "Change decision"}
-                    </button>
-                  )}
-                </footer>
-                {open && amendmentId !== null && (
-                  <AssignmentForm
-                    formId={`assign-${review.personId}`}
-                    defaultReviewer={task?.reviewer ?? "Demo counselor"}
-                    defaultOwner={task?.owner ?? "Inherited heart service"}
-                    defaultDecision={task?.decision ?? "assign"}
-                    busy={busy}
-                    onSubmit={(values) => {
-                      onAssign({
-                        amendmentId,
-                        personId: review.personId,
-                        reviewType: review.route,
-                        ...values,
-                      });
-                      setAssigning(null);
-                    }}
-                    onCancel={() => setAssigning(null)}
-                  />
-                )}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      {current.length > 0 && (
+        <ul className="reviews">{current.map(renderReview)}</ul>
+      )}
+
+      {historical.length > 0 && (
+        <section
+          className="worklist__historical"
+          data-testid="historical-assignments"
+          aria-labelledby="historical-heading"
+        >
+          <header className="pane__header">
+            <h3 id="historical-heading">Earlier assignments</h3>
+            <span className="chip chip--quiet">Kept open</span>
+          </header>
+          <p className="empty">
+            Assigned under an earlier input and kept visible next to the
+            current recommendation.
+          </p>
+          <ul className="reviews">{historical.map(renderReview)}</ul>
+        </section>
+      )}
     </section>
   );
 }

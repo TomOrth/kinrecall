@@ -24,8 +24,9 @@ Extraction's issues are inputs too. The event carries the report reference
 from the stored row, so a letter that names another report would otherwise
 be matched against the row's report. Check 2 reads the issues extraction
 raised about that reference and blocks qualification when the letter and the
-row disagree (`conflicting_identity`) or no surviving quote states the
-reference (`unsupported_evidence`).
+row disagree (`conflicting_identity`), the letter states no reference
+(`missing_field`), or no surviving quote states the reference
+(`unsupported_evidence`).
 
 A letter that only muses ("if V17 were reclassified"), or only reports a
 public database entry, states no completed revision of the laboratory's own
@@ -79,8 +80,9 @@ from app.tasks import (
 #: chronology_mismatch          the amendment is not dated after the report
 #: conflicting_identity         extraction and the stored row name different
 #:                              reports, so the gate would match the wrong one
-#: unsupported_evidence         no surviving quote states the report reference,
-#:                              so the match rests on metadata alone
+#: unsupported_evidence         the letter states no report reference, or no
+#:                              surviving quote states it, so the match rests on
+#:                              metadata alone
 #: incomplete_extraction        the typed event lacks a fact the gate needs
 GateReason = Literal[
     "finding_mismatch",
@@ -153,12 +155,14 @@ class GateFacts:
 
 
 #: Extraction issues about the report reference that stop automatic
-#: qualification, and the reason each one reports. Both mean the gate cannot
+#: qualification, and the reason each one reports. Each means the gate cannot
 #: show the amendment revises the report the stored row names: the letter and
-#: the row disagree (`ambiguous`), or no surviving quote states the reference
+#: the row disagree (`ambiguous`), the letter states no reference at all
+#: (`missing_field`), or no surviving quote states the reference
 #: (`unsupported_claim`), so the match would rest on metadata alone.
 REFERENCE_ISSUES: dict[str, GateReason] = {
     "ambiguous": "conflicting_identity",
+    "missing_field": "unsupported_evidence",
     "unsupported_claim": "unsupported_evidence",
 }
 

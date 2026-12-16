@@ -143,6 +143,8 @@ export type PersonReview = {
   reason: string;
   citations: string[];
   taskId: string | null;
+  /** A stored assignment the current input no longer routes. */
+  historical: boolean;
 };
 
 export type Preview = {
@@ -432,12 +434,17 @@ function parseGate(value: unknown): AmendmentGate {
 
 function parseReview(value: unknown): PersonReview {
   const source = asRecord(value, "review");
+  const historical = source.historical;
+  if (historical !== undefined && typeof historical !== "boolean") {
+    invalid("review");
+  }
   return {
     personId: asString(source, "person_id", "review"),
     route: asOneOf(source.route, ROUTES, "review"),
     reason: asString(source, "reason", "review"),
     citations: asStringArray(source.citations, "review"),
     taskId: asNullableString(source, "task_id", "review"),
+    historical: historical ?? false,
   };
 }
 

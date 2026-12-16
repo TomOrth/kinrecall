@@ -58,6 +58,10 @@ class PersonReview(BaseModel):
     citations: list[str]
     #: Set when this person already has an assignment for this amendment.
     task_id: str | None = None
+    #: True when this is a stored assignment the current input no longer
+    #: routes. It stays visible next to the current recommendation, never
+    #: replaces it.
+    historical: bool = False
 
 
 @dataclass(frozen=True)

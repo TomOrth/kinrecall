@@ -118,14 +118,50 @@ export function sourcePersonId(
   );
 }
 
+export function currentReviews(preview: Preview | null): PersonReview[] {
+  return (preview?.reviews ?? []).filter((review) => !review.historical);
+}
+
+export function historicalReviews(preview: Preview | null): PersonReview[] {
+  return (preview?.reviews ?? []).filter((review) => review.historical);
+}
+
 export function reviewByPerson(preview: Preview | null): Map<string, PersonReview> {
   return new Map(
-    (preview?.reviews ?? []).map((review) => [review.personId, review]),
+    currentReviews(preview).map((review) => [review.personId, review]),
   );
 }
 
-export function taskByPerson(tasks: ReviewTask[]): Map<string, ReviewTask> {
-  return new Map(tasks.map((task) => [task.personId, task]));
+/** One person's current recommendation, or their kept assignment if none. */
+export function reviewForPerson(
+  preview: Preview | null,
+  personId: string | null,
+): PersonReview | undefined {
+  if (personId === null) return undefined;
+  const reviews = preview?.reviews ?? [];
+  return (
+    reviews.find(
+      (review) => review.personId === personId && !review.historical,
+    ) ??
+    reviews.find((review) => review.personId === personId)
+  );
+}
+
+export function taskKey(
+  amendmentId: string,
+  personId: string,
+  reviewType: Route,
+): string {
+  return `${amendmentId}\u0000${personId}\u0000${reviewType}`;
+}
+
+export function taskByKey(tasks: ReviewTask[]): Map<string, ReviewTask> {
+  return new Map(
+    tasks.map((task) => [
+      taskKey(task.amendmentId, task.personId, task.reviewType),
+      task,
+    ]),
+  );
 }
 
 /**
@@ -257,7 +293,9 @@ export function defaultPersonId(
   workbench: Workbench,
   sourceId: string | null,
 ): string | null {
-  const routed = workbench.preview?.reviews[0]?.personId;
+  const routed =
+    currentReviews(workbench.preview)[0]?.personId ??
+    workbench.preview?.reviews[0]?.personId;
   if (routed !== undefined) return routed;
   return (
     workbench.roster.people.find((person) => person.personId !== sourceId)
