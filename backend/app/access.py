@@ -59,6 +59,17 @@ class RecordNotFound(AccessError):
     status_code = 404
 
 
+class InvalidBundle(AccessError):
+    """An uploaded family bundle the roster cannot hold as it stands.
+
+    Nothing was written. The message names the row that failed, so the sender
+    can fix the bundle and retry.
+    """
+
+    code = "invalid_bundle"
+    status_code = 400
+
+
 class Person(BaseModel):
     person_id: str
     family_id: str

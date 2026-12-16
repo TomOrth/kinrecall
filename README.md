@@ -106,7 +106,25 @@ The demo replays the same amendment three ways. `As issued · V17` qualifies. `S
 
 Two stored records can be replayed too, from `Demo input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Loading `No reason documented` for R3 makes it `Request evidence` with the missing reason still on the card. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
 
-Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it.
+Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it. The family switch lists every family the roster holds, and **Load family data** uploads a bundle as a new one.
+
+## Upload a family
+
+One bundle is one family: the people, the explicit roster edges, the stored documents and the amendments, with the family ID stated once at the top. The export route returns this shape and the import route accepts it, so a downloaded family can be uploaded again unchanged.
+
+```json
+{
+  "family_id": "F99",
+  "people": [{"person_id": "F99-P1", "display_name": "Parent"}],
+  "links": [{"person_id": "F99-P2", "relative_person_id": "F99-P1", "relationship": "child_of"}],
+  "documents": [{"document_id": "R91", "person_id": "F99-P1", "document_type": "lab_report", "document_date": "2019-03-05", "original_text": "...", "source_location": "upload/f99#R91", "laboratory_id": "LAB-HCM-01"}],
+  "amendments": [{"amendment_id": "A91", "names_report_id": "R91", "document_date": "2026-12-14", "original_text": "...", "source_location": "upload/f99#A91", "laboratory_id": "LAB-HCM-01"}]
+}
+```
+
+The whole bundle is validated before a row is written, so a rejected upload leaves the database as it was. An ID that already belongs to another family is refused with `409 conflicting_ids` instead of being re-homed, and a malformed bundle is `400 invalid_bundle`. Importing the same bundle twice writes the same rows.
+
+Extraction is unchanged. The offline adapter holds drafts only for recorded record IDs and exact texts, so an uploaded family's documents are stored and shown verbatim, and a preview reports `unsupported_fixture` with `Amendment not read` on the change band. With `KINRECALL_FIREWORKS_API_KEY` set, the Fireworks adapter reads uploaded texts live and the routes are computed. `backend/app/bundles.py` owns the shape, the import and the export. `docs/issue-16-upload.md` records the decisions.
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
@@ -272,7 +290,9 @@ Metadata and text are separate reads. A listing returns `DocumentMeta` and never
 | `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with |
 | `PUT /api/families/{family_id}/amendments/{amendment_id}/text` | Store the text a counselor pasted and return the amendment |
 | `POST /api/families/{family_id}/previews` | Amendment preview for that family |
-| `GET /api/families/{family_id}/export` | One family's bundle, built from the same scope |
+| `GET /api/families` | Every family ID in the roster, and nothing else |
+| `POST /api/families/{family_id}/import` | Upload one family's bundle, after validating every row, and read it back |
+| `GET /api/families/{family_id}/export` | One family's bundle, in the shape the import route accepts |
 | `POST /api/families/{family_id}/reviews` | Record one explicit decision and return the task |
 | `GET /api/families/{family_id}/reviews` | Every task in the family, current decision first |
 | `GET /api/families/{family_id}/reviews/{task_id}` | One task with its full decision history |
@@ -289,7 +309,7 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 | `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
 | `cd frontend && pnpm build` | TypeScript check and production build |
 | `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
-| `cd frontend && pnpm e2e` | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, read the decision back, and open the Evaluation view with its provenance flags and an inspectable failure |
+| `cd frontend && pnpm e2e` | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, read the decision back, upload a new family and read it verbatim, and open the Evaluation view with its provenance flags and an inspectable failure |
 
 After installation, tests and startup work offline without API keys.
 
@@ -318,6 +338,7 @@ backend/app/fireworks.py    Fireworks structured-output adapter
 backend/app/model.py        Scoped model requests, the recording stub, adapter choice
 backend/app/review.py       Amendment preview contract: the gate, the preview and assignment
 backend/app/tasks.py        Durable decisions: frozen evidence, idempotent records, history
+backend/app/bundles.py     One family's bundle: the upload shape, the import and the export
 backend/app/routes.py       Per-relative routes over one dated evidence chain
 backend/app/seed.py         Seed command for the resettable demo history
 backend/app/seed_data.py    F17 and F71 synthetic fixtures

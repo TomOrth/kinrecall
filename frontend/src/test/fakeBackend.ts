@@ -472,6 +472,9 @@ export function createFakeBackend(): FakeBackend {
     amendmentText: AS_ISSUED,
     reports: { R2: TEXTS.R2, R3: TEXTS.R3 } as Record<string, string>,
     tasks: [] as Task[],
+    // The families the demo roster holds, plus any bundle a test uploads.
+    families: ["F17", "F71"] as string[],
+    bundles: {} as Record<string, Record<string, unknown>>,
   };
   const calls: { method: string; path: string; body: string | null }[] = [];
 
@@ -653,6 +656,61 @@ export function createFakeBackend(): FakeBackend {
         version: "0.1.0",
         database: "ok",
       });
+    }
+    if (path === "/api/families") {
+      return json(state.families.map((family_id) => ({ family_id })));
+    }
+    const imported = /^\/api\/families\/([^/]+)\/import$/.exec(path);
+    if (imported !== null && method === "POST") {
+      // The upload the real server validates. The double accepts the bundle
+      // as given, because a UI test renders what came back, never a route.
+      const sent = JSON.parse(body ?? "{}") as Record<string, unknown>;
+      if (sent.family_id !== imported[1]) {
+        return json(
+          { code: "invalid_bundle", detail: "the bundle names another family than the request" },
+          400,
+        );
+      }
+      if (!state.families.includes(imported[1])) state.families.push(imported[1]);
+      state.bundles[imported[1]] = sent;
+      return json(sent);
+    }
+    // A family a test uploaded serves its own roster, documents and
+    // amendments from the stored bundle. No preview: routing stays on the
+    // server, which the double does not imitate.
+    const uploaded = state.bundles[String(path.split("/")[3])];
+    if (uploaded !== undefined) {
+      const family = String(uploaded.family_id);
+      const people = (uploaded.people as Record<string, string>[]).map((person) => ({
+        ...person,
+        family_id: family,
+      }));
+      const documents = (uploaded.documents as Record<string, string>[]).map(
+        (document) => ({ ...document, family_id: family }),
+      );
+      const amendmentRows = uploaded.amendments as Record<string, string>[];
+      const amendments = amendmentRows.map((amendment) => ({
+        ...amendment,
+        family_id: family,
+      }));
+      if (path === `/api/families/${family}/roster`) {
+        return json({ family_id: family, people, links: uploaded.links ?? [] });
+      }
+      if (path === `/api/families/${family}/documents`) {
+        return json(documents);
+      }
+      if (path === `/api/families/${family}/amendments`) {
+        return json(amendments);
+      }
+      if (
+        amendmentRows.length > 0 &&
+        path === `/api/families/${family}/amendments/${amendmentRows[0]["amendment_id"]}`
+      ) {
+        return json(amendments[0]);
+      }
+      if (path === `/api/families/${family}/reviews` && method === "GET") {
+        return json([]);
+      }
     }
     if (path === "/api/families/F17/roster") {
       return json({ family_id: "F17", people: PEOPLE, links: LINKS });

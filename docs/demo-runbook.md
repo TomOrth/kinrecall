@@ -2,7 +2,7 @@
 
 This guide takes a clean checkout to a working demo and through every view: the amendment pane, the family tree, the worklist, the timeline, the evidence pane, the decision history, the Evaluation view, and the F71 isolation check. It also covers the Playwright run.
 
-The app has no file upload endpoint. You load the demo data with the seed command, then replace text through the replay controls or the `PUT` text routes. The seed writes the same fixtures every time, so a demo starts from a known database.
+You load the demo data with the seed command, upload a family bundle through the app or the API, and replace text through the replay controls or the `PUT` text routes. The seed writes the same fixtures every time, so a demo starts from a known database.
 
 ## Install once per machine
 
@@ -53,6 +53,28 @@ To seed another database file, pass `--database` and start the API with `KINRECA
 uv run python -m app.seed --database /tmp/kinrecall-demo.db
 KINRECALL_DATABASE_PATH=/tmp/kinrecall-demo.db uv run uvicorn app.main:app --reload --port 8000
 ```
+
+### Upload a family bundle
+
+One bundle is one family: people, roster links, documents and amendments, with `family_id` at the top. The export route returns this shape, so you can download a family, edit it, and upload the copy under a new family ID.
+
+Download the seeded family first to see the shape.
+
+```sh
+curl -s http://127.0.0.1:8000/api/families/F17/export > /tmp/f17-bundle.json
+```
+
+To upload, open <http://localhost:5173> and click **Load family data** in the top bar. Pick a JSON bundle file. The family appears in the switch and opens on its own roster. Or upload through the API:
+
+```sh
+curl -s -X POST http://127.0.0.1:8000/api/families/F99/import \
+  -H 'content-type: application/json' \
+  --data @/tmp/f99-bundle.json
+```
+
+The path family ID and the bundle's `family_id` must match. Every ID in the bundle must be new or belong to that family, so a copy needs new person, document and amendment IDs before it can be uploaded under a new family ID. A malformed bundle returns `400 invalid_bundle` and an ID from another family returns `409 conflicting_ids`. Neither writes a row.
+
+Offline, the fixture adapter has no draft for a new family's texts. The records are stored and shown word for word, and the change band reads `Amendment not read` with an `unsupported_fixture` issue. Set `KINRECALL_FIREWORKS_API_KEY` before starting the API and the Fireworks adapter reads uploaded texts live, so the routes are computed. Do not put a real API key in a demo shell history.
 
 ### Load text through the API
 
@@ -125,6 +147,7 @@ No build step generates the views. Each view is computed when the page loads, fr
 | Decision history | `GET /api/families/F17/reviews` | Family pane, bottom |
 | Evaluation view | `docs/eval-report.json` through `GET /api/eval/report` | **Evaluation** in the top bar |
 | F71 isolation | The same routes scoped to `F71` | **F71 · isolation** in the top bar |
+| Uploaded family | The bundle rows, served by the same family-scoped routes | **Load family data** in the top bar, then the family's button |
 
 The Evaluation view needs `docs/eval-report.json`, which is committed. To regenerate it from the eval runs, run this from `backend/`.
 
@@ -140,7 +163,7 @@ To export one family as JSON, for example to show what a handoff contains:
 curl -s http://127.0.0.1:8000/api/families/F17/export
 ```
 
-The export is built through the same family scope as every read, so it holds no F71 rows.
+The export is built through the same family scope as every read, so it holds no F71 rows. Its shape is the one the import route accepts, roster links included.
 
 ## Walk through the demo
 
@@ -156,6 +179,7 @@ Open <http://localhost:5173> after seeding. The app opens on F17 with A1 in the 
 8. **Replay a record.** Open R2 and use **Demo input** to load `Testing declined`. Maya's card becomes `Manual review`. Restore `As stored · negative`. Open R3 and load `No reason documented`. Maya's card becomes `Request evidence` with the missing reason on the card. Restore `As stored · HCM discharge`.
 9. **Isolation.** Click **F71 · isolation**. The amendment pane says the family has no amendment, and the worklist shows `0 relatives`. No F17 card appears.
 10. **Evaluation.** Click **Evaluation** in the top bar. The view shows per-method results, split provenance flags, and the expandable failure for `challenge K221-P178`.
+11. **Upload a family.** Prepare a bundle with new IDs, click **Load family data**, and pick the file. The family appears in the switch and opens with its tree, timeline, and records. Offline, the change band reads `Amendment not read`, because the fixture adapter holds no draft for the new texts.
 
 ## Run the end-to-end suite
 
@@ -167,15 +191,16 @@ pnpm e2e
 
 Playwright starts its own services on separate ports. It removes `/tmp/kinrecall-e2e.db`, seeds it fresh, starts the API on 8077, and starts Vite on 5317. It does not touch `backend/data/kinrecall.db` and does not need the demo services running. Keep ports 8077 and 5317 free.
 
-A passing run reports two tests.
+A passing run reports three tests.
 
 ```
 ✓ a counselor can verify every link and assign the review
+✓ an uploaded family is listed, read verbatim and not routed offline
 ✓ the evaluation view shows methods, provenance and an inspectable failure
-2 passed
+3 passed
 ```
 
-The first test covers the flow above: the tree and routes, the highlighted R3 quote, the V18 switch and back, the assignment and reload, the R2 and R3 replay states, and the F71 isolation check. The second test opens the Evaluation view and checks the provenance flags, the unavailable cost and token cells, the paired change, and the expandable failure.
+The first test covers the flow above: the tree and routes, the highlighted R3 quote, the V18 switch and back, the assignment and reload, the R2 and R3 replay states, and the F71 isolation check. The second uploads a new family bundle through the API, opens the family in the switch, and checks the tree, the verbatim record text, and the `unsupported_fixture` issue. The third opens the Evaluation view and checks the provenance flags, the unavailable cost and token cells, the paired change, and the expandable failure.
 
 To watch the run during a demo, use headed mode.
 

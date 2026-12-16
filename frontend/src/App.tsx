@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { fetchHealth, type Person, type PersonReview } from "./api";
+import {
+  fetchHealth,
+  uploadFamilyBundle,
+  type Person,
+  type PersonReview,
+} from "./api";
 import { AmendmentPane } from "./components/AmendmentPane";
 import { ChangeBand } from "./components/ChangeBand";
 import { EvaluationView } from "./components/EvaluationView";
@@ -9,7 +14,7 @@ import { FamilyTree } from "./components/FamilyTree";
 import { ReviewHistory } from "./components/ReviewHistory";
 import { Timeline } from "./components/Timeline";
 import { Worklist } from "./components/Worklist";
-import { useRecord, useWorkbench } from "./useWorkbench";
+import { useRecord, useFamilies, useWorkbench, messageOf } from "./useWorkbench";
 import {
   defaultPersonId,
   documentById,
@@ -23,10 +28,12 @@ import {
   type Workbench,
 } from "./workbench";
 
-const FAMILIES = [
-  { id: "F17", label: "F17 · case family" },
-  { id: "F71", label: "F71 · isolation" },
-] as const;
+const FAMILY_LABELS: Record<string, string> = {
+  F17: "F17 · case family",
+  F71: "F71 · isolation",
+};
+
+const familyLabel = (familyId: string) => FAMILY_LABELS[familyId] ?? familyId;
 
 type HealthState =
   | { kind: "checking" }
@@ -35,7 +42,11 @@ type HealthState =
 
 export default function App() {
   const [view, setView] = useState<"workbench" | "evaluation">("workbench");
-  const [familyId, setFamilyId] = useState<string>(FAMILIES[0].id);
+  const { families, refresh: refreshFamilies } = useFamilies();
+  const [familyId, setFamilyId] = useState<string>("F17");
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const [health, setHealth] = useState<HealthState>({ kind: "checking" });
   const [selection, setSelection] = useState<Selection>({
     personId: null,
@@ -69,6 +80,27 @@ export default function App() {
   useEffect(() => {
     setSelection({ personId: null, recordId: null });
   }, [familyId]);
+
+  // A family the roster no longer holds, such as after a fresh database,
+  // falls back to the first one it does.
+  useEffect(() => {
+    if (families === null || families.length === 0) return;
+    if (!families.includes(familyId)) setFamilyId(families[0]);
+  }, [families, familyId]);
+
+  const loadFamilyFile = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const uploaded = await uploadFamilyBundle(await file.text());
+      await refreshFamilies();
+      setFamilyId(uploaded);
+    } catch (failure) {
+      setUploadError(messageOf(failure));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   useEffect(() => {
     if (ready === null) return;
@@ -129,17 +161,37 @@ export default function App() {
         </nav>
         {view === "workbench" && (
           <nav className="families" aria-label="Family">
-            {FAMILIES.map((family) => (
+            {(families ?? []).map((family) => (
               <button
-                key={family.id}
+                key={family}
                 type="button"
                 className="family-button"
-                aria-pressed={familyId === family.id}
-                onClick={() => setFamilyId(family.id)}
+                aria-pressed={familyId === family}
+                onClick={() => setFamilyId(family)}
               >
-                {family.label}
+                {familyLabel(family)}
               </button>
             ))}
+            <button
+              type="button"
+              className="family-button"
+              disabled={uploading}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading ? "Uploading…" : "Load family data"}
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              data-testid="family-file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file !== undefined) void loadFamilyFile(file);
+              }}
+            />
           </nav>
         )}
         <div className="health" aria-live="polite">
@@ -167,6 +219,19 @@ export default function App() {
       {health.kind === "unavailable" && (
         <p className="banner banner--error" data-testid="api-unavailable">
           The KinRecall API is unavailable. Start the backend and reload.
+        </p>
+      )}
+
+      {uploadError !== null && (
+        <p className="banner banner--error" data-testid="upload-error">
+          {uploadError}
+          <button
+            type="button"
+            className="link"
+            onClick={() => setUploadError(null)}
+          >
+            Dismiss
+          </button>
         </p>
       )}
 

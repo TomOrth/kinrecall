@@ -16,6 +16,7 @@ import {
   fetchAmendments,
   fetchDocuments,
   fetchEvidence,
+  fetchFamilies,
   fetchPreview,
   fetchRecordVersions,
   fetchReviews,
@@ -138,6 +139,27 @@ export function useWorkbench(familyId: string) {
     assign,
     dismissError: () => setError(null),
   };
+}
+
+/** Every family ID the roster holds, refreshed after an upload. */
+export function useFamilies() {
+  const [families, setFamilies] = useState<string[] | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const listed = await fetchFamilies();
+      setFamilies(listed.map((family) => family.familyId));
+    } catch {
+      // The health badge in the header already reports an unreachable API,
+      // so the family switch keeps whatever it last showed.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { families, refresh };
 }
 
 /** One record's evidence, and the wordings the demo can replace it with. */

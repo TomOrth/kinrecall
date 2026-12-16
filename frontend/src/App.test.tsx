@@ -21,6 +21,14 @@ async function openWorkbench() {
   await screen.findByTestId("review-F17-P2-review_discharge");
 }
 
+/** A file whose text the app can read. jsdom's File does not implement
+ * `Blob.text()`, and every real browser does. */
+function uploadFile(content: string, name: string): File {
+  const file = new File([content], name, { type: "application/json" });
+  Object.defineProperty(file, "text", { value: async () => content });
+  return file;
+}
+
 describe("KinRecall workbench", () => {
   it("leads with the synthetic-data notice and marks the parent as the source", async () => {
     await openWorkbench();
@@ -275,6 +283,52 @@ describe("KinRecall workbench", () => {
     expect(
       within(tree).getByRole("button", { name: "Isolation relative, No claim in record" }),
     ).toBeTruthy();
+  });
+
+  it("uploads a family bundle and opens its roster", async () => {
+    await openWorkbench();
+    const bundle = {
+      family_id: "F99",
+      people: [
+        { person_id: "F99-P1", display_name: "Nova" },
+        { person_id: "F99-P2", display_name: "Rune" },
+      ],
+      links: [
+        {
+          person_id: "F99-P2",
+          relative_person_id: "F99-P1",
+          relationship: "child_of",
+        },
+      ],
+      documents: [],
+      amendments: [],
+    };
+    const file = uploadFile(JSON.stringify(bundle), "f99.json");
+
+    fireEvent.change(screen.getByTestId("family-file"), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole("button", { name: "F99" })).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId("people-count").textContent).toBe("2 people");
+    });
+    const tree = screen.getByTestId("family-tree");
+    expect(within(tree).getByRole("button", { name: /Nova/ })).toBeTruthy();
+    expect(screen.getByTestId("no-amendment")).toBeTruthy();
+  });
+
+  it("reports a file that is not a family bundle", async () => {
+    await openWorkbench();
+    const file = uploadFile("not json", "broken.json");
+
+    fireEvent.change(screen.getByTestId("family-file"), {
+      target: { files: [file] },
+    });
+
+    const banner = await screen.findByTestId("upload-error");
+    expect(banner.textContent).toContain("not valid JSON");
+    expect(screen.getByTestId("review-F17-P2-review_discharge")).toBeTruthy();
   });
 
   it("reports an unavailable API instead of an empty workbench", async () => {
