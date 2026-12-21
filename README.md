@@ -245,7 +245,7 @@ uv run python -m app.eval.clinvar_expand --write --run
 | --- | --- | --- |
 | `KINRECALL_EXTRACTION_ADAPTER` | `auto` | `auto` uses Fireworks only with a key set. `fixture` and `fireworks` force one adapter |
 | `KINRECALL_FIREWORKS_API_KEY` | unset | Enables the Fireworks adapter |
-| `KINRECALL_FIREWORKS_MODEL` | `accounts/fireworks/models/gpt-oss-120b` | Model the adapter calls |
+| `KINRECALL_FIREWORKS_MODEL` | `accounts/fireworks/models/inkling-2-mini` | Model the adapter calls |
 | `KINRECALL_FIREWORKS_REASONING_EFFORT` | `low` | Reasoning effort sent by the single model call comparator. Unset omits the field |
 | `KINRECALL_FIREWORKS_PROMPT_VARIANT` | `grouped` | Prompt layout for the single model call comparator: `control` or `grouped` |
 | `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` | unset | Optional input price for the eval report's cost column |
