@@ -30,10 +30,9 @@ function uploadFile(content: string, name: string): File {
 }
 
 describe("KinRecall workbench", () => {
-  it("leads with the synthetic-data notice and marks the parent as the source", async () => {
+  it("marks the parent as the source and shows the routed relatives", async () => {
     await openWorkbench();
 
-    expect(screen.getByText("Synthetic demo data.")).toBeTruthy();
     const tree = screen.getByTestId("family-tree");
     expect(within(tree).getByRole("button", { name: "Parent, Source case" })).toBeTruthy();
     expect(within(tree).getByRole("button", { name: "Maya, Review discharge" })).toBeTruthy();
@@ -750,6 +749,35 @@ describe("KinRecall workbench", () => {
     const banner = await screen.findByTestId("upload-error");
     expect(banner.textContent).toContain("not valid JSON");
     expect(screen.getByTestId("review-F17-P2-review_discharge")).toBeTruthy();
+  });
+
+  it("invites the counselor to load data when no family is stored", async () => {
+    backend.state.families = [];
+    render(<App />);
+
+    const empty = await screen.findByTestId("no-families");
+    expect(empty.textContent).toContain("No family data loaded");
+    expect(screen.queryByTestId("workbench-unavailable")).toBeNull();
+    expect(screen.queryByTestId("action-error")).toBeNull();
+    expect(
+      backend.calls.some((call) => call.path === "/api/families/F17/roster"),
+    ).toBe(false);
+
+    const bundle = {
+      family_id: "F99",
+      people: [{ person_id: "F99-P1", display_name: "Nova" }],
+      links: [],
+      documents: [],
+      amendments: [],
+    };
+    fireEvent.change(screen.getByTestId("family-file"), {
+      target: { files: [uploadFile(JSON.stringify(bundle), "f99.json")] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("people-count").textContent).toBe("1 person");
+    });
+    expect(screen.queryByTestId("no-families")).toBeNull();
   });
 
   it("reports an unavailable API instead of an empty workbench", async () => {
