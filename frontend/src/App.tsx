@@ -43,7 +43,7 @@ type HealthState =
 
 export default function App() {
   const [view, setView] = useState<"workbench" | "evaluation">("workbench");
-  const { families, refresh: refreshFamilies } = useFamilies();
+  const { state: familiesState, refresh: refreshFamilies } = useFamilies();
   const [familyId, setFamilyId] = useState<string>("F17");
   const [amendmentId, setAmendmentId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -54,7 +54,14 @@ export default function App() {
     personId: null,
     recordId: null,
   });
-  const workbench = useWorkbench(familyId, amendmentId);
+  const families = familiesState.kind === "ready" ? familiesState.families : null;
+  const selectedFamilyId =
+    families === null
+      ? null
+      : families.includes(familyId)
+        ? familyId
+        : families[0] ?? null;
+  const workbench = useWorkbench(selectedFamilyId, amendmentId);
   const record = useRecord(familyId, selection.recordId, workbench.revision);
   const activeFamily = useRef(familyId);
   activeFamily.current = familyId;
@@ -81,9 +88,15 @@ export default function App() {
 
   const ready =
     workbench.state.kind === "ready" &&
-    workbench.state.workbench.familyId === familyId
+    workbench.state.workbench.familyId === selectedFamilyId
       ? workbench.state.workbench
       : null;
+  const unavailableMessage =
+    familiesState.kind === "failed"
+      ? familiesState.message
+      : workbench.state.kind === "unavailable"
+        ? workbench.state.message
+        : null;
 
   useEffect(() => {
     setAmendmentId(null);
@@ -188,20 +201,22 @@ export default function App() {
                 key={family}
                 type="button"
                 className="family-button"
-                aria-pressed={familyId === family}
+                aria-pressed={selectedFamilyId === family}
                 onClick={() => setFamilyId(family)}
               >
                 {familyLabel(family)}
               </button>
             ))}
-            <button
-              type="button"
-              className="family-button"
-              disabled={uploading}
-              onClick={() => fileInput.current?.click()}
-            >
-              {uploading ? "Uploading…" : "Load family data"}
-            </button>
+            {!(familiesState.kind === "ready" && familiesState.families.length === 0) && (
+              <button
+                type="button"
+                className="family-button"
+                disabled={uploading}
+                onClick={() => fileInput.current?.click()}
+              >
+                {uploading ? "Uploading…" : "Load family data"}
+              </button>
+            )}
             <input
               ref={fileInput}
               type="file"
@@ -231,12 +246,6 @@ export default function App() {
           </span>
         </div>
       </header>
-
-      <p className="notice" role="note">
-        <strong>Synthetic demo data.</strong> No real patient records and no
-        patient contact. The app stops at a review assignment, and a clinician
-        reviews every match.
-      </p>
 
       {health.kind === "unavailable" && (
         <p className="banner banner--error" data-testid="api-unavailable">
@@ -268,19 +277,50 @@ export default function App() {
         </p>
       )}
 
-      {view === "workbench" &&
-        (workbench.state.kind === "loading" ||
-          (workbench.state.kind === "ready" && ready === null)) && (
-        <p className="banner" data-testid="loading">
-          Loading the {familyId} roster
+      {view === "workbench" && unavailableMessage !== null && (
+        <p className="banner banner--error" data-testid="workbench-unavailable">
+          {unavailableMessage}
         </p>
       )}
 
-      {view === "workbench" && workbench.state.kind === "unavailable" && (
-        <p className="banner banner--error" data-testid="workbench-unavailable">
-          {workbench.state.message}
+      {view === "workbench" &&
+        (familiesState.kind === "loading" ||
+          workbench.state.kind === "loading" ||
+          (workbench.state.kind === "ready" && ready === null)) && (
+        <p className="banner" data-testid="loading">
+          {familiesState.kind === "loading"
+            ? "Loading the family roster"
+            : `Loading the ${selectedFamilyId ?? familyId} roster`}
         </p>
       )}
+
+      {view === "workbench" &&
+        familiesState.kind === "ready" &&
+        familiesState.families.length === 0 && (
+          <section
+            className="empty-state"
+            data-testid="no-families"
+            aria-labelledby="no-families-heading"
+          >
+            <div className="empty-state__card">
+              <h2 id="no-families-heading">No family data loaded</h2>
+              <p>
+                Load a family bundle to open its roster, records and amendments.
+                Nothing is read until one is loaded.
+              </p>
+              <div className="empty-state__actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={uploading}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {uploading ? "Uploading…" : "Load family data"}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
       {view === "workbench" && ready !== null && (
         <Workbench

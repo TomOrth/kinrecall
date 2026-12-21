@@ -10,8 +10,6 @@ import { expect, test } from "@playwright/test";
 test("a counselor can verify every link and assign the review", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByText("Synthetic demo data.")).toBeVisible();
-
   const tree = page.getByTestId("family-tree");
   await expect(tree.getByRole("button", { name: "Parent, Source case" })).toBeVisible();
   await expect(tree.getByRole("button", { name: "Maya, Review discharge" })).toBeVisible();

@@ -263,19 +263,6 @@ code {
 
 /* ---------- banners ---------- */
 
-/* A page-level disclaimer is a surface, not a banner: it carries no action,
-   so it takes a tonal surface and leaves the container roles for state. */
-.notice {
-  margin: 0;
-  padding: 0.6rem 1.05rem;
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--ink-soft);
-  font-size: var(--md-sys-typescale-body-small-size);
-  line-height: var(--md-sys-typescale-body-small-line);
-  letter-spacing: var(--md-sys-typescale-body-small-tracking);
-  text-wrap: pretty;
-}
-
 .banner {
   margin: 0.75rem 1.05rem 0;
   padding: 0.65rem 0.9rem;
@@ -295,6 +282,47 @@ code {
 }
 
 /* ---------- layout ---------- */
+
+/* The workbench before any family is stored: an invitation, not an error. */
+.empty-state {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.05rem;
+  background: var(--paper);
+}
+
+.empty-state__card {
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--surface);
+}
+
+.empty-state__card h2 {
+  font-size: var(--md-sys-typescale-title-large-size);
+  line-height: var(--md-sys-typescale-title-large-line);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  letter-spacing: var(--md-sys-typescale-title-large-tracking);
+  color: var(--ink);
+}
+
+.empty-state__card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line);
+  text-wrap: pretty;
+}
+
+.empty-state__actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
 
 .workbench {
   flex: 1;

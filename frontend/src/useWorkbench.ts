@@ -31,6 +31,7 @@ import {
 import type { Workbench } from "./workbench";
 
 export type WorkbenchState =
+  | { kind: "no-family" }
   | { kind: "loading" }
   | { kind: "unavailable"; message: string }
   | { kind: "ready"; workbench: Workbench };
@@ -83,8 +84,13 @@ async function readWorkbench(
   };
 }
 
-export function useWorkbench(familyId: string, amendmentId: string | null = null) {
-  const [state, setState] = useState<WorkbenchState>({ kind: "loading" });
+export function useWorkbench(
+  familyId: string | null,
+  amendmentId: string | null = null,
+) {
+  const [state, setState] = useState<WorkbenchState>(
+    familyId === null ? { kind: "no-family" } : { kind: "loading" },
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   //: Bumped after every write, so a reader of a written record re-reads it.
@@ -99,6 +105,10 @@ export function useWorkbench(familyId: string, amendmentId: string | null = null
   const operations = useRef(0);
 
   const reload = useCallback(async () => {
+    if (familyId === null) {
+      setState({ kind: "no-family" });
+      return;
+    }
     const requestedFamily = familyId;
     const current = ++generation.current;
     try {
@@ -122,13 +132,18 @@ export function useWorkbench(familyId: string, amendmentId: string | null = null
 
   useEffect(() => {
     operations.current += 1;
-    setState({ kind: "loading" });
     setError(null);
     setBusy(false);
+    if (familyId === null) {
+      setState({ kind: "no-family" });
+      return;
+    }
+    setState({ kind: "loading" });
     void reload();
-  }, [reload]);
+  }, [familyId, reload]);
 
   const refresh = useCallback(async () => {
+    if (familyId === null) return;
     const requestedFamily = familyId;
     await reload();
     if (activeFamily.current !== requestedFamily) return;
@@ -139,6 +154,7 @@ export function useWorkbench(familyId: string, amendmentId: string | null = null
 
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
+      if (familyId === null) return;
       const requestedFamily = familyId;
       const token = operations.current;
       setBusy(true);
@@ -168,19 +184,26 @@ export function useWorkbench(familyId: string, amendmentId: string | null = null
   );
 
   const replaceText = useCallback(
-    (amendmentId: string, text: string) =>
-      run(() => replaceAmendmentText(familyId, amendmentId, text)),
+    (amendmentId: string, text: string) => {
+      if (familyId === null) return;
+      return run(() => replaceAmendmentText(familyId, amendmentId, text));
+    },
     [familyId, run],
   );
 
   const assign = useCallback(
-    (body: AssignmentBody) => run(() => assignReview(familyId, body)),
+    (body: AssignmentBody) => {
+      if (familyId === null) return;
+      return run(() => assignReview(familyId, body));
+    },
     [familyId, run],
   );
 
   const replaceRecord = useCallback(
-    (recordId: string, text: string) =>
-      run(() => replaceRecordText(familyId, recordId, text)),
+    (recordId: string, text: string) => {
+      if (familyId === null) return;
+      return run(() => replaceRecordText(familyId, recordId, text));
+    },
     [familyId, run],
   );
 
@@ -198,17 +221,30 @@ export function useWorkbench(familyId: string, amendmentId: string | null = null
   };
 }
 
+export type FamiliesState =
+  | { kind: "loading" }
+  | { kind: "failed"; message: string }
+  | { kind: "ready"; families: string[] };
+
 /** Every family ID the roster holds, refreshed after an upload. */
 export function useFamilies() {
-  const [families, setFamilies] = useState<string[] | null>(null);
+  const [state, setState] = useState<FamiliesState>({ kind: "loading" });
 
   const refresh = useCallback(async () => {
     try {
       const listed = await fetchFamilies();
-      setFamilies(listed.map((family) => family.familyId));
-    } catch {
-      // The health badge in the header already reports an unreachable API,
-      // so the family switch keeps whatever it last showed.
+      setState({
+        kind: "ready",
+        families: listed.map((family) => family.familyId),
+      });
+    } catch (failure) {
+      // Keep the family switch on the last list it showed; a first load that
+      // fails reports the reason so the page can say the API is unreachable.
+      setState((current) =>
+        current.kind === "ready"
+          ? current
+          : { kind: "failed", message: messageOf(failure) },
+      );
     }
   }, []);
 
@@ -216,7 +252,7 @@ export function useFamilies() {
     void refresh();
   }, [refresh]);
 
-  return { families, refresh };
+  return { state, refresh };
 }
 
 /** One record's evidence, and the wordings the demo can replace it with. */
