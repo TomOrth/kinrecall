@@ -498,6 +498,41 @@ def test_a_short_classification_form_names_the_full_value():
     assert canonical_classification("Uncertain  Significance") == (
         "variant of uncertain significance"
     )
+    assert canonical_classification("a variant of uncertain significance") == (
+        "variant of uncertain significance"
+    )
+
+
+def test_a_classification_with_an_article_is_canonical_before_verification(
+    session: Session,
+):
+    """A live reply phrases the term with an article; it is still the term."""
+    scope = resolve_scope(session, family_id=F17)
+    wording = ExtractionDraft(
+        variant_key="V17",
+        names_report_id="R1",
+        previous_classification="likely pathogenic",
+        revised_classification="a variant of uncertain significance",
+        quotes=[
+            "Amendment to R1.",
+            "MYBPC3 finding V17 is revised from likely pathogenic to a variant of "
+            "uncertain significance.",
+        ],
+    )
+
+    result = extract_amendment(
+        scope,
+        "A1",
+        extractor=drafts(
+            text=scope.read_amendment("A1").original_text, A1=wording
+        ),
+    )
+
+    assert result.issues == []
+    assert result.event is not None
+    assert result.event.revised_classification == (
+        "variant of uncertain significance"
+    )
 
 
 def test_a_longer_classification_form_covers_the_shorter_one():
