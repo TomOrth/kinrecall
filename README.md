@@ -4,91 +4,109 @@ KinRecall builds a review worklist for a genetic counselor. When a lab amends a 
 
 This repository contains synthetic demo data only. Do not use it with real patient records. The prototype has no live EHR access, no patient contact, no diagnosis, no risk scores, no screening schedules, and no model training. A clinician must review every match. The concept requires clinical review before real-world use.
 
-## Prerequisites
+[Quick start](#quick-start-with-synthetic-records) · [Live Fireworks](#run-with-live-fireworks-inference) · [Upload data](#upload-a-family) · [Troubleshooting](#health-check-and-troubleshooting) · [Tests](#test-and-build)
+
+![KinRecall workbench showing three synthetic relatives and the highlighted reason for Maya’s discharge in R3](docs/screenshots/workbench.png)
+
+## Quick start with synthetic records
+
+Choose [offline playback](#run-both-services) for a repeatable demo or [live Fireworks extraction](#run-with-live-fireworks-inference) for new wording. Both use the same local web app and SQLite database.
+
+### Prerequisites
 
 - Python 3.12 or newer and [uv](https://docs.astral.sh/uv/)
 - Node.js 22.12 or newer and [pnpm](https://pnpm.io/) 10
+- Internet access for the initial dependency install. Live extraction also requires a Fireworks inference API key and access to the configured model.
 
-## Install
+The commands use Bash or Zsh. Start each block at the repository root in a fresh terminal unless indicated otherwise. SQLite runs inside the backend. The offline demo needs no API key or separate database service.
 
-Install the backend dependencies from `backend/`.
+### Install
+
+Run once after cloning the repository.
+
+```sh
+(cd backend && uv sync --locked)
+(cd frontend && pnpm install --frozen-lockfile)
+```
+
+### Run both services
+
+**Terminal 1 — seed the database and start FastAPI**
 
 ```sh
 cd backend
-uv sync
+export KINRECALL_EXTRACTION_ADAPTER=fixture
+uv run python -m app.storage.seed
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Install the frontend dependencies from `frontend/`.
+**Terminal 2 — start the React app**
 
 ```sh
 cd frontend
-pnpm install
+pnpm dev --port 5173 --strictPort
 ```
 
-Install the browser the end-to-end run drives, once per machine.
+Open <http://localhost:5173>. With a fresh seed, F17 shows three relatives. Maya needs a prior discharge review, Eli has existing care to reconcile and Jo needs supporting evidence. Open Maya’s **R3** citation to see the highlighted discharge letter. Select **Same gene · V18** to clear the matches, then **As issued · V17** to restore them.
 
-```sh
-cd frontend
-pnpm exec playwright install chromium
-```
+Keep both terminals running. Press Ctrl+C in each to stop. For later starts, skip the install and seed steps to keep working with the same data. See [Use the workbench](#use-the-workbench), [Upload a family](#upload-a-family) and the [demo runbook](docs/demo-runbook.md) for the full walkthrough.
 
-## Run both services
+## Run with live Fireworks inference
 
-Start the API in one terminal.
+Stop the offline API first. Keep the frontend running, or start it with the Terminal 2 command above. The backend sends synthetic document text to Fireworks for structured extraction. Each preview can make several requests and incur usage charges. Allow extra time for the worklist to load. The local code checks quotations and computes the routes.
+
+1. From the repository root, run `cp -n backend/.env.example backend/.env` to create a local file without overwriting existing settings.
+2. In `backend/.env`, set `KINRECALL_EXTRACTION_ADAPTER=fireworks` and paste your **inference API key** after `KINRECALL_FIREWORKS_API_KEY=`. Keep the default model `accounts/fireworks/models/gpt-oss-120b` or set a model ID your account can use for structured outputs. Keep optional pricing fields commented out unless supplying numbers.
+3. Start the API in a fresh terminal. Previously exported shell variables take precedence over the file. The backend reads this file through the explicit `--env-file` option.
 
 ```sh
 cd backend
-uv run uvicorn app.main:app --reload --port 8000
+uv run --env-file .env python -m app.storage.seed
+uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Start the web app in a second terminal.
+Refresh the browser. To check a single live extraction, request Maya’s test result from another terminal.
 
 ```sh
-cd frontend
-pnpm dev
+curl -fsS http://127.0.0.1:8000/api/families/F17/records/R2/evidence
 ```
 
-Open <http://localhost:5173>. The Vite dev server proxies `/api` to `http://127.0.0.1:8000`.
+Inspect `quotes` and `issues` in the response and confirm the request in your Fireworks usage dashboard. The health endpoint checks SQLite only. An `invalid_response` issue can indicate a rejected request, timeout or unusable model output. Verify the key and model access before recording. Live output can differ from the recorded demo.
 
-If port 8000 is already in use, start the API on another port and point the proxy at it. Copy `frontend/.env.example` to `frontend/.env.local` and set the target URL.
+Keep the key in the ignored backend file and out of browser code, logs and recordings. Nexus coding-agent configuration is independent of runtime inference. Restart the API after configuration changes. To return to offline playback, stop the live API and use the Terminal 1 commands above. The **Evaluation** tab reads a saved report even when the workbench runs live.
+
+## Health check and troubleshooting
 
 ```sh
-KINRECALL_API_URL=http://127.0.0.1:8010
+curl -fsS http://127.0.0.1:8000/api/health
+curl -fsS http://localhost:5173/api/health
 ```
 
-## Health check
+Both should return HTTP 200 with `"status":"ok"` and `"database":"ok"`. The second request tests the Vite proxy. Interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
-```sh
-curl http://127.0.0.1:8000/api/health
-```
-
-A working API returns HTTP 200.
-
-```json
-{"status":"ok","service":"kinrecall-api","version":"0.1.0","database":"ok"}
-```
-
-If the SQLite probe fails, the API returns HTTP 503 with the same keys, `"status":"degraded"`, and `"database":"error"`. The web app shows the degraded values when it receives that body, and an unavailable message when the API cannot be reached or the body is malformed.
-
-The API creates its SQLite file at `backend/data/kinrecall.db` on first start. Set `KINRECALL_DATABASE_PATH` to use another path. The file is gitignored.
+| Symptom | What to check |
+| --- | --- |
+| API unavailable or proxy error | Start FastAPI first. If port 8000 is occupied, change the API command to `--port 8010`, set `KINRECALL_API_URL=http://127.0.0.1:8010` in `frontend/.env.local`, and restart Vite. Adjust direct API URLs accordingly. |
+| SQLite reports degraded status (503) | Check that the backend can write to the database directory. |
+| F17 missing or empty roster | Starting the API creates tables. Run the seed command against the same database as the API, then refresh. |
+| `unsupported_fixture` | Select a recorded wording or switch to live inference. Check for a lingering `KINRECALL_EXTRACTION_ADAPTER=fixture` in the backend shell. |
+| Unexpected existing assignments | Use a separate temporary database for a clean demo. |
 
 ## Seed the demo data
 
-Run the seed command from `backend/`. It creates the database when it is missing, then writes the F17 case family and the separate F71 isolation roster.
+The default SQLite file is `backend/data/kinrecall.db`. Relative `KINRECALL_DATABASE_PATH` values resolve under `backend/`. F17 includes documents R1–R6 and amendment A1. F71 is a separate isolation example. Seeding again preserves saved decisions and text versions.
+
+For a fresh rehearsal, stop the API and run this block instead of Terminal 1. Each run creates a separate database and leaves your usual data intact.
 
 ```sh
 cd backend
+export KINRECALL_DATABASE_PATH="$(mktemp -d)/judges.db"
+export KINRECALL_EXTRACTION_ADAPTER=fixture
 uv run python -m app.storage.seed
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Seeding upserts by primary key, so running it twice leaves identical rows. Use `--reset` to delete the seeded rows first and restore the original records after local edits. Use `--database` to seed another file.
-
-```sh
-uv run python -m app.storage.seed --reset
-uv run python -m app.storage.seed --database /tmp/kinrecall-demo.db
-```
-
-The seed writes six F17 reports, R1 to R6, and stages amendment A1 in the `amendments` table with status `staged`. A1 stays out of the `reports` table until an upload step accepts it. F71 holds one lookalike letter that carries the unique string `F71-LEAK-CHECK-4KQ9`, which tests use to prove F71 content stays out of an F17 view.
+**Destructive reset** — Running `uv run python -m app.storage.seed --reset` from `backend/` deletes **all families, imported records, text versions and decisions** in the selected database before reseeding. Use only on a disposable database.
 
 ## Use the workbench
 
@@ -104,18 +122,28 @@ A relative appears on the worklist only because the server routed them. The tree
 
 The demo replays the same amendment three ways. `As issued · V17` qualifies. `Same gene · V18` changes one identifier and no relative matches, which the verdict reports as `Different finding` with V18 next to V17. `Formatting correction` reports `Not a downgrade`. Pasting text the offline extractor has no draft for shows `Input not read as a typed event` and the issue behind it.
 
+![Changing the amendment from V17 to V18 produces a Different finding verdict and zero matching relatives](docs/screenshots/different-finding.png)
+
 Two stored records can be replayed too, from `Demo input` in the source pane. Loading `Testing declined` for R2 makes Maya's card a `Manual review`, because the discharge says the finding was absent while the stored result says the test was declined. Loading `Orthopedics discharge` for R3 makes it `Request evidence`, because the discharge names no HCM plan. Loading `No reason documented` for R3 makes it `Request evidence` with the missing reason still on the card. Restoring the stored wording restores the route. A task assigned before either change keeps the copy of the sources it was assigned with.
 
 Assigning a review records the reviewer, the owner and the decision. The decision list reads from the API, so reloading the page, or switching the amendment and back, keeps it. `F71 · isolation` shows one person and no amendment; nothing from F17 appears in it. The family switch lists every family the roster holds, and **Load family data** uploads a bundle as a new one.
 
 ## Upload a family
 
-One bundle is one family: the people, the explicit roster edges, the stored documents and the amendments, with the family ID stated once at the top. The export route returns this shape and the import route accepts it, so a downloaded family can be uploaded again unchanged.
+Click **Load family data** and select a single synthetic family JSON file. The evaluation ZIP and JSONL files use a different format. To get a working offline example, export F17 from a freshly seeded API in another terminal.
+
+```sh
+curl -fsS http://127.0.0.1:8000/api/families/F17/export -o F17.json
+```
+
+Choose the downloaded `F17.json` to reload the same family. For a new family, change the family ID and give every person, document and amendment a unique ID. Update all links and report references to match. Use live extraction for newly authored examples.
+
+This example shows the JSON structure. Replace both `...` placeholders with synthetic text before testing live extraction.
 
 ```json
 {
   "family_id": "F99",
-  "people": [{"person_id": "F99-P1", "display_name": "Parent"}],
+  "people": [{"person_id": "F99-P1", "display_name": "Parent"}, {"person_id": "F99-P2", "display_name": "Child"}],
   "links": [{"person_id": "F99-P2", "relative_person_id": "F99-P1", "relationship": "child_of"}],
   "documents": [{"document_id": "R91", "person_id": "F99-P1", "document_type": "lab_report", "document_date": "2019-03-05", "original_text": "...", "source_location": "upload/f99#R91", "laboratory_id": "LAB-HCM-01"}],
   "amendments": [{"amendment_id": "A91", "names_report_id": "R91", "document_date": "2026-12-14", "original_text": "...", "source_location": "upload/f99#A91", "laboratory_id": "LAB-HCM-01"}]
@@ -124,7 +152,7 @@ One bundle is one family: the people, the explicit roster edges, the stored docu
 
 The whole bundle is validated before a row is written, so a rejected upload leaves the database as it was. An ID that already belongs to another family is refused with `409 conflicting_ids` instead of being re-homed, and a malformed bundle is `400 invalid_bundle`. Importing the same bundle twice writes the same rows.
 
-Extraction is unchanged. The offline adapter holds drafts only for recorded record IDs and exact texts, so an uploaded family's documents are stored and shown verbatim, and a preview reports `unsupported_fixture` with `Amendment not read` on the change band. With `KINRECALL_FIREWORKS_API_KEY` set, the Fireworks adapter reads uploaded texts live and the routes are computed. `backend/app/core/bundles.py` owns the shape, the import and the export. `docs/issue-16-upload.md` records the decisions.
+Offline playback requires a recorded ID and exact document text. New content is stored but may show `unsupported_fixture` and **Amendment not read**. `backend/app/core/bundles.py` owns the shape, the import and the export. `docs/issue-16-upload.md` records the decisions.
 
 The app never summarizes a document. Every highlight is a verbatim quote whose span extraction derived from the stored text, and a quote still needs a counselor's reading of what it means. `docs/issue-10-workbench.md` records the shape and the verification.
 
@@ -191,6 +219,10 @@ A stated reason may point at the family finding without repeating its key, as in
 
 ## Run the eval benchmark
 
+Open **Evaluation** in the top bar to inspect the saved comparison, including which datasets were reused after tuning. You can explore these results without running the benchmark.
+
+![Evaluation view showing synthetic dataset provenance, duplicate review counts, latency and cross-family checks](docs/screenshots/evaluation.png)
+
 The supplied `KinRecall-Eval` archive ships at `eval/`: 12 fictional families, 17 runs and 51 relative decisions, split into `dev` and `challenge`. The runner loads one case at a time into a fresh in-memory database, so no case, prediction or answer reaches the next run. It never reads `answers/`; the archive's own scorer does, in a separate process.
 
 Run from `backend/`.
@@ -237,14 +269,14 @@ uv run python -m app.eval.clinvar_expand --write --run
 | Adapter | When it runs |
 | --- | --- |
 | `FixtureExtractor` in `backend/app/extraction/fixtures.py` | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
-| `FireworksExtractor` in `backend/app/extraction/fireworks.py` | When `KINRECALL_FIREWORKS_API_KEY` is set. Sends one document to a chat completion pinned to the draft JSON schema |
+| `FireworksExtractor` in `backend/app/extraction/fireworks.py` | In live mode. Sends one document to a chat completion pinned to the draft JSON schema |
 
 `backend/app/extraction/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path. Offline fixtures cover only recorded document versions. They do not run model inference or handle new content. The Fireworks adapter performs live model inference for new content.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `KINRECALL_EXTRACTION_ADAPTER` | `auto` | `auto` uses Fireworks only with a key set. `fixture` and `fireworks` force one adapter |
-| `KINRECALL_FIREWORKS_API_KEY` | unset | Enables the Fireworks adapter |
+| `KINRECALL_FIREWORKS_API_KEY` | unset | Required for live extraction. Ignored in fixture mode |
 | `KINRECALL_FIREWORKS_MODEL` | `accounts/fireworks/models/gpt-oss-120b` | Model the adapter calls |
 | `KINRECALL_FIREWORKS_REASONING_EFFORT` | `low` | Reasoning effort sent by the single model call comparator. Unset omits the field |
 | `KINRECALL_FIREWORKS_PROMPT_VARIANT` | `grouped` | Prompt layout for the single model call comparator: `control` or `grouped` |
@@ -302,6 +334,8 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 `backend/app/extraction/model.py` is the model boundary. A request is built from a `FamilyScope`, never from a bare connection, so text reaches a model only after the family check. `RecordingModel` is the offline stub that records every request, which is how the tests prove an F17 scope sends no F71 text. The preview route authorizes the amendment, then runs the gate with the extractor its settings choose.
 
 ## Test and build
+
+Only the browser tests need Chromium. Install it once with `cd frontend && pnpm exec playwright install chromium`. For a repeatable run, use `cd frontend && KINRECALL_EXTRACTION_ADAPTER=fixture pnpm e2e` from the repository root. Playwright starts both services on ports 8077 and 5317 and recreates `/tmp/kinrecall-e2e.db`.
 
 | Command | Checks |
 | --- | --- |
