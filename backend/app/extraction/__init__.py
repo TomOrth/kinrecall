@@ -112,6 +112,45 @@ class ExtractionInput(BaseModel):
     laboratory_id: str | None = None
 
 
+#: Meta answers a model writes instead of leaving a field empty.
+_PLACEHOLDER_FIELDS = frozenset(
+    {
+        "not stated",
+        "not documented",
+        "not specified",
+        "not mentioned",
+        "not provided",
+        "not available",
+        "not applicable",
+        "none stated",
+        "unspecified",
+        "unknown",
+        "n/a",
+        "n.a.",
+        "na",
+        "null",
+    }
+)
+
+
+def _normalized_field(value: object) -> object:
+    """Strip a string, treating a blank or meta placeholder as absent.
+
+    Args:
+        value: Raw field value from the adapter.
+
+    Returns:
+        The stripped string, None when it was blank or a placeholder, or the
+        value unchanged.
+    """
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped or stripped.lower() in _PLACEHOLDER_FIELDS:
+            return None
+        return stripped
+    return value
+
+
 class FindingDraft(BaseModel):
     """One further finding a report states, with the quotes that state it.
 
@@ -128,17 +167,16 @@ class FindingDraft(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def blank_is_absent(cls, value: object) -> object:
-        """Treat a blank string as the field being absent.
+        """Treat a blank string or meta placeholder as the field being absent.
 
         Args:
             value: Raw field value from the adapter.
 
         Returns:
-            The stripped string, None when it was blank, or the value unchanged.
+            The stripped string, None when it was blank or a placeholder, or
+            the value unchanged.
         """
-        if isinstance(value, str):
-            return value.strip() or None
-        return value
+        return _normalized_field(value)
 
     def claim_fields(self) -> list[str]:
         """The finding claims this draft states."""
@@ -179,17 +217,16 @@ class ExtractionDraft(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def blank_is_absent(cls, value: object) -> object:
-        """Treat a blank string as the field being absent.
+        """Treat a blank string or meta placeholder as the field being absent.
 
         Args:
             value: Raw field value from the adapter.
 
         Returns:
-            The stripped string, None when it was blank, or the value unchanged.
+            The stripped string, None when it was blank or a placeholder, or
+            the value unchanged.
         """
-        if isinstance(value, str):
-            return value.strip() or None
-        return value
+        return _normalized_field(value)
 
     def claim_fields(self) -> list[str]:
         """The report claims this draft states."""

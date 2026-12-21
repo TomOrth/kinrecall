@@ -17,16 +17,26 @@ ENDPOINT = "https://api.fireworks.ai/inference/v1/chat/completions"
 
 SYSTEM_PROMPT = (
     "You extract typed facts from one synthetic HCM clinic document. "
-    "Quote the document exactly, character for character, and quote the "
-    "exact words that state each claim you return. "
-    "Leave a field empty when the document does not state it. "
+    "The user message gives a short record header and then the document "
+    "text inside <document> tags. The header is context only: never quote "
+    "it and never take a claim or a record ID from it. "
+    "Quote only exact substrings of the document text, character for "
+    "character, and quote the exact words that state each claim you return. "
+    "Leave a field as an empty string when the document does not state it. "
+    "Never write placeholder text such as 'not stated', 'unknown' or 'n/a'. "
+    "variant_key is the finding identifier exactly as the document writes it. "
+    "names_report_id is the report ID the document itself names, never the "
+    "amendment's own ID. "
+    "test_result is only the test outcome the document explicitly states for "
+    "the named finding; leave it empty when the document states none. "
     "Never infer a diagnosis, a plan or a reason the document does not state. "
     "List any further finding the document reports under additional_findings, "
     "each with its own quote and the classification the document gives it. "
     "Set additional_findings_status to none_documented only when the document "
     "says no further causal finding was reported, and quote that sentence. "
     "Leave it empty when the document is silent about further findings. "
-    "List a reading the document leaves open under ambiguity."
+    "List under ambiguity only a genuine competing reading of a fact the "
+    "document does state, never missing detail, normal wording or commentary."
 )
 
 #: The claim fields a reply may carry. The schema derives from this tuple, so
@@ -55,13 +65,35 @@ FINDING_SCHEMA = {
     "additionalProperties": False,
 }
 
+#: Field hints the structured-output model sees next to the schema.
+_FIELD_DESCRIPTIONS = {
+    "variant_key": "Finding identifier exactly as written in the document text.",
+    "names_report_id": (
+        "Report ID the document text names, never the amendment's own ID."
+    ),
+}
+
 DRAFT_SCHEMA = {
     "type": "object",
     "properties": {
-        **{name: {"type": "string"} for name in _DRAFT_FIELDS},
+        **{
+            name: {
+                "type": "string",
+                **(
+                    {"description": _FIELD_DESCRIPTIONS[name]}
+                    if name in _FIELD_DESCRIPTIONS
+                    else {}
+                ),
+            }
+            for name in _DRAFT_FIELDS
+        },
         "test_result": {
             "type": "string",
             "enum": ["", "positive", "negative", "not_tested"],
+            "description": (
+                "Only the test outcome the document explicitly states; "
+                "empty when none."
+            ),
         },
         "additional_findings": {
             "type": "array",
@@ -71,8 +103,16 @@ DRAFT_SCHEMA = {
             "type": "string",
             "enum": ["", "none_documented", "ambiguous"],
         },
-        "quotes": {"type": "array", "items": {"type": "string"}},
-        "ambiguity": {"type": "array", "items": {"type": "string"}},
+        "quotes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Exact substrings of the document text only.",
+        },
+        "ambiguity": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Only genuine competing readings of a stated fact.",
+        },
     },
     "required": [
         *_DRAFT_FIELDS,
@@ -88,16 +128,21 @@ DRAFT_SCHEMA = {
 
 def user_prompt(source: ExtractionInput) -> str:
     """The one document a reply describes, with the laboratory that issued it."""
+    laboratory = source.laboratory_id or "not recorded"
     header = (
-        f"Record {source.record_id} ({source.document_type}, "
-        f"{source.document_date.isoformat()})."
+        "Record header (context only, not quotable):\n"
+        f"Record ID: {source.record_id}\n"
+        f"Document type: {source.document_type}\n"
+        f"Document date: {source.document_date.isoformat()}\n"
+        f"Issuing laboratory: {laboratory}"
     )
-    laboratory = (
-        f"Issuing laboratory: {source.laboratory_id}."
-        if source.laboratory_id is not None
-        else "Issuing laboratory: not recorded."
+    return (
+        f"{header}\n\n"
+        "Document text (quote only from this section):\n"
+        "<document>\n"
+        f"{source.text}\n"
+        "</document>"
     )
-    return f"{header}\n{laboratory}\n{source.text}"
 
 
 class FireworksExtractor:
