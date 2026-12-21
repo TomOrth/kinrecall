@@ -8,10 +8,16 @@ expected answer.
 """
 
 import json
+import re
 
 import httpx
 
-from app.extraction import ExtractionAdapterError, ExtractionDraft, ExtractionInput
+from app.extraction import (
+    ExtractionAdapterError,
+    ExtractionDraft,
+    ExtractionInput,
+    stated_test_result,
+)
 
 ENDPOINT = "https://api.fireworks.ai/inference/v1/chat/completions"
 
@@ -29,6 +35,12 @@ SYSTEM_PROMPT = (
     "amendment's own ID. "
     "test_result is only the test outcome the document explicitly states for "
     "the named finding; leave it empty when the document states none. "
+    "Use not_tested only for explicit declined or unperformed testing. "
+    "Missing information, a normal scan or a family recollection is an empty string. "
+    "For plan, stated_reason and uncertainty copy verbatim text, never summarize. "
+    "Select the entire sentence for each field, including its punctuation. "
+    "The same sentence may express both plan and stated_reason. "
+    "Include each selected sentence in quotes once. "
     "Never infer a diagnosis, a plan or a reason the document does not state. "
     "List any further finding the document reports under additional_findings, "
     "each with its own quote and the classification the document gives it. "
@@ -67,6 +79,9 @@ FINDING_SCHEMA = {
 
 #: Field hints the structured-output model sees next to the schema.
 _FIELD_DESCRIPTIONS = {
+    "plan": "Exact action clause including verb and service, even for completed actions or record requests.",
+    "stated_reason": "Exact words explaining why the action occurred, including the finding ID if present.",
+    "uncertainty": "Exact words expressing doubt or recollection, or empty.",
     "variant_key": "Finding identifier exactly as written in the document text.",
     "names_report_id": (
         "Report ID the document text names, never the amendment's own ID."
@@ -126,6 +141,16 @@ DRAFT_SCHEMA = {
 }
 
 
+_DOCUMENT_HINTS = {
+    "discharge_letter": "Extract the completed or hypothetical discharge into plan. Include the service and any conditional language. Copy its explicit basis into stated_reason.",
+    "clinic_note": "Copy the full care plan sentence into plan, including resumed or continuing care.",
+    "letter": "Copy any request for documents or other action into plan. Keep a reported recollection separate in uncertainty.",
+    "test_result": "Identify the target and the explicit test outcome. Distinguish absence of a finding from declining testing.",
+    "lab_report": "Extract the original classification and any explicit statement about further findings.",
+    "amendment": "Extract the original report ID and the previous and revised classifications. Leave test_result empty.",
+}
+
+
 def user_prompt(source: ExtractionInput) -> str:
     """The one document a reply describes, with the laboratory that issued it."""
     laboratory = source.laboratory_id or "not recorded"
@@ -137,12 +162,47 @@ def user_prompt(source: ExtractionInput) -> str:
         f"Issuing laboratory: {laboratory}"
     )
     return (
-        f"{header}\n\n"
+        f"{header}\n{_DOCUMENT_HINTS[source.document_type]}\n\n"
         "Document text (quote only from this section):\n"
         "<document>\n"
         f"{source.text}\n"
         "</document>"
     )
+
+
+def _outcome(sentence: str) -> str | None:
+    """An unavailable report alone does not establish that testing was declined."""
+    return stated_test_result(re.sub(r"no test on file", "", sentence, flags=re.I))
+
+
+def document_schema(source: ExtractionInput) -> dict:
+    """Offer verbatim selections for short records without modifying shared schema."""
+    if len(source.text) > 4000:
+        return DRAFT_SCHEMA
+    sentences = list(dict.fromkeys(re.split(r"(?<=[.!?])\s+", source.text.strip())))
+    if not sentences[0] or len(sentences) > 32:
+        return DRAFT_SCHEMA
+    fields = DRAFT_SCHEMA["properties"].copy()
+    fields["quotes"] = {
+        "type": "array",
+        "items": {"type": "string", "enum": sentences},
+        "description": "Select every supporting sentence, once each.",
+    }
+    for name in ("plan", "stated_reason", "uncertainty"):
+        fields[name] = {**fields[name], "enum": ["", *sentences]}
+    empty = {"type": "string", "enum": [""]}
+    if source.document_type != "lab_report":
+        fields["classification"] = empty
+    if source.document_type == "amendment":
+        fields["test_result"] = empty
+    else:
+        fields["previous_classification"] = fields["revised_classification"] = empty
+        outcomes = {_outcome(sentence) for sentence in sentences}
+        fields["test_result"] = {
+            **fields["test_result"],
+            "enum": ["", *sorted(outcomes - {None})],
+        }
+    return {**DRAFT_SCHEMA, "properties": fields}
 
 
 class FireworksExtractor:
@@ -190,7 +250,7 @@ class FireworksExtractor:
                 "type": "json_schema",
                 "json_schema": {
                     "name": "kinrecall_document_facts",
-                    "schema": DRAFT_SCHEMA,
+                    "schema": document_schema(source),
                 },
             },
             "temperature": 0,
@@ -206,7 +266,15 @@ class FireworksExtractor:
                     f"{source.record_id}: {_http_failure(response, self.model)}"
                 )
             content = response.json()["choices"][0]["message"]["content"]
-            return ExtractionDraft.model_validate(json.loads(content))
+            draft = ExtractionDraft.model_validate(json.loads(content))
+            # Some models emit not_tested as a placeholder on unrelated records.
+            # A missing outcome is never evidence that the person declined a test.
+            if draft.test_result == "not_tested" and not any(
+                _outcome(quote) == "not_tested" and quote in source.text
+                for quote in draft.quotes
+            ):
+                draft = draft.model_copy(update={"test_result": None})
+            return draft
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
             raise ExtractionAdapterError(
                 f"{source.record_id}: {type(error).__name__}: {error}"

@@ -1001,7 +1001,7 @@ def _missing_fields(
             code="missing_field",
             record_id=source.record_id,
             field=name,
-            detail=f"{source.document_type} does not state {name}",
+            detail=f"Extraction did not identify {name} in this {source.document_type}.",
         )
         for name in required
         if getattr(draft, name) is None

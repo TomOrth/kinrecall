@@ -17,9 +17,9 @@ export function IssueList({ issues, title, testId }: Props) {
     <div className="issues" data-testid={testId}>
       <p className="issues__title">{title}</p>
       <ul>
-        {issues.map((issue) => (
-          <li key={`${issue.recordId}-${issue.code}-${issue.field ?? ""}`}>
-            {issue.detail}
+        {issues.map((issue, index) => (
+          <li key={`${issue.recordId}-${issue.code}-${issue.field ?? ""}-${index}`}>
+            <strong>{issue.recordId}</strong> · {issue.detail}
             <code className="issues__code">{issue.code}</code>
           </li>
         ))}

@@ -11,6 +11,7 @@ import pytest
 
 from app.config import Settings
 from app.core.access import resolve_scope
+from app.core.review import preview_amendment
 from app.extraction import ExtractionDraft, FindingDraft, extract_report
 from app.extraction.fireworks import (
     DRAFT_SCHEMA,
@@ -115,7 +116,10 @@ def test_the_request_uses_fireworks_structured_outputs(session):
     body = bodies[0]
     assert body["model"] == "accounts/fireworks/models/test-model"
     assert body["response_format"]["type"] == "json_schema"
-    assert body["response_format"]["json_schema"]["schema"] == DRAFT_SCHEMA
+    schema = body["response_format"]["json_schema"]["schema"]
+    assert schema["required"] == DRAFT_SCHEMA["required"]
+    assert schema["properties"]["quotes"]["items"]["enum"] == [R2_TEXT]
+    assert "not_tested" not in schema["properties"]["test_result"]["enum"]
     assert body["temperature"] == 0
     messages = {message["role"]: message["content"] for message in body["messages"]}
     assert messages["system"] == SYSTEM_PROMPT
@@ -329,3 +333,89 @@ def test_close_leaves_an_injected_client_open(session):
     extractor.close()
 
     assert extract_report(scope, R2, extractor=extractor).issues == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Targeted testing for V17 was declined.", "not_tested"),
+        ("No test on file for V17.", None),
+        ("The family remembers a normal test for V17.", None),
+    ],
+)
+def test_unperformed_testing_requires_explicit_evidence(session, replace_report, text, expected):
+    replace_report(R2, text)
+    scope = resolve_scope(session, family_id=F17)
+    response = {**R2_REPLY, "test_result": "not_tested", "quotes": [text]}
+    result = extract_report(scope, R2, extractor=adapter(reply(response)))
+    assert result.event.test_result == expected
+    assert [i.code for i in result.issues] == ([] if expected else ["missing_field"])
+
+
+def test_partial_live_plans_are_visible_on_the_affected_relative(session):
+    class Incomplete(FixtureExtractor):
+        def extract(self, source):
+            draft = super().extract(source)
+            if source.record_id == "R3":
+                return draft.model_copy(update={"plan": "Discharged from surveillance"})
+            if source.record_id == "R5":
+                return draft.model_copy(update={"plan": None, "variant_key": None})
+            return draft
+
+    preview = preview_amendment(
+        resolve_scope(session, family_id=F17), amendment_id="A1", extractor=Incomplete()
+    )
+    maya, eli, jo = preview.reviews
+    assert maya.route == eli.route == "manual_review"
+    assert maya.citations == ["R3"]
+    assert any(i.code == "unsupported_claim" and i.field == "plan" for i in maya.issues)
+    assert eli.citations == ["R5"]
+    assert any(i.code == "missing_field" and i.field == "plan" for i in eli.issues)
+    assert jo.route == "missing_evidence" and not jo.issues
+
+
+def test_live_sentence_selections_route_the_whole_family(session):
+    """Replay the shape of the live model's successful sentence selections."""
+    scope = resolve_scope(session, family_id=F17)
+    fields = {
+        "A1": dict(variant_key="V17", names_report_id="R1",
+                   previous_classification="likely pathogenic",
+                   revised_classification="variant of uncertain significance"),
+        "R1": dict(variant_key="V17", classification="likely pathogenic",
+                   additional_findings_status="none_documented"),
+        "R2": dict(variant_key="V17", test_result="negative"),
+        "R3": dict(variant_key="V17", plan=0, stated_reason=0),
+        "R4": dict(variant_key="V17", test_result="negative", plan=1, stated_reason=0),
+        "R5": dict(plan=0),
+        "R6": dict(plan=1, uncertainty=0),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        header = body["messages"][1]["content"]
+        record = header.split("Record ID: ")[1].splitlines()[0]
+        props = body["response_format"]["json_schema"]["schema"]["properties"]
+        sentences = props["quotes"]["items"]["enum"]
+        text = scope.read_record(record).text
+        assert all(sentence in text for sentence in sentences)
+        draft = {name: [] if spec["type"] == "array" else "" for name, spec in props.items()}
+        draft["quotes"] = sentences
+        for name, value in fields[record].items():
+            if isinstance(value, int):
+                value = sentences[value]
+            if "enum" in props[name]:
+                assert value in props[name]["enum"]
+            draft[name] = value
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": json.dumps(draft)}}]}
+        )
+
+    preview = preview_amendment(
+        scope, amendment_id="A1", extractor=adapter(httpx.MockTransport(handler))
+    )
+    assert not preview.issues
+    assert [(r.person_id, r.route, r.issues) for r in preview.reviews] == [
+        ("F17-P2", "review_discharge", []),
+        ("F17-P3", "reconcile_active", []),
+        ("F17-P4", "missing_evidence", []),
+    ]

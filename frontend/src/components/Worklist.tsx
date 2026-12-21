@@ -8,6 +8,7 @@ import type {
   ReviewDecision,
   ReviewTask,
 } from "../api";
+import { IssueList } from "./IssueList";
 import { DECISIONS } from "../api";
 import { ROUTE_LABELS, taskKey } from "../workbench";
 
@@ -99,6 +100,13 @@ export function Worklist({
           <p className="review__reason" data-testid="review-reason">
             {review.reason}
           </p>
+          {review.issues && review.issues.length > 0 && (
+            <IssueList
+              issues={review.issues}
+              title="Extraction notes"
+              testId={`review-issues-${key}`}
+            />
+          )}
           <div className="review__citations">
             <span className="section-label">Sources</span>
             {review.citations.map((citation) => (

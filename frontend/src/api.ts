@@ -138,6 +138,7 @@ export type ExtractionIssue = {
 };
 
 export type PersonReview = {
+  issues?: ExtractionIssue[];
   personId: string;
   route: Route;
   reason: string;
@@ -395,6 +396,7 @@ function parseReview(value: unknown): PersonReview {
     citations: asStringArray(source.citations, "review"),
     taskId: asNullableString(source, "task_id", "review"),
     historical: historical ?? false,
+    issues: asArray(source.issues ?? [], "review", parseIssue),
   };
 }
 

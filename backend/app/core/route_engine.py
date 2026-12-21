@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.access import FamilyScope
 from app.core.domain import (
@@ -37,7 +37,7 @@ from app.core.domain import (
     states_finding_absence,
     states_result_withdrawal,
 )
-from app.extraction import Extractor, extract_report
+from app.extraction import ExtractionIssue, Extractor, extract_report
 
 #: What a counselor does with one relative's record.
 #: review_discharge  - the discharge relied on the amended finding
@@ -64,6 +64,7 @@ class PersonReview(BaseModel):
     #: routes. It stays visible next to the current recommendation, never
     #: replaces it.
     historical: bool = False
+    issues: list[ExtractionIssue] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ class RelativeChain:
     events: list[RelativeEvent] = field(default_factory=list)
     #: Documents extraction could not read. A gap a reviewer must see.
     unreadable: list[str] = field(default_factory=list)
+    issues: list[ExtractionIssue] = field(default_factory=list)
 
 
 #: One check's answer: the route, the sentence a counselor reads, and the
@@ -179,16 +181,40 @@ def build_chain(
     """
     events: list[RelativeEvent] = []
     unreadable: list[str] = []
+    issues: list[ExtractionIssue] = []
     for meta in scope.document_meta(person_id):
-        event = extract_report(scope, meta.document_id, extractor=extractor).event
+        result = extract_report(scope, meta.document_id, extractor=extractor)
+        issues.extend(result.issues)
+        event = result.event
         if event is None:
             unreadable.append(meta.document_id)
             continue
+        # A generic clinic note can legitimately contain no action. If its
+        # quotes describe one, an empty plan must not hide a later change.
+        if any(
+            issue.code == "missing_field" and issue.field == "plan"
+            for issue in result.issues
+        ) and (
+            meta.document_type == "discharge_letter"
+            or any(
+                plan_kind(ref.quote) in ("resume", "discharge", "evidence_request")
+                for ref in event.evidence
+            )
+        ):
+            issues.append(
+                ExtractionIssue(
+                    code="ambiguous",
+                    record_id=meta.document_id,
+                    field="plan",
+                    detail="Check the original document for the care action.",
+                )
+            )
         events.append(_relative_event(event, context))
     return RelativeChain(
         person_id=person_id,
         events=_resolve_pointed_reliance(events),
         unreadable=unreadable,
+        issues=issues,
     )
 
 
@@ -270,6 +296,23 @@ def _contradicted_record(chain: RelativeChain, context: RouteContext) -> Verdict
             "a stored record for this relative could not be read as a typed event, "
             "so the chain has a gap only a reviewer can settle",
             list(chain.unreadable),
+        )
+
+    rejected = [
+        issue.record_id
+        for issue in chain.issues
+        if (
+            issue.code == "unsupported_claim"
+            and issue.field in ("variant_key", "test_result", "plan", "stated_reason")
+        )
+        or (issue.code == "ambiguous" and issue.field == "plan")
+        or (issue.code == "missing_field" and issue.field == "test_result")
+    ]
+    if rejected:
+        return (
+            "manual_review",
+            "A key claim could not be verified. Check the source before relying on this history.",
+            list(dict.fromkeys(rejected)),
         )
 
     withdrawn = [event for event in chain.events if event.states_withdrawal]
@@ -479,7 +522,16 @@ def route_person(chain: RelativeChain, context: RouteContext) -> PersonReview | 
                 route=route,
                 reason=reason,
                 citations=citations,
+                issues=chain.issues,
             )
+    if any(issue.code != "missing_field" for issue in chain.issues):
+        return PersonReview(
+            person_id=chain.person_id,
+            route="manual_review",
+            reason="Extraction left gaps in this record. Check the original wording.",
+            citations=list(dict.fromkeys(issue.record_id for issue in chain.issues)),
+            issues=chain.issues,
+        )
     return None
 
 

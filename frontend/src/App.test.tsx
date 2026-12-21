@@ -31,6 +31,25 @@ function uploadFile(content: string, name: string): File {
 }
 
 describe("KinRecall workbench", () => {
+  it("shows a rejected plan on the affected relative only", async () => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await backend.fetch(input, init);
+      if (!String(input).endsWith("/previews")) return response;
+      const data = await response.json();
+      data.reviews[0].route = "manual_review";
+      data.reviews[0].issues = [{
+        code: "unsupported_claim", field: "plan", record_id: "R3",
+        detail: "The quoted text does not support the plan.",
+      }];
+      return { ...response, json: async () => data };
+    });
+    render(<App />);
+    const notes = await screen.findByTestId("review-issues-F17-P2-manual_review");
+    expect(notes.textContent).toContain("R3");
+    expect(notes.textContent).toContain("does not support the plan");
+    expect(screen.getAllByText("unsupported_claim")).toHaveLength(1);
+  });
+
   it("marks the parent as the source and shows the routed relatives", async () => {
     await openWorkbench();
 
