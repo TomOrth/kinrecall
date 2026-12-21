@@ -424,6 +424,7 @@ function Workbench({
           amendments={workbench.amendments}
           versions={workbench.versions}
           issues={workbench.preview?.issues ?? []}
+          unread={workbench.preview?.gate?.reason === "incomplete_extraction"}
           busy={busy}
           onSelectAmendment={onSelectAmendment}
           onReplaceText={onReplaceText}
