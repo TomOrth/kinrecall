@@ -14,6 +14,7 @@ type Props = {
   amendments: AmendmentMeta[];
   versions: RecordVersion[];
   issues: ExtractionIssue[];
+  unread: boolean;
   busy: boolean;
   onSelectAmendment: (amendmentId: string) => void;
   onReplaceText: (text: string) => void;
@@ -30,6 +31,7 @@ export function AmendmentPane({
   amendments,
   versions,
   issues,
+  unread,
   busy,
   onSelectAmendment,
   onReplaceText,
@@ -92,7 +94,7 @@ export function AmendmentPane({
       {issues.length > 0 && (
         <IssueList
           issues={issues}
-          title="Input not read as a typed event"
+          title={unread ? "Input not read as a typed event" : "Extraction notes"}
           testId="amendment-issues"
         />
       )}

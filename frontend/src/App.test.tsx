@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import App from "./App";
+import { AmendmentPane } from "./components/AmendmentPane";
 import { createFakeBackend, type FakeBackend } from "./test/fakeBackend";
 
 let backend: FakeBackend;
@@ -134,6 +135,7 @@ describe("KinRecall workbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "Load amendment" }));
 
     const issues = await screen.findByTestId("amendment-issues");
+    expect(issues.textContent).toContain("Input not read as a typed event");
     expect(issues.textContent).toContain("unsupported_fixture");
     expect(screen.getByTestId("gate-reason").textContent).toBe(
       "Amendment not read",
@@ -749,6 +751,41 @@ describe("KinRecall workbench", () => {
     const banner = await screen.findByTestId("upload-error");
     expect(banner.textContent).toContain("not valid JSON");
     expect(screen.getByTestId("review-F17-P2-review_discharge")).toBeTruthy();
+  });
+
+  it("calls issues on a read input extraction notes, not an unread input", () => {
+    render(
+      <AmendmentPane
+        amendment={{
+          amendmentId: "A1",
+          familyId: "F17",
+          namesReportId: "R1",
+          status: "staged",
+          documentDate: "2026-12-14",
+          sourceLocation: "seed/f17#A1",
+          laboratoryId: "LAB-HCM-01",
+          originalText: "Amendment text.",
+        }}
+        amendments={[]}
+        versions={[]}
+        issues={[
+          {
+            code: "unsupported_claim",
+            recordId: "R1",
+            field: "test_result",
+            detail: 'no surviving quote states test_result "not_tested"',
+          },
+        ]}
+        unread={false}
+        busy={false}
+        onSelectAmendment={() => {}}
+        onReplaceText={() => {}}
+      />,
+    );
+
+    const notes = screen.getByTestId("amendment-issues");
+    expect(notes.textContent).toContain("Extraction notes");
+    expect(notes.textContent).not.toContain("Input not read as a typed event");
   });
 
   it("invites the counselor to load data when no family is stored", async () => {

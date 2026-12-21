@@ -133,6 +133,14 @@ _PLACEHOLDER_FIELDS = frozenset(
 )
 
 
+#: Draft fields whose value is a classification term.
+_CLASSIFICATION_FIELDS = (
+    "classification",
+    "previous_classification",
+    "revised_classification",
+)
+
+
 def _normalized_field(value: object) -> object:
     """Strip a string, treating a blank or meta placeholder as absent.
 
@@ -177,6 +185,12 @@ class FindingDraft(BaseModel):
             the value unchanged.
         """
         return _normalized_field(value)
+
+    @field_validator("classification", mode="after")
+    @classmethod
+    def classification_is_canonical(cls, value: str | None) -> str | None:
+        """Store a recognized classification as the domain compares it."""
+        return canonical_classification(value)
 
     def claim_fields(self) -> list[str]:
         """The finding claims this draft states."""
@@ -227,6 +241,12 @@ class ExtractionDraft(BaseModel):
             the value unchanged.
         """
         return _normalized_field(value)
+
+    @field_validator(*_CLASSIFICATION_FIELDS, mode="after")
+    @classmethod
+    def classification_is_canonical(cls, value: str | None) -> str | None:
+        """Store a recognized classification as the domain compares it."""
+        return canonical_classification(value)
 
     def claim_fields(self) -> list[str]:
         """The report claims this draft states."""
@@ -503,11 +523,21 @@ _CLASSIFICATION_FORMS: tuple[tuple[str, str], ...] = tuple(
 
 
 def canonical_classification(value: str | None) -> str | None:
-    """One classification as the value the domain compares, or None."""
+    """One classification as the value the domain compares, or None.
+
+    A stated term may carry an article or surrounding words ("a variant of
+    uncertain significance"), so a single recognized mention is mapped to its
+    canonical form instead of requiring the field to be the bare term.
+    """
     lowered = normalize_term(value)
     if lowered is None:
         return None
-    return CLASSIFICATION_SYNONYMS.get(lowered, lowered)
+    if lowered in CLASSIFICATION_SYNONYMS:
+        return CLASSIFICATION_SYNONYMS[lowered]
+    mentions = classification_mentions(value) if value is not None else []
+    if len(mentions) == 1:
+        return mentions[0][1]
+    return lowered
 
 
 def classification_mentions(text: str) -> list[tuple[int, str]]:
@@ -551,12 +581,15 @@ def _states_classification(quote: str, value: str) -> bool:
 
     Args:
         quote: Verbatim quote text.
-        value: Canonical classification value to check for.
+        value: Claimed classification, canonical or as the document phrases it.
 
     Returns:
         True when any mention in the quote canonicalizes to `value`.
     """
-    return any(canonical == value for _, canonical in classification_mentions(quote))
+    wanted = canonical_classification(value)
+    if wanted is None:
+        return False
+    return any(canonical == wanted for _, canonical in classification_mentions(quote))
 
 
 def _claim_support(quote: str, field: str, value: str) -> bool:
