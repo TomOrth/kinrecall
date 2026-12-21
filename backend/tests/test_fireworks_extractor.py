@@ -131,6 +131,47 @@ def test_the_request_uses_fireworks_structured_outputs(session):
     assert result.event.evidence[0].quote == R2_TEXT
 
 
+def test_the_prompt_marks_the_header_as_context_and_the_text_as_quotable(session):
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Record the request body and return the canned R2 reply."""
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": json.dumps(R2_REPLY)}}]}
+        )
+
+    scope = resolve_scope(session, family_id=F17)
+    extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))
+
+    system = seen[0]["messages"][0]["content"]
+    user = seen[0]["messages"][1]["content"]
+    assert "context only" in system
+    assert "never quote it" in system
+    assert "Never write placeholder text" in system
+    assert user.index("Record ID: R2") < user.index("<document>")
+    body = user.split("<document>\n", 1)[1].split("\n</document>", 1)[0]
+    assert body == R2_TEXT, "only the stored document sits inside the markers"
+
+
+def test_placeholder_fields_are_absent_not_claims(session):
+    scope = resolve_scope(session, family_id=F17)
+    draft = {
+        **R2_REPLY,
+        "plan": "not stated",
+        "stated_reason": "unknown",
+        "uncertainty": "n/a",
+    }
+
+    result = extract_report(scope, R2, extractor=adapter(reply(draft)))
+
+    assert result.issues == []
+    assert result.event is not None
+    assert result.event.plan is None
+    assert result.event.stated_reason is None
+    assert result.event.uncertainty is None
+
+
 def test_a_blank_field_is_absent_not_empty(session):
     scope = resolve_scope(session, family_id=F17)
 

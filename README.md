@@ -56,7 +56,7 @@ Keep both terminals running. Press Ctrl+C in each to stop. For later starts, ski
 Stop the offline API first. Keep the frontend running, or start it with the Terminal 2 command above. The backend sends synthetic document text to Fireworks for structured extraction. Each preview can make several requests and incur usage charges. Allow extra time for the worklist to load. The local code checks quotations and computes the routes.
 
 1. From the repository root, run `cp -n backend/.env.example backend/.env` to create a local file without overwriting existing settings.
-2. In `backend/.env`, set `KINRECALL_EXTRACTION_ADAPTER=fireworks` and paste your **inference API key** after `KINRECALL_FIREWORKS_API_KEY=`. Keep the default model `accounts/fireworks/models/gpt-oss-120b` or set a model ID your account can use for structured outputs. Keep optional pricing fields commented out unless supplying numbers.
+2. In `backend/.env`, set `KINRECALL_EXTRACTION_ADAPTER=fireworks` and paste your **inference API key** after `KINRECALL_FIREWORKS_API_KEY=`. Keep the default model `accounts/fireworks/models/inkling-2-mini` or set a model ID your account can use for structured outputs. Keep optional pricing fields commented out unless supplying numbers.
 3. Start the API in a fresh terminal. Previously exported shell variables take precedence over the file. The backend reads this file through the explicit `--env-file` option.
 
 ```sh
