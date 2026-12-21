@@ -156,10 +156,42 @@ class FireworksExtractor:
                 json=body,
                 headers={"Authorization": f"Bearer {self._api_key}"},
             )
-            response.raise_for_status()
+            if response.is_error:
+                raise ExtractionAdapterError(
+                    f"{source.record_id}: {_http_failure(response, self.model)}"
+                )
             content = response.json()["choices"][0]["message"]["content"]
             return ExtractionDraft.model_validate(json.loads(content))
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
             raise ExtractionAdapterError(
                 f"{source.record_id}: {type(error).__name__}: {error}"
             ) from error
+
+
+def _http_failure(response: httpx.Response, model: str) -> str:
+    """The reason Fireworks gave for a rejected request, without the request URL.
+
+    Args:
+        response: The failed HTTP response.
+        model: The model slug the request named.
+
+    Returns:
+        One sentence naming the status, model and reason for the refusal.
+    """
+    message = ""
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            message = error["message"]
+        elif isinstance(error, str):
+            message = error
+    if not message:
+        message = response.text.strip() or response.reason_phrase
+    return (
+        f"Fireworks returned HTTP {response.status_code} for model {model}: "
+        f"{message[:300]}"
+    )

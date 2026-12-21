@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     #: `auto` uses Fireworks only when an API key is set.
     extraction_adapter: Literal["auto", "fixture", "fireworks"] = "auto"
     fireworks_api_key: str | None = None
-    fireworks_model: str = "accounts/fireworks/models/gpt-oss-120b"
+    fireworks_model: str = "accounts/fireworks/models/inkling-2-mini"
     #: Optional reasoning effort sent to the single model call comparator.
     fireworks_reasoning_effort: str | None = "low"
     #: Prompt layout for the single model call comparator, chosen on dev.
