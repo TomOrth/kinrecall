@@ -181,6 +181,32 @@ def test_a_failed_request_is_surfaced_as_an_issue(session):
     assert [issue.code for issue in result.issues] == ["invalid_response"]
 
 
+def test_a_model_error_names_the_status_model_and_reason(session):
+    """A 404 says which model was refused and what Fireworks answered."""
+    scope = resolve_scope(session, family_id=F17)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Return the 404 a missing or inaccessible model produces."""
+        return httpx.Response(
+            404,
+            json={
+                "error": {
+                    "message": "Model not found, inaccessible, and/or not deployed"
+                }
+            },
+        )
+
+    result = extract_report(scope, R2, extractor=adapter(httpx.MockTransport(handler)))
+
+    assert result.event is None
+    assert [issue.code for issue in result.issues] == ["invalid_response"]
+    detail = result.issues[0].detail
+    assert "HTTP 404" in detail
+    assert "accounts/fireworks/models/test-model" in detail
+    assert "Model not found, inaccessible, and/or not deployed" in detail
+    assert ENDPOINT not in detail
+
+
 def test_the_schema_requires_every_draft_field():
     assert set(DRAFT_SCHEMA["required"]) == set(ExtractionDraft.model_fields)
     assert set(DRAFT_SCHEMA["properties"]) == set(ExtractionDraft.model_fields)

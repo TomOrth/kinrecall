@@ -84,13 +84,13 @@ curl -fsS http://localhost:5173/api/health
 
 Both should return HTTP 200 with `"status":"ok"` and `"database":"ok"`. The second request tests the Vite proxy. Interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
-| Symptom | What to check |
-| --- | --- |
-| API unavailable or proxy error | Start FastAPI first. If port 8000 is occupied, change the API command to `--port 8010`, set `KINRECALL_API_URL=http://127.0.0.1:8010` in `frontend/.env.local`, and restart Vite. Adjust direct API URLs accordingly. |
-| SQLite reports degraded status (503) | Check that the backend can write to the database directory. |
-| F17 missing or empty roster | Starting the API creates tables. Run the seed command against the same database as the API, then refresh. |
-| `unsupported_fixture` | Select a recorded wording or switch to live inference. Check for a lingering `KINRECALL_EXTRACTION_ADAPTER=fixture` in the backend shell. |
-| Unexpected existing assignments | Use a separate temporary database for a clean demo. |
+| Symptom                              | What to check                                                                                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API unavailable or proxy error       | Start FastAPI first. If port 8000 is occupied, change the API command to `--port 8010`, set `KINRECALL_API_URL=http://127.0.0.1:8010` in `frontend/.env.local`, and restart Vite. Adjust direct API URLs accordingly. |
+| SQLite reports degraded status (503) | Check that the backend can write to the database directory.                                                                                                                                                           |
+| F17 missing or empty roster          | Starting the API creates tables. Run the seed command against the same database as the API, then refresh.                                                                                                             |
+| `unsupported_fixture`                | Select a recorded wording or switch to live inference. Check for a lingering `KINRECALL_EXTRACTION_ADAPTER=fixture` in the backend shell.                                                                             |
+| Unexpected existing assignments      | Use a separate temporary database for a clean demo.                                                                                                                                                                   |
 
 ## Seed the demo data
 
@@ -112,11 +112,11 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open <http://localhost:5173> after seeding. The app opens on family F17 with amendment A1 in the preview and Maya selected, so the first thing on screen is why she appeared.
 
-| Pane | What it shows |
-| --- | --- |
+| Pane      | What it shows                                                                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Amendment | The gate verdict, the old classification beside the new one with the record and date each came from, the amendment text, and the wordings A1 can be replayed with |
-| Family | The roster as an SVG tree, one card per routed relative with its reason and citations, the assignment form, and every recorded decision |
-| Evidence | The selected relative's timeline and one record's verbatim text, with each quote extraction verified highlighted |
+| Family    | The roster as an SVG tree, one card per routed relative with its reason and citations, the assignment form, and every recorded decision                           |
+| Evidence  | The selected relative's timeline and one record's verbatim text, with each quote extraction verified highlighted                                                  |
 
 A relative appears on the worklist only because the server routed them. The tree marks the parent as the source case, since that person holds R1, the report A1 revises. Selecting a relative redraws the timeline from that relative's own records and the amendment, and opening a citation loads the stored text with the exact span highlighted.
 
@@ -143,10 +143,38 @@ This example shows the JSON structure. Replace both `...` placeholders with synt
 ```json
 {
   "family_id": "F99",
-  "people": [{"person_id": "F99-P1", "display_name": "Parent"}, {"person_id": "F99-P2", "display_name": "Child"}],
-  "links": [{"person_id": "F99-P2", "relative_person_id": "F99-P1", "relationship": "child_of"}],
-  "documents": [{"document_id": "R91", "person_id": "F99-P1", "document_type": "lab_report", "document_date": "2019-03-05", "original_text": "...", "source_location": "upload/f99#R91", "laboratory_id": "LAB-HCM-01"}],
-  "amendments": [{"amendment_id": "A91", "names_report_id": "R91", "document_date": "2026-12-14", "original_text": "...", "source_location": "upload/f99#A91", "laboratory_id": "LAB-HCM-01"}]
+  "people": [
+    { "person_id": "F99-P1", "display_name": "Parent" },
+    { "person_id": "F99-P2", "display_name": "Child" }
+  ],
+  "links": [
+    {
+      "person_id": "F99-P2",
+      "relative_person_id": "F99-P1",
+      "relationship": "child_of"
+    }
+  ],
+  "documents": [
+    {
+      "document_id": "R91",
+      "person_id": "F99-P1",
+      "document_type": "lab_report",
+      "document_date": "2019-03-05",
+      "original_text": "...",
+      "source_location": "upload/f99#R91",
+      "laboratory_id": "LAB-HCM-01"
+    }
+  ],
+  "amendments": [
+    {
+      "amendment_id": "A91",
+      "names_report_id": "R91",
+      "document_date": "2026-12-14",
+      "original_text": "...",
+      "source_location": "upload/f99#A91",
+      "laboratory_id": "LAB-HCM-01"
+    }
+  ]
 }
 ```
 
@@ -164,29 +192,29 @@ The interface runs on Material 3 tokens. `frontend/scripts/m3-tokens.mjs` genera
 
 ## Data model
 
-| Table | Holds |
-| --- | --- |
-| `families` | One row per synthetic family, such as F17 and F71 |
-| `people` | Person ID, family ID and a display name |
-| `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name |
-| `reports` | Original documents R1 to R6 with type, date, verbatim text, source location and the issuing laboratory |
-| `amendments` | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch |
+| Table          | Holds                                                                                                                                                                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `families`     | One row per synthetic family, such as F17 and F71                                                                                                                                                                                                    |
+| `people`       | Person ID, family ID and a display name                                                                                                                                                                                                              |
+| `roster_links` | Explicit edges, person to relative with a relationship. Kinship never comes from a name                                                                                                                                                              |
+| `reports`      | Original documents R1 to R6 with type, date, verbatim text, source location and the issuing laboratory                                                                                                                                               |
+| `amendments`   | Amendment A1 with `staged` or `uploaded` status, the report ID its text names and the issuing laboratory. The named report may not exist in this family, which the preview shows as a report mismatch                                                |
 | `review_tasks` | One row per recorded decision: the reviewer, the owner, the decision, the review type, the cited document IDs, a frozen copy of each cited source, the time and whether a later decision replaced it. A row is current while `superseded_at` is null |
 
 `backend/app/core/review.py` fixes the amendment preview contract: one amendment goes in, one preview comes out with a gate verdict and one route per relative. The gate decides whether an amendment triggers the single-variant workflow at all, before any relative is read. `tests/test_review_contract.py` holds the ten cases from the brief and all ten pass. `docs/issue-06-gate.md` records the gate's decisions.
 
 The gate reads typed facts, never the prose a second time. A check per question runs in a fixed order, and the first check that answers stops the workflow, so the reason a counselor sees is the first thing that did not agree.
 
-| Check | Reason when it answers |
-| --- | --- |
-| The amendment states a variant, a prior classification and a revised one | `incomplete_extraction` |
-| Extraction and the stored row agree on the report, the letter states that reference, and a surviving quote states it | `conflicting_identity`, `unsupported_evidence` |
-| The amendment is dated after the report | `chronology_mismatch` |
-| One laboratory issued both records, and both say which | `laboratory_mismatch`, `laboratory_missing` |
-| The amendment revises the finding the report states | `finding_mismatch` |
-| The prior classification is the one the report states | `classification_mismatch` |
-| A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign | `no_downgrade` |
-| The report settles its other findings | `multiple_causal_findings`, `additional_findings_unknown` |
+| Check                                                                                                                | Reason when it answers                                    |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| The amendment states a variant, a prior classification and a revised one                                             | `incomplete_extraction`                                   |
+| Extraction and the stored row agree on the report, the letter states that reference, and a surviving quote states it | `conflicting_identity`, `unsupported_evidence`            |
+| The amendment is dated after the report                                                                              | `chronology_mismatch`                                     |
+| One laboratory issued both records, and both say which                                                               | `laboratory_mismatch`, `laboratory_missing`               |
+| The amendment revises the finding the report states                                                                  | `finding_mismatch`                                        |
+| The prior classification is the one the report states                                                                | `classification_mismatch`                                 |
+| A pathogenic or likely pathogenic classification is revised to uncertain, likely benign or benign                    | `no_downgrade`                                            |
+| The report settles its other findings                                                                                | `multiple_causal_findings`, `additional_findings_unknown` |
 
 A letter that only muses about a revision, or only reports what a public database lists, states no completed revision of the laboratory's own report. Extraction is what reads that, and the event then lacks the prior or revised classification, so the gate answers `incomplete_extraction`. The gate also reads extraction's issues: a letter that names a different report than the stored row, states no report reference, or gives a report reference no quote states, cannot qualify, so an unproven match never opens a worklist. A report from another family is a `report_mismatch` and never reaches an adapter. Every answer carries the two findings, the two classifications and the two laboratory keys, so a mismatch is shown rather than inferred.
 
@@ -200,12 +228,12 @@ A report may state findings beyond the primary one. Each one is a `Finding` with
 
 `backend/app/core/route_engine.py` answers what each relative's record shows. A qualified amendment becomes one `RelativeChain` per relative: that relative's documents as typed facts in date order, plus any document extraction could not read. `ROUTE_CHECKS` is an ordered tuple, so the first check that answers decides the route.
 
-| Route | What the record shows |
-| --- | --- |
-| `review_discharge` | A targeted negative for the amended finding and a discharge from HCM surveillance that rested on it, before the amendment, with no later plan |
+| Route              | What the record shows                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `review_discharge` | A targeted negative for the amended finding and a discharge from HCM surveillance that rested on it, before the amendment, with no later plan       |
 | `reconcile_active` | That discharge and a later note showing care already resumed, or documented ongoing HCM surveillance on its own, so no resumption request is raised |
-| `missing_evidence` | A claim about the finding the clinic cannot back with a stored document |
-| `manual_review` | Conflicting, withdrawn or misidentified evidence a human must judge, including two results that disagree |
+| `missing_evidence` | A claim about the finding the clinic cannot back with a stored document                                                                             |
+| `manual_review`    | Conflicting, withdrawn or misidentified evidence a human must judge, including two results that disagree                                            |
 
 The checks run in that order, so a contradiction outranks a resumption, which outranks a discharge review. Both resumption checks read the latest HCM plan before the amendment, so a discharge dated after an earlier resumption is what the record now says and the route is a discharge review. A relative no check answers is not on the worklist, and the source case never is: the parent holds the report the amendment revises, so routing skips its person ID and `assign_review` refuses it.
 
@@ -234,11 +262,11 @@ uv run python -m app.eval.benchmark --split challenge --score
 
 The command writes `predictions-<split>.jsonl` with one line per listed child: `case_id`, `person_id`, `route` and the evidence document IDs. The parent is never predicted, and a citation outside the index person and that child is refused. Set `--output` to write elsewhere and `KINRECALL_EVAL_DIR` to read another copy of the archive.
 
-| Split | Routes correct | Prior discharge precision | Prior discharge recall | Out-of-scope evidence |
-| --- | --- | --- | --- | --- |
-| Floor, every relative `outside_trigger` | 9/33 dev, 6/18 challenge | undefined | 0.0 | 0 |
-| Dev, after iteration | 33/33 | 1.0 | 1.0 | 0 |
-| Challenge, rules frozen | 17/18 | 1.0 | 0.75 | 0 |
+| Split                                   | Routes correct           | Prior discharge precision | Prior discharge recall | Out-of-scope evidence |
+| --------------------------------------- | ------------------------ | ------------------------- | ---------------------- | --------------------- |
+| Floor, every relative `outside_trigger` | 9/33 dev, 6/18 challenge | undefined                 | 0.0                    | 0                     |
+| Dev, after iteration                    | 33/33                    | 1.0                       | 1.0                    | 0                     |
+| Challenge, rules frozen                 | 17/18                    | 1.0                       | 0.75                   | 0                     |
 
 The dev wording was iterated against dev, so that number is not an unbiased estimate and the suite pins it as a regression. Challenge was run once after the rules were frozen and keeps one known miss, a discharge written as "stopping"; its number is the documented baseline in `docs/eval-baseline.md`, not a test assertion, so a legitimate improvement there does not fail the suite. `docs/issue-08-eval.md` records both runs, the engine gaps the archive exposed and the mutation checks.
 
@@ -266,34 +294,34 @@ uv run python -m app.eval.clinvar_expand --write --run
 
 `backend/app/extraction/__init__.py` turns one authorized document into one typed event. Identity comes from the stored row, so a reply cannot describe another record, another family or another laboratory. A claim survives only when its quote occurs verbatim in the stored text and a surviving quote states the claim's own value. A second finding is verified against its own quotes. Extraction reads the database and never writes to it, so it cannot create a task.
 
-| Adapter | When it runs |
-| --- | --- |
-| `FixtureExtractor` in `backend/app/extraction/fixtures.py` | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
-| `FireworksExtractor` in `backend/app/extraction/fireworks.py` | In live mode. Sends one document to a chat completion pinned to the draft JSON schema |
+| Adapter                                                       | When it runs                                                                                                                 |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `FixtureExtractor` in `backend/app/extraction/fixtures.py`    | Default. Returns a recorded draft for a record ID and the SHA-256 hash of its exact text, so tests and the demo work offline |
+| `FireworksExtractor` in `backend/app/extraction/fireworks.py` | In live mode. Sends one document to a chat completion pinned to the draft JSON schema                                        |
 
 `backend/app/extraction/model.py` decides between them in `build_extractor`, so a demo and a live run differ by configuration and not by code path. Offline fixtures cover only recorded document versions. They do not run model inference or handle new content. The Fireworks adapter performs live model inference for new content.
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `KINRECALL_EXTRACTION_ADAPTER` | `auto` | `auto` uses Fireworks only with a key set. `fixture` and `fireworks` force one adapter |
-| `KINRECALL_FIREWORKS_API_KEY` | unset | Required for live extraction. Ignored in fixture mode |
-| `KINRECALL_FIREWORKS_MODEL` | `accounts/fireworks/models/gpt-oss-120b` | Model the adapter calls |
-| `KINRECALL_FIREWORKS_REASONING_EFFORT` | `low` | Reasoning effort sent by the single model call comparator. Unset omits the field |
-| `KINRECALL_FIREWORKS_PROMPT_VARIANT` | `grouped` | Prompt layout for the single model call comparator: `control` or `grouped` |
-| `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` | unset | Optional input price for the eval report's cost column |
-| `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` | unset | Optional output price for the eval report's cost column |
-| `KINRECALL_EVAL_REPORT_PATH` | `docs/eval-report.json` | Report file the API and Evaluation view read |
+| Variable                                  | Default                                    | Meaning                                                                                |
+| ----------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `KINRECALL_EXTRACTION_ADAPTER`            | `auto`                                     | `auto` uses Fireworks only with a key set. `fixture` and `fireworks` force one adapter |
+| `KINRECALL_FIREWORKS_API_KEY`             | unset                                      | Enables the Fireworks adapter                                                          |
+| `KINRECALL_FIREWORKS_MODEL`               | `accounts/fireworks/models/inkling-2-mini` | Model the adapter calls                                                                |
+| `KINRECALL_FIREWORKS_REASONING_EFFORT`    | `low`                                      | Reasoning effort sent by the single model call comparator. Unset omits the field       |
+| `KINRECALL_FIREWORKS_PROMPT_VARIANT`      | `grouped`                                  | Prompt layout for the single model call comparator: `control` or `grouped`             |
+| `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK`  | unset                                      | Optional input price for the eval report's cost column                                 |
+| `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` | unset                                      | Optional output price for the eval report's cost column                                |
+| `KINRECALL_EVAL_REPORT_PATH`              | `docs/eval-report.json`                    | Report file the API and Evaluation view read                                           |
 
 Every extraction returns an event or a list of issues, and the caller shows both.
 
-| Issue code | Meaning |
-| --- | --- |
-| `unverified_quote` | The stored text does not contain the quote, so the claim it supported was dropped |
-| `unsupported_claim` | No surviving quote states the claim's value, so the claim was dropped from the event |
-| `missing_field` | The document does not state a field its type must state |
-| `invalid_response` | The adapter could not return a usable draft. No event is built |
+| Issue code            | Meaning                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `unverified_quote`    | The stored text does not contain the quote, so the claim it supported was dropped                         |
+| `unsupported_claim`   | No surviving quote states the claim's value, so the claim was dropped from the event                      |
+| `missing_field`       | The document does not state a field its type must state                                                   |
+| `invalid_response`    | The adapter could not return a usable draft. No event is built                                            |
 | `unsupported_fixture` | The offline adapter has no recorded draft for the record ID and exact document content. No event is built |
-| `ambiguous` | A reading the document leaves open, such as a report reference that differs from the stored row |
+| `ambiguous`           | A reading the document leaves open, such as a report reference that differs from the stored row           |
 
 A report's statement that no further causal finding was reported is a claim too. It becomes `none_documented` only when a surviving quote says so; otherwise the event records `not_stated` and the gate defers.
 
@@ -307,27 +335,27 @@ A counselor works one family at a time. `backend/app/core/access.py` holds the o
 
 Metadata and text are separate reads. A listing returns `DocumentMeta` and never selects `original_text`. `read_document` authorizes the document row first, then loads its text in a second query that still carries the family ID.
 
-| Route | Returns |
-| --- | --- |
-| `GET /api/families/{family_id}/people` | People in the family |
-| `GET /api/families/{family_id}/roster` | People plus the explicit edges between them, for the family tree |
-| `GET /api/families/{family_id}/people/{person_id}/documents` | One relative's documents with text, in date order |
-| `GET /api/families/{family_id}/documents` | Document metadata, no text |
-| `GET /api/families/{family_id}/documents/{document_id}` | One document with its verbatim text |
-| `GET /api/families/{family_id}/records/{record_id}/evidence` | One cited record's text, each verified quote's span, and extraction's issues |
-| `GET /api/families/{family_id}/documents/{document_id}/versions` | The recorded wordings a stored record can be replaced with |
-| `PUT /api/families/{family_id}/documents/{document_id}/text` | Store the text a counselor loaded and return the record |
-| `GET /api/families/{family_id}/amendments` | Amendment metadata, no text |
-| `GET /api/families/{family_id}/amendments/{amendment_id}` | One amendment with its verbatim text |
-| `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with |
-| `PUT /api/families/{family_id}/amendments/{amendment_id}/text` | Store the text a counselor pasted and return the amendment |
-| `POST /api/families/{family_id}/previews` | Amendment preview for that family |
-| `GET /api/families` | Every family ID in the roster, and nothing else |
-| `POST /api/families/{family_id}/import` | Upload one family's bundle, after validating every row, and read it back |
-| `GET /api/families/{family_id}/export` | One family's bundle, in the shape the import route accepts |
-| `POST /api/families/{family_id}/reviews` | Record one explicit decision and return the task |
-| `GET /api/families/{family_id}/reviews` | Every task in the family, current decision first |
-| `GET /api/families/{family_id}/reviews/{task_id}` | One task with its full decision history |
+| Route                                                              | Returns                                                                      |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `GET /api/families/{family_id}/people`                             | People in the family                                                         |
+| `GET /api/families/{family_id}/roster`                             | People plus the explicit edges between them, for the family tree             |
+| `GET /api/families/{family_id}/people/{person_id}/documents`       | One relative's documents with text, in date order                            |
+| `GET /api/families/{family_id}/documents`                          | Document metadata, no text                                                   |
+| `GET /api/families/{family_id}/documents/{document_id}`            | One document with its verbatim text                                          |
+| `GET /api/families/{family_id}/records/{record_id}/evidence`       | One cited record's text, each verified quote's span, and extraction's issues |
+| `GET /api/families/{family_id}/documents/{document_id}/versions`   | The recorded wordings a stored record can be replaced with                   |
+| `PUT /api/families/{family_id}/documents/{document_id}/text`       | Store the text a counselor loaded and return the record                      |
+| `GET /api/families/{family_id}/amendments`                         | Amendment metadata, no text                                                  |
+| `GET /api/families/{family_id}/amendments/{amendment_id}`          | One amendment with its verbatim text                                         |
+| `GET /api/families/{family_id}/amendments/{amendment_id}/versions` | The recorded wordings that amendment can be replayed with                    |
+| `PUT /api/families/{family_id}/amendments/{amendment_id}/text`     | Store the text a counselor pasted and return the amendment                   |
+| `POST /api/families/{family_id}/previews`                          | Amendment preview for that family                                            |
+| `GET /api/families`                                                | Every family ID in the roster, and nothing else                              |
+| `POST /api/families/{family_id}/import`                            | Upload one family's bundle, after validating every row, and read it back     |
+| `GET /api/families/{family_id}/export`                             | One family's bundle, in the shape the import route accepts                   |
+| `POST /api/families/{family_id}/reviews`                           | Record one explicit decision and return the task                             |
+| `GET /api/families/{family_id}/reviews`                            | Every task in the family, current decision first                             |
+| `GET /api/families/{family_id}/reviews/{task_id}`                  | One task with its full decision history                                      |
 
 A rejected request returns `403` with `"code":"not_authorized"` for an unselected or unknown family, `409` with `"code":"conflicting_ids"` for an ID from another family, and `404` with `"code":"not_found"` for an ID that is not in the roster at all. Requesting `R71-1` under F17 returns `409` and no F71 text.
 
@@ -337,13 +365,13 @@ A rejected request returns `403` with `"code":"not_authorized"` for an unselecte
 
 Only the browser tests need Chromium. Install it once with `cd frontend && pnpm exec playwright install chromium`. For a repeatable run, use `cd frontend && KINRECALL_EXTRACTION_ADAPTER=fixture pnpm e2e` from the repository root. Playwright starts both services on ports 8077 and 5317 and recreates `/tmp/kinrecall-e2e.db`.
 
-| Command | Checks |
-| --- | --- |
+| Command                       | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cd backend && uv run pytest` | Health contract, SQLite setup and the in-place schema upgrade, degraded database path, seed contents and seeded laboratory keys, re-seed, reset, F71 isolation, family-scoped access and the recording model stub in `tests/test_access.py`, document extraction in `tests/test_extraction.py`, laboratory identity and multiple findings in `tests/test_laboratory_findings.py`, the Fireworks adapter against a fake transport in `tests/test_fireworks_extractor.py`, the amendment gate in `tests/test_amendment_gate.py`, the ten amendment review cases in `tests/test_review_contract.py`, the per-relative routes in `tests/test_review_routes.py`, the preview and decision layer in `tests/test_review_tasks.py`, the eval archive import in `tests/test_eval_archive.py`, the eval adapter in `tests/test_eval_extraction.py`, the eval runs, scope and scorer contract in `tests/test_eval_benchmark.py`, the keyword baseline and comparison measurements in `tests/test_eval_keyword.py` and `tests/test_eval_compare.py`, the single model call comparator and prompt variants in `tests/test_eval_model.py`, the dev-only bakeoff in `tests/test_eval_model_bakeoff.py`, the evaluation report endpoint in `tests/test_eval_report_api.py`, the ClinVar snapshot comparison in `tests/test_clinvar_archive.py`, the ClinVar-inspired pilot provenance, facts, pairing and scope checks in `tests/test_eval_clinvar.py`, the expanded 203-family provenance, scenario, pairing and scope checks in `tests/test_eval_clinvar_expand.py`, plus the chain reliance cases in `tests/test_chain_reliance.py` |
-| `cd frontend && pnpm test` | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx` |
-| `cd frontend && pnpm build` | TypeScript check and production build |
-| `cd frontend && pnpm tokens` | Regenerates the Material 3 token file from its seeds |
-| `cd frontend && pnpm e2e` | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, read the decision back, upload a new family and read it verbatim, and open the Evaluation view with its provenance flags and an inspectable failure |
+| `cd frontend && pnpm test`    | The parsers in `src/api.test.ts`, the derived tree, timeline and quote segments in `src/workbench.test.ts`, and the rendered flow in `src/App.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `cd frontend && pnpm build`   | TypeScript check and production build                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `cd frontend && pnpm tokens`  | Regenerates the Material 3 token file from its seeds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `cd frontend && pnpm e2e`     | Playwright against a seeded API and a real browser: open the app, verify Maya's four links and the highlighted paragraph, check Eli and Jo, switch the amendment to V18 and back, assign Maya, reload, read the decision back, upload a new family and read it verbatim, and open the Evaluation view with its provenance flags and an inspectable failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 After installation, tests and startup work offline without API keys.
 

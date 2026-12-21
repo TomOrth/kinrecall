@@ -142,10 +142,11 @@ the view works offline.
 - No price per token was configured, so inference cost is unavailable in this
   report. Set both `KINRECALL_FIREWORKS_INPUT_USD_PER_MTOK` and
   `KINRECALL_FIREWORKS_OUTPUT_USD_PER_MTOK` and rerun to populate it.
-- The default model `accounts/fireworks/models/gpt-oss-120b` was not callable
-  with the available API key (`404 Model not found, inaccessible, and/or not
-  deployed`). The report records the model that actually ran,
-  `accounts/fireworks/models/inkling-2-mini`.
+- The original default model `accounts/fireworks/models/gpt-oss-120b` was not
+  callable with the available API key (`404 Model not found, inaccessible,
+  and/or not deployed`). The default is now
+  `accounts/fireworks/models/inkling-2-mini`, the model that actually ran and
+  the one this report records.
 - The model comparison is one model, one setting and one run per case. It does
   not estimate variance across models, prompts or trials.
 - The grouped prompt was selected on dev. The third unseen split is fresh at
